@@ -10,8 +10,7 @@ import spulse
 y = radio.receive()[4]                      # une socket de sortie
 tap = spulse.tap(y, "iq_raw", every=10, max_elmts=4096, complex=True, fps=20)   # AVANT la construction de la séquence
 seq = spu.Sequence(...)                     # puis la séquence
-monitor = spulse.SequenceMonitor(seq)
-monitor.add_tap(tap)                        # avant monitor.start()
+monitor = spulse.SequenceMonitor(seq)       # publie les taps de la séquence : rien d'autre à faire
 ```
 
 | Paramètre | Défaut | Rôle |
@@ -23,7 +22,7 @@ monitor.add_tap(tap)                        # avant monitor.start()
 | `complex` | `False` | la socket est lue comme des complexes entrelacés (I, Q, I, Q…) : source `complex_vector` |
 | `fps` | 20 | trames envoyées aux pages par seconde, au plus |
 
-`spulse.tap` est `spulse.Tap`.
+`spulse.tap` est `spulse.Tap`. Le Monitor publie lui-même les taps posés sur les tâches de sa séquence ; `monitor.add_tap(tap)` reste possible (sans effet pour un tap déjà publié).
 
 ## Ce qu'il faut savoir
 
@@ -45,7 +44,7 @@ monitor.add_tap(tap)                        # avant monitor.start()
 - Seul le widget `graph` dessine des sondes : les pages `/graph` et `/top` d'origine gardent leurs boîtes.
 - Exemple : `.venv/bin/python examples/signals.py --layout examples/layouts/probes.json`.
 
-Côté Python, rien à faire : `monitor.add_tap(tap)` renseigne le graphe (`probes` dans `/api/graph` : tâche et socket observées, tâche du tap).
+Côté Python, rien à faire : le Monitor renseigne le graphe (`probes` dans `/api/graph` : tâche et socket observées, tâche du tap).
 
 ## Coût pour la séquence
 

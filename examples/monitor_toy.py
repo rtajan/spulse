@@ -1,6 +1,6 @@
 """Toy sequence watched by spulse.SequenceMonitor.
 
-Run it, then open http://127.0.0.1:8050/graph and http://127.0.0.1:8050/top.
+Run it, then open http://127.0.0.1:8050/ (also /graph and /top).
 Ctrl+C to stop.
 """
 import threading
@@ -37,10 +37,6 @@ sw0, sw1 = sw.commute(y_hat, spu.int8(crc_rx.check.status == 0), auto_exec=False
 sink.send(sw1, auto_exec=False)
 
 seq = spu.Sequence(spu._context_manager._opened_contexts[0]._firsts, 1)
-for ltsk in seq.get_tasks_per_threads():
-    for tsk in ltsk:
-        tsk.stats = True
-        tsk.reset()
 
 stop = threading.Event()
 

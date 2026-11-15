@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sequence monitor</title>
+<title>SPUlse: embed</title>
 <style>
   :root{--bg:#f6f7f9;--panel:#fff;--line:#e2e5ea;--text:#1b1f24;--muted:#69717d;--accent:#2f6fde}
   @media (prefers-color-scheme:dark){:root{--bg:#0f1217;--panel:#171b22;--line:#2a313c;--text:#e6e9ee;--muted:#8a94a3;--accent:#6aa0ff}}
@@ -22,9 +22,10 @@
 </head>
 <body>
 <main>
-  <h1>Sequence monitor</h1>
-  <p>StreamPU task statistics, continuously refreshed.</p>
+  <h1>SPUlse: embed and API</h1>
+  <p>The dashboard is at <a href="/">/</a>. The pages below and the API can be embedded in other pages.</p>
   <div class="cards">
+    <a class="card" href="/"><b>Dashboard</b><span>The page described by the layout, or generated from the declared sources.</span></a>
     <a class="card" href="graph"><b>Graph</b><span>Tasks and the data flow between them, colored by share of compute time.</span></a>
     <a class="card" href="top"><b>Tasks (top)</b><span>Calls, avg/min/max durations and share of time of each task.</span></a>
   </div>
@@ -51,7 +52,10 @@
 GET ${o}/api/stats    latest sample (n_calls, avg/min/max_duration…)
 GET ${o}/api/history  latest samples
 GET ${o}/api/controls tunable parameters (sliders of the graph page)
-POST ${o}/api/controls {"name": ..., "value": ...}`;
+POST ${o}/api/controls {"name": ..., "value": ...}
+GET ${o}/api/layout   layout of the dashboard
+GET ${o}/api/layout/info  layout file, version, whether it can be saved
+POST ${o}/api/layout  save the layout (from the same machine only)`;
 </script>
 </body>
 </html>

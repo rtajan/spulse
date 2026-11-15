@@ -131,7 +131,7 @@ SETTINGS = """
   await wait(1500);
   out.source = [widget('periodogram').bindings.source, widget('periodogram').frame && widget('periodogram').frame.id];
 
-  panel().querySelector('button:not(.close)').click();          // reset this widget
+  panel().querySelector('button.reset').click();               // reset this widget
   await wait(1500);
   out.reset = [widget('periodogram').props.nfft, widget('periodogram').bindings.source, widget('periodogram').title];
 

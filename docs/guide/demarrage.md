@@ -15,12 +15,7 @@ Dépendance : `websockets` (installée avec le paquet). Sans elle, le Monitor fo
 ```python
 import spulse
 
-# seq : une spu.Sequence ; stats = True sur les tâches pour mesurer les durées
-for ltsk in seq.get_tasks_per_threads():
-    for tsk in ltsk:
-        tsk.stats = True
-        tsk.reset()
-
+# seq : une spu.Sequence ; le Monitor active les stats des tâches (stats=True)
 monitor = spulse.SequenceMonitor(seq, period=1.0, port=8050)
 monitor.start()
 # ... exécuter la séquence ...
@@ -28,7 +23,7 @@ monitor.stop()
 ```
 `SequenceMonitor` s'utilise aussi comme gestionnaire de contexte (`with`). Exemple complet : [examples/monitor_streampu.py](../../examples/monitor_streampu.py) (StreamPU seul) ; `.venv/bin/python examples/monitor_streampu.py`.
 
-Ouvrir ensuite `http://127.0.0.1:8050/` : page d'accueil, `/graph` (graphe des tâches) et `/top` (tableau de type htop).
+Ouvrir ensuite `http://127.0.0.1:8050/` : sans layout, la page est générée à partir de ce que le script déclare (contrôle de séquence, une tuile par débit ou grandeur, un curseur par contrôle, graphe, top, une vue par tap). Réglez-la avec l'engrenage des widgets, puis **Save layout** l'enregistre dans `<script>.layout.json`, repris au lancement suivant (voir [layout](layout.md)). Les pages d'origine restent : `/graph`, `/top`, et `/embed` pour les intégrer ailleurs.
 
 ## Paramètres de `SequenceMonitor`
 
@@ -40,6 +35,8 @@ Ouvrir ensuite `http://127.0.0.1:8050/` : page d'accueil, `/graph` (graphe des t
 | `ws_port` | `port + 1` | port du WebSocket ; `False` le désactive |
 | `history` | 120 | nombre d'échantillons gardés |
 | `isolate` | auto | modules comptés à part (par défaut ceux qui ont `fifo_level`) |
+| `layout` | `<script>.layout.json` ou automatique | dict, chemin ou nom (`"signal"` trouve `layouts/signal.json` à côté du script) ; voir [layout](layout.md) |
+| `stats` | `True` | active `stats` (et remet à zéro) les tâches qui ne mesuraient pas ; `False` n'y touche pas |
 
 ## Contrôles et débits
 

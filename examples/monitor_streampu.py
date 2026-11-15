@@ -2,7 +2,7 @@
 
     .venv/bin/python examples/monitor_streampu.py
 
-Puis ouvrir http://127.0.0.1:8050/graph, /top et /dashboard (page décrite par un layout, option --layout). Ctrl+C pour arrêter.
+Puis ouvrir http://127.0.0.1:8050/ (page décrite par un layout, option --layout ; sans elle, générée), /graph et /top. Ctrl+C pour arrêter.
 Un curseur « Charge » règle le temps passé à ne rien faire entre deux lots.
 """
 import argparse
@@ -15,7 +15,7 @@ import spulse
 N = 2048
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--layout", help="layout JSON de la page /dashboard (défaut : celui du paquet)")
+parser.add_argument("--layout", help="layout : chemin ou nom (ex. monitor, taps) ; défaut : automatique")
 parser.add_argument("--port", type=int, default=8050, help="port HTTP (le WebSocket prend le suivant)")
 parser.add_argument("--no-ws", action="store_true", help="désactive le WebSocket (les pages interrogent en HTTP)")
 args = parser.parse_args()
@@ -34,10 +34,6 @@ tap_z = spulse.tap(z, "z", every=10, max_elmts=512)                    # the flo
 tap_iq = spulse.tap(z, "z_iq", every=10, max_elmts=512, complex=True)  # the same socket as interleaved I and Q
 
 seq = spu.Sequence(spu._context_manager._opened_contexts[0]._firsts, 1)
-for ltsk in seq.get_tasks_per_threads():
-    for tsk in ltsk:
-        tsk.stats = True
-        tsk.reset()
 
 state = {"idle": 0.01, "enabled": 1, "batch": 1000, "busy": 0.0, "wall": 1e-9}
 burst = threading.Event()
@@ -64,7 +60,6 @@ monitor.add_control("enabled", 1, 0, 1, label="Compute", hint="off: keep looping
 monitor.add_control("batch", 1000, 1000, 4000, step=1000, label="Batch size", unit="frames", live=False,
                     on_change=lambda v: state.__setitem__("batch", v))
 monitor.add_control("burst", 0, 0, 1, label="Burst", momentary=True, on_change=lambda v: burst.set())
-monitor.add_tap(tap_z).add_tap(tap_iq)
 monitor.add_rate("frames", sink.send, label="Frames")
 monitor.add_scalar("duty", lambda: 100 * state["busy"] / state["wall"], label="Duty cycle", unit="%", min=0, max=100)
 run_control = monitor.add_run_control()

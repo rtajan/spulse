@@ -4,11 +4,13 @@ Serveur du `SequenceMonitor`. CORS ouvert (`*`), pas de cache.
 
 | Méthode | Chemin | Réponse |
 | --- | --- | --- |
-| GET | `/`, `/graph`, `/top` | pages HTML |
+| GET | `/` (ou `/dashboard`) | la page décrite par le [layout](layout.md), ou générée à partir des sources |
+| GET | `/graph`, `/top`, `/embed` | pages HTML d'origine ; `/embed` : intégration et liste de l'API |
 | GET | `/spulse.js` | script d'intégration |
 | GET | `/api/graph` | graphe des tâches (`tasks`, `edges`, `subsequences`, `socket_bytes`, `id`, `dot`, `period`) |
-| GET | `/dashboard` | la page décrite par le [layout](layout.md) |
-| GET | `/api/layout` | le layout affiché par `/dashboard` |
+| GET | `/api/layout` | le layout affiché par `/` |
+| GET | `/api/layout/info` | `{version, path, auto, exists, writable, error}` : fichier du layout, version (augmente à chaque rechargement ou enregistrement), erreur du fichier s'il est invalide ; `writable` est faux hors de la machine locale (`why` dit pourquoi) |
+| POST | `/api/layout` | un layout complet : vérifié puis écrit dans le fichier (ancien gardé en `.bak`) ; renvoie `/api/layout/info`. 400 layout invalide, 403 hors de la machine locale, 409 pas de fichier (layout donné en dict) |
 | GET | `/api/source?id=<source>` | `{id, seq, data}` : dernière valeur d'une source (404 si inconnue ; `seq` 0 et `data` null avant la première) ; pour un tap, la trame binaire (`application/octet-stream`, en-tête `X-Spulse-Seq`) |
 | GET | `/spulse/...` | modules du SDK (`/spulse/sdk/engine.js`, `/spulse/sdk/widget.js`) et widgets |
 | GET | `/api/taps` | état des [taps](taps.md) : `enabled`, `calls`, `captured`, `published` |

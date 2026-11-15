@@ -4,8 +4,8 @@
 
     PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py [--port 8050]
 
-puis ouvrir http://127.0.0.1:8050/dashboard. Pour le pas à pas sur la chaîne ADSB (44 tâches) :
-`--layout examples/layouts/adsb_debug.json` ; voir docs/guide/debug.md.
+puis ouvrir http://127.0.0.1:8050/. Pour le pas à pas sur la chaîne ADSB (44 tâches) :
+`--layout adsb_debug` ; voir docs/guide/debug.md.
 
 Ce qui est réel : la chaîne (`Frame_Synchronizer_ADSB` et son banc de filtres), donc le graphe, le top et les
 durées ; le curseur « Detection threshold », qui règle `frame_sync.threshold` comme dans app/adsb_radio.py.
@@ -62,10 +62,6 @@ for i in range(F2):
 frame_sync.synchronize(*Y, *Num, *Denom)
 
 seq = spu.Sequence(spu._context_manager._opened_contexts[0]._firsts, 1)
-for ltsk in seq.get_tasks_per_threads():
-    for tsk in ltsk:
-        tsk.stats = True
-        tsk.reset()
 
 # --- la radio, simulée --------------------------------------------------------------------------
 sim = {"gain": 40.0, "t0": time.time(), "detected": 0, "crc_ok": 0}
@@ -80,8 +76,7 @@ def loop():
 
 
 # --- les mêmes déclarations que app/adsb_radio.py ------------------------------------------------
-layout = args.layout or str(spulse.__file__).rsplit("/spulse/", 1)[0] + "/examples/layouts/adsb_dashboard.json"
-monitor = spulse.SequenceMonitor(seq, period=1.0, port=args.port, layout=layout)
+monitor = spulse.SequenceMonitor(seq, period=1.0, port=args.port, layout=args.layout or "adsb_dashboard")  # layouts/adsb_dashboard.json
 monitor.add_rate("detected", lambda: sim["detected"], label="Detected frames (simulated)")
 monitor.add_rate("crc_ok", lambda: sim["crc_ok"], label="CRC OK frames (simulated)")
 monitor.add_control("gain", sim["gain"], 0, 76, step=0.5, label="RX gain", unit="dB",

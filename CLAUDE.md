@@ -8,6 +8,8 @@ Le plan complet (architecture, sources, widgets, modes Debug/Fast, plugins, feui
 
 Phase 2 : taps et widgets signal (P2). Taps par hook sur les tâches, ajoutés depuis le graphe, trames binaires ; périodogramme, waterfall, constellation, IQ temporel, tableau de socket. Critère de passage : validé sur 2 séquences non ADSB, surcoût du tap négligeable. Première action : vérifier l'API de hook de StreamPU depuis Python (voir « À vérifier »). Suivi : `docs/suivi/phase-2.md`.
 
+Hors phases : usage fluide, points 1 à 3 livrés (layout automatique, `/` = dashboard, enregistrement depuis la page, rechargement à chaud, stats et taps publiés par le Monitor), `docs/suivi/usage-fluide.md` ; points 4 à 7 à décider (`docs/propositions/usage-fluide.md`).
+
 Phases terminées : phase 0 (extraction et socle, 15 novembre 2026, `docs/suivi/phase-0.md`) ; phase 1 (moteur de rendu et widgets P1, 15 novembre 2026, `docs/suivi/phase-1.md`). Reste à confirmer sur la vraie radio USRP : le dashboard ADSB (`docs/guide/adsb.md`).
 
 Code d'origine (dans un autre dépôt, à ne pas modifier) : `/Users/rtajan/workspace/adsb/adsb/monitor/`

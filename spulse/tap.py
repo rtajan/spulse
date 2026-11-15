@@ -16,6 +16,7 @@ new task. It copies one frame out of ``every`` and only while someone watches it
 
 import re
 import threading
+import weakref
 import time
 
 import numpy as np
@@ -70,6 +71,15 @@ class TapBuffer:
         return None
 
 
+_created = []  # weak references to every Tap, in creation order: SequenceMonitor publishes those of its sequence
+
+
+def created_taps():
+    """The taps created so far and still alive, oldest first."""
+    alive = [r() for r in _created]
+    return [t for t in alive if t is not None]
+
+
 class Tap:
     def __init__(self, socket, name, every=1, max_elmts=4096, complex=False, fps=20):
         """Insert a tap on ``socket`` (an output socket of a task).
@@ -113,6 +123,7 @@ class Tap:
         self.module, self.task = module, task
         self.source_task, self.source_socket = socket.task, socket.name  # where the tap is attached (for the graph)
         task(socket, auto_exec=False)  # bind: from now on the tap is part of the sequence
+        _created.append(weakref.ref(self))
 
     @property
     def type(self):

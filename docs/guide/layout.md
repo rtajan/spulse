@@ -54,14 +54,28 @@ Si le WebSocket est indisponible (port pris, pare-feu), la page tourne en interr
 ## Afficher un layout
 
 ```python
-monitor = spulse.SequenceMonitor(seq, layout="mon_layout.json")   # chemin ou dict ; défaut : layout du paquet
+monitor = spulse.SequenceMonitor(seq, layout="signal")   # nom, chemin ou dict
 monitor.start()
 ```
-puis ouvrir `http://127.0.0.1:8050/dashboard`. Sans `layout`, la page affiche le graphe et le top côte à côte ([layout par défaut](../../spulse/layouts/default.json)). Le layout est servi par `GET /api/layout`. `?theme=light` ou `?theme=dark` force le thème. Pour un widget fautif, l'erreur s'affiche dans son cadre en rouge ; si le serveur redémarre, la page se recharge seule.
+puis ouvrir `http://127.0.0.1:8050/` (ou `/dashboard`). Le layout est servi par `GET /api/layout`.
+
+**Trouver le fichier.** Un nom (`.json` facultatif) ou un chemin relatif est cherché, dans l'ordre : à côté du script lancé, dans son dossier `layouts/`, dans le dossier courant, dans son `layouts/`, puis parmi les layouts du paquet ([`default`](../../spulse/layouts/default.json) : graphe et top). Un fichier introuvable n'est pas une erreur : la page utilise le layout automatique et **Save layout** crée le fichier (à côté du script).
+
+**Sans `layout`**, le Monitor prend `<script>.layout.json` à côté du script s'il existe (`signals.py` → `signals.layout.json`). Sinon il **génère** la page à partir des sources déclarées : une rangée de cartes (contrôle de séquence, une tuile `kpi` par débit ou grandeur, une `gauge` quand elle a des bornes, un `slider` par contrôle, un `toggle` pour un contrôle 0/1, un `button` pour une action), puis le graphe et le top côte à côte, un `periodogram` par tap complexe ou un `iq-time` par tap réel, et l'inspecteur debug. C'est un point de départ : on le règle depuis la page, puis on l'enregistre.
+
+## Enregistrer depuis la page
+
+Le bouton **Save layout** du panneau d'engrenage écrit la page telle qu'elle est (tous les widgets réglés) dans le fichier de layout. Le fichier précédent est gardé en `<fichier>.bak`. Le fichier écrit a un widget par ligne, comme les exemples, pour rester lisible et comparable. Un layout invalide est refusé avec la liste des problèmes, rien n'est écrit.
+
+Enregistrer n'est possible que depuis une page ouverte sur la même machine (`127.0.0.1`) et quand le layout vient d'un fichier (pas d'un dict). API : `POST /api/layout`, voir [API HTTP](api-http.md).
+
+## Modifier le fichier pendant que la page tourne
+
+Le serveur regarde le fichier à chaque période d'échantillonnage. Quand il change, il le relit, et la page reconstruit ses widgets d'elle-même (« Layout reloaded », en bas de la page) : pas besoin de relancer le script. Un fichier invalide (JSON cassé, chevauchement…) n'est pas pris : la page garde le layout précédent et affiche l'erreur en rouge jusqu'à ce que le fichier soit corrigé. `?theme=light` ou `?theme=dark` force le thème. Pour un widget fautif, l'erreur s'affiche dans son cadre en rouge ; si le serveur redémarre, la page se recharge seule.
 
 ## Régler un widget sans éditer le fichier
 
-Le panneau d'engrenage de chaque widget ([widgets.md](widgets.md#régler-un-widget-depuis-linterface)) permet d'essayer des valeurs en direct ; elles ne sont pas enregistrées, c'est le fichier de layout qui fait référence.
+Le panneau d'engrenage de chaque widget ([widgets.md](widgets.md#régler-un-widget-depuis-linterface)) permet d'essayer des valeurs en direct, puis de les enregistrer (voir plus haut).
 
 ## Vérifier un layout
 

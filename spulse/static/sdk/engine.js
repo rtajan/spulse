@@ -33,34 +33,54 @@ function injectTheme(theme) {
 
 export { buildWidget };
 
-/** Display the layout in `root`. Returns `{conn, close}`. */
+/** The layout as saved: the widgets as they are now on the page, without the ids the engine generated. */
+export function layoutToSave(layout, entries, generated) {
+  const widgets = [...entries.values()].map(e => {
+    if (!generated.has(e.id)) return e;
+    const { id, ...rest } = e;
+    return rest;
+  });
+  return { ...layout, widgets };
+}
+
+/** Display the layout in `root`. Returns `{conn, entries, inspector, close}`.
+ *
+ * The page follows the layout file: when it changes on disk (`/api/layout/info` gives its version), the
+ * widgets are built again from it. The settings panel can save the page to that file. */
 export async function mount(root, opts = {}) {
   injectTheme(opts.theme);
   const server = opts.server || location.origin;
   const conn = await new Connection(server).open();
   conn.onRestart = () => location.reload();
-  const layout = opts.layout || await (await fetch(server + "/api/layout", { cache: "no-store" })).json();
+  const getJSON = async path => (await fetch(server + path, { cache: "no-store" })).json();
+  let layout = opts.layout || await getJSON("/api/layout");
+  let info = opts.layout ? null : await getJSON("/api/layout/info").catch(() => null);
 
-  const grid = layout.grid || {};
   const host = document.createElement("spulse-dashboard");
-  host.style.gridTemplateColumns = `repeat(${grid.cols || 12}, minmax(0, 1fr))`;
-  host.style.gridAutoRows = `${grid.rowHeight || 40}px`;
-  host.style.gap = `${grid.gap ?? 8}px`;
-  if (layout.title) document.title = layout.title;
-
-  const entries = new Map(), elements = new Map(), originals = new Map();
+  const entries = new Map(), elements = new Map(), originals = new Map(), generated = new Set();
   let selected = null;
   const place = (entry, el) => { Object.assign(el.style, gridPlacement(entry)); el.classList.toggle("sp-selected", entry.id === selected); };
 
-  layout.widgets.forEach((raw, i) => {
-    const entry = { id: `w${i}`, ...raw };
-    const el = buildWidget(conn, entry, conn.sources);
-    place(entry, el);
-    entries.set(entry.id, entry);
-    originals.set(entry.id, entry);
-    elements.set(entry.id, el);
-    host.appendChild(el);
-  });
+  function render() {
+    const grid = layout.grid || {};
+    host.style.gridTemplateColumns = `repeat(${grid.cols || 12}, minmax(0, 1fr))`;
+    host.style.gridAutoRows = `${grid.rowHeight || 40}px`;
+    host.style.gap = `${grid.gap ?? 8}px`;
+    if (layout.title) document.title = layout.title;
+    for (const el of elements.values()) el.remove();
+    entries.clear(); elements.clear(); originals.clear(); generated.clear();
+    layout.widgets.forEach((raw, i) => {
+      const entry = { id: `w${i}`, ...raw };
+      if (raw.id === undefined) generated.add(entry.id);
+      const el = buildWidget(conn, entry, conn.sources);
+      place(entry, el);
+      entries.set(entry.id, entry);
+      originals.set(entry.id, entry);
+      elements.set(entry.id, el);
+      host.appendChild(el);
+    });
+  }
+  render();
 
   /** Put the edited entry of a widget on the page: the widget is built again from it. */
   function rebuild(entry) {
@@ -73,11 +93,30 @@ export async function mount(root, opts = {}) {
     return el.problems;
   }
 
+  const toast = createToast();
+
+  /** Write every change made on the page to the layout file. */
+  async function save() {
+    const next = layoutToSave(layout, entries, generated);
+    const r = await fetch(server + "/api/layout", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(next) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+    info = body;
+    layout = next;
+    for (const [id, e] of entries) originals.set(id, e);
+    toast.show(`Saved to ${body.path}`);
+    return body;
+  }
+
   // Settings panel of a widget: opened by the gear of its frame.
   const inspector = createInspector({
     sources: conn.sources,
     onChange: entry => rebuild(entry),
     onClose: () => { selected = null; for (const [id, el] of elements) place(entries.get(id), el); },
+    saveInfo: () => info,
+    onSave: save,
+    onCopy: entry => toast.show(copyText(JSON.stringify(entry)) ? "Widget JSON copied" : "Copy refused by the browser"),
   });
   host.addEventListener("spulse-settings", ev => {
     const entry = entries.get(ev.detail.id);
@@ -100,5 +139,59 @@ export async function mount(root, opts = {}) {
   const showStatus = s => { chip.style.display = s === "http" ? "block" : "none"; };
   conn.onStatus = showStatus;
   showStatus(conn.status);
-  return { conn, entries, inspector, close: () => { root.replaceChildren(); chip.remove(); inspector.destroy(); conn.close(); } };
+
+  // Follow the layout file: reload the widgets when it changed on disk, say so when it is broken.
+  let lastError = info && info.error;
+  const follow = info && setInterval(async () => {
+    let next;
+    try { next = await getJSON("/api/layout/info"); } catch { return; }
+    if (next.error && next.error !== lastError) toast.show(`Layout file not loaded, the page keeps the previous one: ${next.error}`, true);
+    lastError = next.error;
+    if (next.version === info.version) { info = next; return; }
+    info = next;
+    if (next.error) return;
+    try { layout = await getJSON("/api/layout"); } catch { return; }
+    inspector.close();
+    render();
+    toast.show("Layout reloaded from " + (next.path || "the server"));
+  }, opts.followPeriod || 1500);
+
+  return { conn, entries, inspector, save, close: () => {
+    clearInterval(follow); root.replaceChildren(); chip.remove(); toast.remove(); inspector.destroy(); conn.close();
+  } };
+}
+
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text); return true; }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.cssText = "position:fixed;opacity:0";
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+/** A short message at the bottom of the page (saved, reloaded, broken file). */
+function createToast() {
+  const el = document.createElement("div");
+  el.setAttribute("role", "status");
+  el.style.cssText = "position:fixed;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(640px,90vw);padding:6px 14px;" +
+    "border-radius:10px;font:12px system-ui,sans-serif;background:var(--sp-panel);color:var(--sp-text);border:1px solid var(--sp-line);" +
+    "box-shadow:0 4px 18px rgba(0,0,0,.18);z-index:30;display:none;word-break:break-word";
+  document.body.appendChild(el);
+  let t;
+  return {
+    show(text, bad = false) {
+      el.textContent = text;
+      el.style.color = bad ? "var(--sp-bad)" : "var(--sp-text)";
+      el.style.borderColor = bad ? "var(--sp-bad)" : "var(--sp-line)";
+      el.style.display = "block";
+      clearTimeout(t);
+      t = setTimeout(() => { el.style.display = "none"; }, bad ? 8000 : 3000);
+    },
+    remove() { clearTimeout(t); el.remove(); },
+  };
 }

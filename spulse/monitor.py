@@ -11,11 +11,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .dot_parser import parse_sequence_dot
-from .layout import check_layout, load_layout
+from .layout import auto_layout, check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
 from .debug import Stepper
 from .runcontrol import PAUSED, RUNNING, STOPPED, RunControl
 from .sources import SourceRegistry
-from .tap import TapPump
+from .tap import TapPump, created_taps
 
 STATIC_DIR = Path(__file__).parent / "static"
 DEFAULT_LAYOUT = Path(__file__).parent / "layouts" / "default.json"
@@ -45,7 +45,15 @@ class SequenceMonitor:
     WebSocket is unavailable (``ws_port=False`` disables it, or the ``websockets``
     package is missing).
 
-    Tasks must have ``stats = True`` for durations to be measured.
+    With ``stats=True`` (the default) the monitor sets ``stats = True`` on every task whose statistics were off
+    (and resets it), so durations are measured without a loop in the script.
+
+    ``layout`` is a dict, a path or a bare name (``"signal"`` finds ``layouts/signal.json`` next to the script,
+    see ``spulse.layout.resolve_layout``). Without it, the monitor uses ``<script>.layout.json`` if that file
+    exists, else a layout generated from the declared sources. The pages can save their changes to that file,
+    and reload it when it changes on disk (``docs/guide/layout.md``).
+
+    Taps (``spulse.tap``) created on the tasks of the sequence are published without ``add_tap``.
 
     ``avg_duration``, the shares of time and the call rates are measured over the last
     ``window`` seconds (one ``period`` by default), so they follow what the sequence is
@@ -66,23 +74,27 @@ class SequenceMonitor:
     """
 
     def __init__(self, sequence, period=1.0, host="127.0.0.1", port=8050, history=120, isolate=None, window=None,
-                 ws_port=None, layout=None):
+                 ws_port=None, layout=None, stats=True):
         self.sequence = sequence
+        if stats:
+            for ltsk in sequence.get_tasks_per_threads():
+                for tsk in ltsk:
+                    if not tsk.stats:
+                        tsk.stats = True
+                        tsk.reset()
         self.period = period
         self.host = host
         self.port = port
         self.window = period if window is None else window
         self.ws_port = port + 1 if ws_port is None else ws_port
         self.sources = SourceRegistry()
-        if layout is None:
-            layout = load_layout(DEFAULT_LAYOUT)
-        elif not isinstance(layout, dict):
-            layout = load_layout(layout)
-        else:
-            errors = check_layout(layout)
-            if errors:
-                raise ValueError("layout: " + "; ".join(errors))
-        self.layout = layout
+        self._layout = None        # None: generated from the sources (see the layout property)
+        self._layout_path = None   # file the layout comes from, or would be saved to
+        self._layout_mtime = None
+        self._layout_error = None  # the file changed on disk but is not a valid layout
+        self._layout_version = 0   # bumped on every reload or save: the pages compare it
+        self._layout_note = None
+        self._set_layout(layout)
         self._hub = None
 
         self.tasks = list(sequence.get_tasks_per_threads()[0])
@@ -106,6 +118,10 @@ class SequenceMonitor:
         self._ws_demand = {}    # source id -> number of WebSocket subscribers
         self.sources.on_demand(self._on_demand)
         self._declare_fifo_scalars()
+        all_tasks = [t for ltsk in sequence.get_tasks_per_threads() for t in ltsk]
+        for tap in created_taps():  # the taps of this sequence: no add_tap needed
+            if any(tap.task is t for t in all_tasks):
+                self.add_tap(tap)
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
@@ -159,11 +175,84 @@ class SequenceMonitor:
     def add_tap(self, tap):
         """Publish a tap (``spulse.Tap``, created before the sequence was built) as a ``vector`` or
         ``complex_vector`` source ``tap:<name>``. It copies frames only while a page subscribes
-        to it. Declare it before ``start``."""
+        to it. Declare it before ``start``. The taps of the sequence are added by the monitor itself:
+        calling this again for the same tap does nothing."""
+        if self._taps.get(tap.id) is tap:
+            return self
         self.sources.add(tap.id, tap.type, **tap.describe())
         self._taps[tap.id] = tap
         self._add_probe(tap)
         return self
+
+    # --- layout ---------------------------------------------------------------------------------
+
+    def _set_layout(self, layout):
+        if isinstance(layout, dict):
+            errors = check_layout(layout)
+            if errors:
+                raise ValueError("layout: " + "; ".join(errors))
+            self._layout = layout
+            return
+        if layout is None:
+            path = script_layout()
+            if path is None:
+                return
+            exists = path.is_file()
+        else:
+            path, exists = resolve_layout(layout)
+        self._layout_path = path
+        if exists:
+            self._layout = load_layout(path)
+            self._layout_mtime = path.stat().st_mtime_ns
+        elif layout is not None:
+            self._layout_note = f"layout {layout!r} not found: automatic layout, saving creates {path}"
+
+    @property
+    def layout(self):
+        """The layout the pages show: the file's, or one generated from the declared sources."""
+        if self._layout is not None:
+            return self._layout
+        title = self._layout_path.name.split(".")[0] if self._layout_path else "SPUlse"
+        return auto_layout(self.sources.describe(), title=title)
+
+    def layout_info(self):
+        """Where the layout comes from, whether it can be saved, and its version (pages poll it to reload)."""
+        p = self._layout_path
+        return {"version": self._layout_version, "path": str(p) if p else None, "auto": self._layout is None,
+                "exists": bool(p and p.is_file()), "writable": is_writable(p), "error": self._layout_error}
+
+    def save_layout(self, layout):
+        """Write ``layout`` to the layout file (``ValueError`` if invalid, ``RuntimeError`` without a file)."""
+        if self._layout_path is None:
+            raise RuntimeError("no layout file: give layout=... to SequenceMonitor")
+        save_layout(self._layout_path, layout)
+        self._layout = layout
+        self._layout_mtime = self._layout_path.stat().st_mtime_ns
+        self._layout_error = None
+        self._layout_version += 1
+        return self.layout_info()
+
+    def check_layout_file(self):
+        """Reload the layout file if it changed on disk (called every period by the sampler). An invalid file
+        keeps the previous layout and is reported by ``layout_info()["error"]``."""
+        p = self._layout_path
+        if p is None:
+            return False
+        try:
+            mtime = p.stat().st_mtime_ns
+        except OSError:
+            return False
+        if mtime == self._layout_mtime:
+            return False
+        self._layout_mtime = mtime
+        try:
+            self._layout = load_layout(p)
+            self._layout_error = None
+        except (ValueError, OSError) as e:  # JSONDecodeError is a ValueError
+            msg = str(e)
+            self._layout_error = msg if p.name in msg else f"{p.name}: {msg}"
+        self._layout_version += 1
+        return True
 
     def _graph_value(self):
         return {**self.graph, "dot": self.dot, "period": self.period}
@@ -484,6 +573,10 @@ class SequenceMonitor:
                     self.sources.publish(f"scalar:{name}", float(read()))
                 except Exception as e:  # a failing reader must not stop the sampler
                     print(f"spulse: scalar {name!r} failed: {e}")
+            try:
+                self.check_layout_file()
+            except Exception as e:  # never stop the sampler
+                print(f"spulse: layout reload failed: {e}")
             self._stop_event.wait(self.period)
 
     def snapshot(self):
@@ -506,7 +599,15 @@ class SequenceMonitor:
         if self._taps:
             self._tap_pump = TapPump(self.sources, list(self._taps.values()), refresh=self._refresh_tap)
             self._tap_pump.start()
-        print(f"Sequence monitor: {self.url}/dashboard  {self.url}/graph  {self.url}/top", flush=True)
+        print(f"SPUlse: {self.url}/", flush=True)
+        if self._layout_note:
+            print(f"spulse: {self._layout_note}", flush=True)
+        elif self._layout_path is not None and self._layout is not None:
+            print(f"spulse: layout {self._layout_path}", flush=True)
+        elif self._layout_path is not None:
+            print(f"spulse: automatic layout; saving from the page creates {self._layout_path}", flush=True)
+        else:
+            print("spulse: automatic layout (give layout=... to save changes from the page)", flush=True)
         return self
 
     def _start_ws(self):
@@ -554,7 +655,7 @@ class SequenceMonitor:
 
 
 def _make_handler(monitor):
-    pages = {"/": "index.html", "/graph": "graph.html", "/top": "top.html", "/dashboard": "dashboard.html"}
+    pages = {"/": "dashboard.html", "/embed": "index.html", "/graph": "graph.html", "/top": "top.html", "/dashboard": "dashboard.html"}
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
@@ -596,6 +697,12 @@ def _make_handler(monitor):
                 return self._json(monitor._graph_value())
             if path == "/api/layout":
                 return self._json(monitor.layout)
+            if path == "/api/layout/info":
+                info = monitor.layout_info()
+                if not self._local():
+                    info["writable"] = False
+                    info["why"] = "only a page on the same machine can save the layout"
+                return self._json(info)
             if path == "/api/source":
                 sid = parse_qs(urlparse(self.path).query).get("id", [""])[0]
                 if not monitor.sources.has(sid):
@@ -634,7 +741,28 @@ def _make_handler(monitor):
             self.send_header("Content-Length", "0")
             self.end_headers()
 
+        def _local(self):
+            return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+        def _save_layout(self):
+            if not self._local():
+                return self._json({"error": "only a page on the same machine can save the layout"}, 403)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if not 0 < length <= 1 << 20:
+                    raise ValueError("missing or oversized body")
+                layout = json.loads(self.rfile.read(length))
+                return self._json(monitor.save_layout(layout))
+            except RuntimeError as e:
+                return self._json({"error": str(e)}, 409)
+            except (ValueError, TypeError) as e:
+                return self._json({"error": f"invalid layout: {e}"}, 400)
+            except OSError as e:
+                return self._json({"error": f"cannot write the layout: {e}"}, 500)
+
         def do_POST(self):
+            if urlparse(self.path).path == "/api/layout":
+                return self._save_layout()
             if urlparse(self.path).path != "/api/controls":
                 return self._json({"error": "not found"}, 404)
             try:

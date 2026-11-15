@@ -1,7 +1,7 @@
 /*
  * Settings panel of a widget: a form generated from the manifest of the widget (properties from
- * the JSON Schema, title, one choice of source per role). A change is applied at once; nothing is
- * remembered: reloading the page brings the layout back.
+ * the JSON Schema, title, one choice of source per role). A change is applied at once; "Save layout" writes
+ * every change of the page to the layout file, otherwise reloading the page brings the layout back.
  */
 import { manifestRoles } from "./logic.js";
 import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource,
@@ -33,7 +33,11 @@ const CSS = `
 .sp-inspector .close{border:0;background:transparent;font-size:18px;line-height:1;padding:2px 6px}
 .sp-inspector .problems{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--sp-bad-bg);color:var(--sp-bad);font-size:12px;white-space:pre-wrap}
 .sp-inspector .problems:empty{display:none}
-.sp-inspector .note{margin-top:14px;color:var(--sp-muted);font-size:11px}
+.sp-inspector .note{margin-top:14px;color:var(--sp-muted);font-size:11px;word-break:break-word}
+.sp-inspector .note.bad{color:var(--sp-bad)}
+.sp-inspector .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sp-inspector button.primary{background:var(--sp-accent);border-color:var(--sp-accent);color:#fff}
+.sp-inspector button:disabled{opacity:.5;cursor:default}
 .spulse-widget.sp-selected{outline:2px solid var(--sp-accent);outline-offset:-1px}
 `;
 
@@ -46,9 +50,11 @@ function h(tag, attrs = {}, text) {
 
 /**
  * `onChange(entry)` applies the edited layout entry and returns the list of problems found (strings);
- * `onClose()` is told when the panel is closed. Returns `{open(entry, manifest), close, isOpenFor(id)}`.
+ * `onClose()` is told when the panel is closed. `saveInfo()` returns the state of the layout file
+ * (`/api/layout/info`: `path`, `writable`, `why`), `onSave()` saves the page (a promise), `onCopy(entry)` copies
+ * the entry of the widget. Returns `{open(entry, manifest), close, isOpenFor(id)}`.
  */
-export function createInspector({ sources, onChange, onClose = () => {} }) {
+export function createInspector({ sources, onChange, onClose = () => {}, saveInfo = () => null, onSave = null, onCopy = null }) {
   if (!document.getElementById("spulse-inspector-css")) {
     const s = h("style", { id: "spulse-inspector-css" }, CSS);
     document.head.appendChild(s);
@@ -172,9 +178,43 @@ export function createInspector({ sources, onChange, onClose = () => {} }) {
 
     problems = h("div", { class: "problems", role: "status" });
     root.appendChild(problems);
-    const reset = h("button", { type: "button" }, "Reset this widget");
+    const reset = h("button", { type: "button", class: "reset" }, "Reset this widget");
     reset.addEventListener("click", () => { current = original; build(); apply(original); });
-    root.append(h("div", { class: "note" }, "Changes apply at once and are not saved: reloading the page restores the layout."), h("div", { style: "margin-top:10px" }), reset);
+    const info = saveInfo();
+    const canSave = !!(onSave && info && info.writable);
+    const actions = h("div", { class: "actions" });
+    actions.appendChild(reset);
+    if (onSave) {
+      const save = h("button", { type: "button", class: "primary" }, "Save layout");
+      save.disabled = !canSave;
+      save.title = canSave ? `Write every change of this page to ${info.path}`
+        : (info && info.why) || "No layout file: start the monitor with layout=\"name\" to save from the page";
+      save.addEventListener("click", async () => {
+        save.disabled = true;
+        status.textContent = "Saving…";
+        status.classList.remove("bad");
+        try {
+          const r = await onSave();
+          original = current;
+          status.textContent = `Saved to ${r.path}`;
+        } catch (e) {
+          status.textContent = `Not saved: ${e.message}`;
+          status.classList.add("bad");
+        }
+        save.disabled = false;
+      });
+      actions.appendChild(save);
+    }
+    if (onCopy) {
+      const copy = h("button", { type: "button", title: "Copy the JSON of this widget, to paste into a layout file" }, "Copy JSON");
+      copy.addEventListener("click", () => onCopy(current));
+      actions.appendChild(copy);
+    }
+    const status = h("div", { class: "note", role: "status" });
+    const note = canSave
+      ? `Changes apply at once. "Save layout" writes the whole page to ${info.path}.`
+      : "Changes apply at once and are not saved: reloading the page restores the layout.";
+    root.append(h("div", { class: "note" }, note), actions, status);
   }
 
   const api = {

@@ -83,7 +83,13 @@ Chaque widget a une **icône d'engrenage** en haut à droite de son cadre (visib
 - **Sources** : une liste par rôle de source, qui ne propose que les sources de type compatible (`default` ou `automatic` quand le layout n'en nomme pas). Changer de source rebranche le widget tout de suite.
 - **Properties** : un champ par propriété du schéma JSON : liste pour une énumération (`nfft`, `window`), champ numérique avec ses bornes, case à cocher, champ texte, et zone JSON pour un tableau ou un objet (`ideal`, `options`). Vider un champ remet la valeur par défaut. Une valeur refusée (hors bornes, JSON invalide) affiche son message sous le champ et le widget garde sa valeur précédente.
 
-Les changements **s'appliquent tout de suite** : le widget est reconstruit avec les nouveaux réglages (son historique, par exemple celui du waterfall ou du KPI, repart de zéro). **Rien n'est enregistré** : recharger la page rétablit le layout. « Reset this widget » revient à ce que dit le layout ; Échap ou × ferme le panneau. Pour garder un réglage, le reporter dans le fichier de layout.
+Les changements **s'appliquent tout de suite** : le widget est reconstruit avec les nouveaux réglages (son historique, par exemple celui du waterfall ou du KPI, repart de zéro). En bas du panneau :
+
+- **Save layout** écrit **toute la page** (tous les widgets réglés) dans le fichier de layout, en gardant l'ancien en `.bak` ; le fichier est créé s'il n'existait pas. Grisé quand il n'y a pas de fichier (layout donné en dict) ou que la page n'est pas ouverte sur la même machine ; son infobulle dit pourquoi. Voir [layout](layout.md#enregistrer-depuis-la-page).
+- **Copy JSON** copie l'entrée du widget, à coller dans un fichier de layout.
+- **Reset this widget** revient à ce que dit le layout (le dernier enregistré).
+
+Sans enregistrement, recharger la page rétablit le layout. Échap ou × ferme le panneau.
 
 Un widget que vous écrivez en profite sans code : il suffit que son manifeste décrive ses propriétés (`props`). Pour ne pas avoir d'engrenage, `static settings = false`.
 
