@@ -8,7 +8,7 @@ const ICONS = {
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
   stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>',
   reset: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
-  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
+  confirm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg><span>Confirm</span>',
 };
 
 const CSS = `
@@ -22,7 +22,8 @@ const CSS = `
 .sp-seq button.main:hover:not(:disabled){filter:brightness(1.1);background:var(--sp-accent)}
 .sp-seq button:focus-visible{outline:2px solid var(--sp-accent);outline-offset:2px}
 .sp-seq button:disabled{opacity:.35;cursor:default}
-.sp-seq button.confirm{background:var(--sp-bad);color:#fff}
+.sp-seq button.confirm,.sp-seq button.confirm:hover:not(:disabled){background:var(--sp-bad);color:#fff;width:auto;padding:0 12px 0 8px;
+  border-radius:17px;gap:4px;grid-auto-flow:column;font:600 12px system-ui,sans-serif}
 .sp-seq .state{display:inline-flex;align-items:center;gap:6px;margin-left:6px;color:var(--sp-muted);font-weight:600;white-space:nowrap}
 .sp-seq .state i{width:8px;height:8px;border-radius:50%;background:#9aa3ad}
 .sp-seq .state.running i{background:#22a06b;box-shadow:0 0 0 3px rgba(34,160,107,.2)}
@@ -120,7 +121,7 @@ export class SequenceControl extends Widget {
     this.pill.lastChild.textContent = LABELS[s] || "–";
     const off = s === STOPPED || s === undefined;
     this._face(this.toggle, s === PAUSED ? "play" : "pause", s === PAUSED ? "Resume" : "Pause");
-    this._face(this.stopBtn, this._confirming ? "check" : "stop", this._confirming ? "Confirm stop (final)" : "Stop");
+    this._face(this.stopBtn, this._confirming ? "confirm" : "stop", this._confirming ? "Confirm stop (final)" : "Stop");
     this.stopBtn.classList.toggle("confirm", !!this._confirming);
     this._face(this.resetBtn, "reset", "Reset statistics");
     this.toggle.disabled = this.stopBtn.disabled = this.resetBtn.disabled = off;

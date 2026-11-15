@@ -228,3 +228,33 @@ def test_taps_over_http_polling(monitor_url):
     assert out["vector"] and out["complex"] and out["errors"] == [] and out["status"] == "http"
     time.sleep(7)  # a poll that stopped no longer counts as watching after 5 s
     assert not taps_state(monitor_url)["z"]["enabled"]
+
+
+def run_actions(url, actions, wait=3):
+    """Play actions with REAL mouse events (DevTools protocol) and return the `action-eval` results in order."""
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "browser_check.py"), url + "/dashboard", "--wait", str(wait),
+                        "--actions", json.dumps(actions)], capture_output=True, text=True, timeout=90)
+    assert r.returncode == 0, r.stderr
+    assert "no element" not in r.stderr, r.stderr
+    return [json.loads(l[len("action-eval:"):]) for l in r.stdout.splitlines() if l.startswith("action-eval:")]
+
+
+PILLS = ("[document.querySelector('spulse-sequence-control .state').textContent.trim(),"
+         " [...document.querySelectorAll('.spulse .pill')].map(p => p.textContent.trim()).filter(t => /running|paused|stopped/.test(t))]")
+STOP_STYLE = ("(() => { const b = document.querySelector('button[data-action=stop]'), c = getComputedStyle(b);"
+              " return [b.textContent.trim(), c.backgroundColor, b.matches(':hover')]; })()")
+
+
+@pytest.mark.parametrize("monitor_url", [["--layout", str(ROOT / "examples" / "layouts" / "controls.json")]], indirect=True)
+def test_stop_shows_its_confirmation_and_the_stopped_state_with_real_clicks(monitor_url):
+    """With a real mouse the pointer stays on the button after the first click: the confirmation must still be
+    visible (the hover style once hid it), and once stopped every pill must say so."""
+    paused, confirm, stopped = run_actions(monitor_url, [
+        {"click": "button[data-action=toggle]"}, {"wait": 1.8}, {"eval": PILLS},       # pause
+        {"click": "button[data-action=toggle]"}, {"wait": 0.8},                        # resume
+        {"click": "button[data-action=stop]"}, {"wait": 0.4}, {"eval": STOP_STYLE},     # first click: ask to confirm
+        {"click": "button[data-action=stop]"}, {"wait": 2.5}, {"eval": PILLS},          # second click: stop
+    ])
+    assert paused == ["Paused", ["paused", "paused"]]                # the graph and the top say it too
+    assert confirm == ["Confirm", "rgb(196, 58, 58)", True]          # a red "Confirm" while the mouse is over it
+    assert stopped == ["Stopped", ["stopped", "stopped"]]

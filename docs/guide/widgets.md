@@ -130,7 +130,7 @@ Ils se lient à une source `vector` ou `complex_vector`, c'est-à-dire à un [ta
 
 ## Contrôle de séquence
 
-Le widget est une barre de boutons ronds comme dans un lecteur : ⏸ / ▶ (pause et reprise), ■ (arrêt : un premier clic le transforme en ✓ rouge pendant 3 s, un second clic confirme), ↺ (remise à zéro des statistiques), puis l'état (Running, Paused, Stopped). Chaque bouton a une infobulle et un `aria-label` ; tous sont grisés une fois la séquence arrêtée.
+Le widget est une barre de boutons ronds comme dans un lecteur : ⏸ / ▶ (pause et reprise), ■ (arrêt : **deux clics** — le premier transforme le bouton en pastille rouge « ✓ Confirm » pendant 3 s, y compris sous la souris ; le second arrête), ↺ (remise à zéro des statistiques), puis l'état (Running, Paused, Stopped). Les pastilles d'état des widgets `graph` et `top` suivent aussi : « paused » ou « stopped » au lieu de « running » (StreamPU ne sait pas que la boucle a cessé d'appeler la séquence : l'état vient du contrôle de séquence). Chaque bouton a une infobulle et un `aria-label` ; tous sont grisés une fois la séquence arrêtée.
 
 StreamPU ne sait ni mettre en pause ni arrêter une séquence de l'extérieur : `exec_n_times` va au bout de son lot. La boucle du script interroge donc SPUlse avant chaque lot :
 

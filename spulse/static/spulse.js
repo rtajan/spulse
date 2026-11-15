@@ -418,6 +418,12 @@
     });
   }
 
+/* run-state: begin */
+  // With SequenceMonitor.add_run_control the sample carries `state` ("running", "paused", "stopped").
+  function runLabel(snap) { return snap.state || (snap.running ? "running" : "stopped"); }
+  function runDot(snap) { return snap.state === "paused" ? null : snap.running; }
+/* run-state: end */
+
   function statusPill(root) {
     const pill = el("span", { class: "pill" }, '<i class="dot"></i><span>connecting…</span>');
     return {
@@ -743,7 +749,7 @@
           return;
         }
         prev = last; last = snap;
-        status.set(snap.running, snap.running ? "running" : "stopped");
+        status.set(runDot(snap), runLabel(snap));
         render();
       }, e => { status.set(false, "disconnected"); err.style.display = "block"; err.textContent = "Server unreachable: " + e.message; });
     }).catch(e => { status.set(false, "disconnected"); err.style.display = "block"; err.textContent = "Server unreachable: " + e.message; });
@@ -1363,7 +1369,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         }
         ctrls.sync(snap.controls);
         last = snap;
-        status.set(snap.running, snap.running ? "running" : "stopped");
+        status.set(runDot(snap), runLabel(snap));
         ratePills.innerHTML = (snap.rates || []).map(r =>
           `<span class="pill" title="${formatCount(r.total)} since the start">${esc(r.label)} ` +
           `<b class="mono">${formatRate(r.per_sec)}</b> / s</span>`).join("");

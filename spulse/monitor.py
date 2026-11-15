@@ -217,6 +217,10 @@ class SequenceMonitor:
         self.run_control = run
         return run
 
+    def _run_state(self):
+        """``"running"``, ``"paused"`` or ``"stopped"`` once ``add_run_control`` was called, else ``None``."""
+        return self.run_control.state_name if self.run_control is not None else None
+
     def _sync_sequence(self, state):
         with self._controls_lock:
             ctrl, _ = self._controls["sequence"]
@@ -412,18 +416,21 @@ class SequenceMonitor:
                 "thread_share": w_total / all_total if all_total else 0.0,
                 "fifo": fifo,
             })
-        return {
+        snapshot = {
             "time": now,
             "uptime": now - self._t0,
             "period": self.period,
             "window": dt,  # seconds the averages, shares and rates are measured on
             "graph_id": self.graph["id"],
-            "running": not self.sequence.is_done(),
+            "running": not self.sequence.is_done() and self._run_state() in (None, "running"),
             "total_duration": totals[0],  # processing only, isolated parts excluded
             "parts": parts,
             "rates": rates,
             "tasks": tasks,
         }
+        if self.run_control is not None:  # the pages show "paused" and "stopped" rather than a bare "running" flag
+            snapshot["state"] = self._run_state()
+        return snapshot
 
     def _sample_loop(self):
         while not self._stop_event.is_set():

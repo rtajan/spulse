@@ -142,6 +142,16 @@ Idée de l'utilisateur, à titre d'essai, pour remplacer l'étape 4 prévue (« 
 
 **Retour de l'utilisateur et suite** : la sonde est posée au point de sortie de la socket observée (et non plus sur le bord haut), accrochée au lien par un fil ; vérifié en horizontal et en vertical, avec une ou deux sondes sur la même socket (capture examinée, test `test_two_probes_on_one_socket_do_not_overlap`). Décision suivante de l'utilisateur : **des panneaux** plutôt que des fenêtres flottantes. Les panneaux sont ancrés dans une colonne à droite du graphe, empilés, sans rien recouvrir (capture examinée, test sur la position, l'empilement et la disparition de la colonne). Reste ouvert : faut-il pouvoir « épingler » un panneau comme un vrai widget de la page (le sortir du graphe) ?
 
+## Correctif : le bouton Stop semblait ne rien faire
+
+Signalé par l'utilisateur. Deux causes, reproduites avec de **vrais clics souris** (protocole DevTools) alors que mes tests précédents simulaient les clics par script :
+1. Le premier clic ne fait que demander une confirmation, mais la pastille rouge était masquée par le style de survol : sous la souris (donc juste après le clic) elle s'affichait en gris pâle, presque invisible. Elle reste maintenant rouge avec le texte « ✓ Confirm ».
+2. Après l'arrêt effectif, les pastilles du graphe et du top disaient toujours « running » : StreamPU ne sait pas que la boucle ne l'appelle plus. Le Monitor publie maintenant `state` (`running`, `paused`, `stopped`) quand le contrôle de séquence est déclaré, et les pastilles l'affichent (« paused », « stopped »).
+
+Outil : [browser_check.py](../../scripts/browser_check.py) accepte `--actions` (clics réels, attentes, évaluations, captures). Test : `test_stop_shows_its_confirmation_and_the_stopped_state_with_real_clicks`. La régression ADSB (11 sur 11) ignore le bloc balisé `run-state` de `spulse.js`.
+
+**Leçon** : les tests d'interface doivent aussi passer par de vrais événements souris, pas seulement `dispatchEvent`.
+
 ## Comment vérifier l'avancée (état à la fin de l'étape 3)
 
 1. **Tests** : `.venv/bin/python -m pytest` : tout passe (environ 2 minutes).

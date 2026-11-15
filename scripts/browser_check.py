@@ -1,7 +1,11 @@
 """Ouvre une page dans Chrome (sans fenêtre), attend, et en relève le texte et une capture.
 
     .venv/bin/python scripts/browser_check.py http://127.0.0.1:8050/dashboard --wait 4 \\
-        --screenshot /tmp/page.png [--eval "document.title"] [--size 1300x800] [--dark]
+        --screenshot /tmp/page.png [--eval "document.title"] [--size 1300x800] [--dark] \\
+        [--actions '[{"click": "button[data-action=stop]"}, {"wait": 0.5}, {"screenshot": "/tmp/a.png"}]']
+
+``--actions`` : liste JSON jouée après l'attente, avec de VRAIS événements souris (protocole DevTools, pas des
+événements simulés par script) : ``{"click": sélecteur}``, ``{"wait": secondes}``, ``{"screenshot": chemin}``, ``{"eval": expression}`` (affiche ``action-eval: <JSON>``).
 
 Affiche le texte visible (`document.body.innerText`), le résultat de ``--eval`` s'il y en a un,
 et les erreurs de la console. Code de sortie 1 s'il y a une erreur JavaScript.
@@ -72,6 +76,33 @@ async def run(args):
                         errors.append(" ".join(str(a.get("value", a.get("description", ""))) for a in m["params"]["args"]))
                 except asyncio.TimeoutError:
                     pass
+            for act in json.loads(args.actions or "[]"):
+                if "click" in act:
+                    r = await call("Runtime.evaluate", returnByValue=True, expression=(
+                        "(()=>{const e=document.querySelector(%s); if(!e) return null; e.scrollIntoView({block:'center'});"
+                        "const r=e.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2];})()" % json.dumps(act["click"])))
+                    pos = r["result"].get("value")
+                    if not pos:
+                        print("action: no element for", act["click"], file=sys.stderr)
+                        continue
+                    for kind in ("mouseMoved", "mousePressed", "mouseReleased"):
+                        await call("Input.dispatchMouseEvent", type=kind, x=pos[0], y=pos[1], button="left", clickCount=1)
+                    print("action: clicked", act["click"])
+                elif "wait" in act:
+                    deadline = time.time() + act["wait"]
+                    while time.time() < deadline:
+                        try:
+                            await asyncio.wait_for(ws.recv(), 0.1)
+                        except asyncio.TimeoutError:
+                            pass
+                elif "eval" in act:
+                    r = await call("Runtime.evaluate", expression=act["eval"], returnByValue=True, awaitPromise=True)
+                    print("action-eval:", json.dumps(r["result"].get("value"), ensure_ascii=False))
+                elif "screenshot" in act:
+                    shot = await call("Page.captureScreenshot", format="png")
+                    with open(act["screenshot"], "wb") as f:
+                        f.write(base64.b64decode(shot["data"]))
+                    print("action: screenshot", act["screenshot"])
             text = (await call("Runtime.evaluate", expression="document.body.innerText", returnByValue=True))["result"]["value"]
             print(text)
             if args.eval:
@@ -96,6 +127,7 @@ def main():
     ap.add_argument("--wait", type=float, default=3)
     ap.add_argument("--screenshot")
     ap.add_argument("--eval")
+    ap.add_argument("--actions", help="liste JSON d'actions : click, wait, screenshot")
     ap.add_argument("--size", default="1300x800")
     ap.add_argument("--dark", action="store_true")
     sys.exit(asyncio.run(run(ap.parse_args())))

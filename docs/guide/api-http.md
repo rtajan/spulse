@@ -19,6 +19,8 @@ Serveur du `SequenceMonitor`. CORS ouvert (`*`), pas de cache.
 | GET | `/api/controls` | contrôles déclarés |
 | POST | `/api/controls` | `{"name": ..., "value": ...}` ; renvoie la liste des contrôles. 400 valeur ou corps invalide, 404 contrôle inconnu, 500 erreur de `on_change` |
 
+Si `add_run_control` a été appelé, `/api/stats` contient aussi `state` (`running`, `paused` ou `stopped`) et `running` n'est vrai que dans l'état `running`.
+
 `/api/stats` contient : `time`, `uptime`, `period`, `window`, `graph_id` (change quand le processus redémarre), `running`, `total_duration`, `parts`, `rates`, `tasks` (`n_calls`, `calls_per_sec`, `avg_duration`, `min_duration`, `max_duration`, `share`…).
 
 `/api/graph`, `/api/stats`, `/api/history` et `/api/controls` sont ceux de l'original et restent servis (repli des pages, scripts externes). Les données poussées en [WebSocket](protocole.md) ont le même contenu.
