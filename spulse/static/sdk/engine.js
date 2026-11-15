@@ -7,6 +7,7 @@
 import { Connection } from "./connection.js";
 import { Widget, widgetClass, Placeholder } from "./widget.js";
 import { applyProps, resolveSources, gridPlacement } from "./logic.js";
+import { createInspector } from "./inspector.js";
 import "../widgets/builtin.js";
 
 const THEME_CSS = `
@@ -31,6 +32,7 @@ function injectTheme(theme) {
 
 function placeholder(conn, entry, message) {
   const el = new Placeholder().init({ conn, id: entry.id, title: entry.title || entry.type });
+  el.problems = [message];
   el.showError(message);
   return el;
 }
@@ -46,7 +48,8 @@ export function buildWidget(conn, entry, sources) {
   const { bindings, errors: srcErrors } = resolveSources(entry, manifest, sources);
   const { props, errors: propErrors } = applyProps(manifest.props, entry.props);
   const el = new cls().init({ conn, id: entry.id, title: entry.title, props, bindings });
-  for (const e of [...srcErrors, ...propErrors]) el.showError(e);
+  el.problems = [...srcErrors, ...propErrors];
+  for (const e of el.problems) el.showError(e);
   return el;
 }
 
@@ -65,11 +68,46 @@ export async function mount(root, opts = {}) {
   host.style.gap = `${grid.gap ?? 8}px`;
   if (layout.title) document.title = layout.title;
 
-  layout.widgets.forEach((entry, i) => {
-    const el = buildWidget(conn, { id: `w${i}`, ...entry }, conn.sources);
-    Object.assign(el.style, gridPlacement(entry));
+  const entries = new Map(), elements = new Map(), originals = new Map();
+  let selected = null;
+  const place = (entry, el) => { Object.assign(el.style, gridPlacement(entry)); el.classList.toggle("sp-selected", entry.id === selected); };
+
+  layout.widgets.forEach((raw, i) => {
+    const entry = { id: `w${i}`, ...raw };
+    const el = buildWidget(conn, entry, conn.sources);
+    place(entry, el);
+    entries.set(entry.id, entry);
+    originals.set(entry.id, entry);
+    elements.set(entry.id, el);
     host.appendChild(el);
   });
+
+  /** Put the edited entry of a widget on the page: the widget is built again from it. */
+  function rebuild(entry) {
+    entries.set(entry.id, entry);
+    const old = elements.get(entry.id);
+    const el = buildWidget(conn, entry, conn.sources);
+    place(entry, el);
+    old.replaceWith(el);
+    elements.set(entry.id, el);
+    return el.problems;
+  }
+
+  // Settings panel of a widget: opened by the gear of its frame.
+  const inspector = createInspector({
+    sources: conn.sources,
+    onChange: entry => rebuild(entry),
+    onClose: () => { selected = null; for (const [id, el] of elements) place(entries.get(id), el); },
+  });
+  host.addEventListener("spulse-settings", ev => {
+    const entry = entries.get(ev.detail.id);
+    const cls = entry && widgetClass(entry.type);
+    if (!cls) return;
+    selected = entry.id;
+    for (const [id, el] of elements) place(entries.get(id), el);
+    inspector.open(entry, cls.manifest, originals.get(entry.id));
+  });
+
   root.replaceChildren(host);
   // The page works over HTTP polling when the WebSocket is not available (port taken, firewall...):
   // slower and without live signals. Say so rather than look broken.
@@ -82,5 +120,5 @@ export async function mount(root, opts = {}) {
   const showStatus = s => { chip.style.display = s === "http" ? "block" : "none"; };
   conn.onStatus = showStatus;
   showStatus(conn.status);
-  return { conn, close: () => { root.replaceChildren(); chip.remove(); conn.close(); } };
+  return { conn, entries, inspector, close: () => { root.replaceChildren(); chip.remove(); inspector.destroy(); conn.close(); } };
 }

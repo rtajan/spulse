@@ -1,0 +1,183 @@
+/*
+ * Settings panel of a widget: a form generated from the manifest of the widget (properties from
+ * the JSON Schema, title, one choice of source per role). A change is applied at once; nothing is
+ * remembered: reloading the page brings the layout back.
+ */
+import { manifestRoles } from "./logic.js";
+import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource } from "./inspector-logic.js";
+
+const CSS = `
+.sp-inspector{position:fixed;top:0;right:0;bottom:0;width:min(340px,100vw);box-sizing:border-box;overflow:auto;z-index:20;
+  background:var(--sp-panel);color:var(--sp-text);border-left:1px solid var(--sp-line);box-shadow:-6px 0 24px rgba(0,0,0,.18);
+  padding:12px 14px 20px;font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.sp-inspector[hidden]{display:none}
+.sp-inspector header{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
+.sp-inspector header div{flex:1;min-width:0}
+.sp-inspector h2{margin:0;font-size:15px}
+.sp-inspector .sub{color:var(--sp-muted);font-size:11px;word-break:break-all}
+.sp-inspector h3{margin:16px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--sp-muted)}
+.sp-inspector .field{margin-bottom:10px}
+.sp-inspector label{display:block;font-weight:600;font-size:12px;margin-bottom:2px}
+.sp-inspector .desc{color:var(--sp-muted);font-size:11px;margin-top:2px}
+.sp-inspector .err{color:var(--sp-bad);font-size:11px;margin-top:2px}
+.sp-inspector input[type=text],.sp-inspector input[type=number],.sp-inspector select,.sp-inspector textarea{width:100%;box-sizing:border-box;
+  font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--sp-line);background:var(--sp-panel-2);color:var(--sp-text)}
+.sp-inspector textarea{font:11px ui-monospace,Menlo,monospace;min-height:56px;resize:vertical}
+.sp-inspector input.bad,.sp-inspector select.bad,.sp-inspector textarea.bad{border-color:var(--sp-bad)}
+.sp-inspector button{font:inherit;padding:5px 12px;border-radius:8px;border:1px solid var(--sp-line);background:var(--sp-panel-2);color:var(--sp-text);cursor:pointer}
+.sp-inspector button:hover{border-color:var(--sp-accent)}
+.sp-inspector .close{border:0;background:transparent;font-size:18px;line-height:1;padding:2px 6px}
+.sp-inspector .problems{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--sp-bad-bg);color:var(--sp-bad);font-size:12px;white-space:pre-wrap}
+.sp-inspector .problems:empty{display:none}
+.sp-inspector .note{margin-top:14px;color:var(--sp-muted);font-size:11px}
+.spulse-widget.sp-selected{outline:2px solid var(--sp-accent);outline-offset:-1px}
+`;
+
+function h(tag, attrs = {}, text) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+/**
+ * `onChange(entry)` applies the edited layout entry and returns the list of problems found (strings);
+ * `onClose()` is told when the panel is closed. Returns `{open(entry, manifest), close, isOpenFor(id)}`.
+ */
+export function createInspector({ sources, onChange, onClose = () => {} }) {
+  if (!document.getElementById("spulse-inspector-css")) {
+    const s = h("style", { id: "spulse-inspector-css" }, CSS);
+    document.head.appendChild(s);
+  }
+  const root = h("aside", { class: "sp-inspector", role: "dialog", "aria-label": "Widget settings" });
+  root.hidden = true;
+  document.body.appendChild(root);
+  let original = null, current = null, manifest = null, problems = null, openId = null;
+
+  function apply(next) {
+    current = next;
+    const list = onChange(current) || [];
+    problems.textContent = list.join("\n");
+  }
+
+  function debounced(fn, ms = 250) {
+    let t;
+    const run = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+    run.now = (...a) => { clearTimeout(t); fn(...a); };
+    return run;
+  }
+
+  function fieldRow(field) {
+    const row = h("div", { class: "field" });
+    const id = "sp-f-" + field.key;
+    row.appendChild(h("label", { for: id }, field.label));
+    let input;
+    const value = (current.props || {})[field.key];
+    if (field.kind === "select") {
+      input = h("select", { id });
+      input.appendChild(h("option", { value: "" }, field.default !== undefined ? `default (${field.default})` : "auto"));
+      for (const o of field.options) input.appendChild(h("option", { value: String(o) }, String(o)));
+      input.value = value === undefined ? "" : String(value);
+    } else if (field.kind === "boolean") {
+      input = h("input", { id, type: "checkbox" });
+      input.checked = value === undefined ? field.default === true : !!value;
+    } else if (field.kind === "json") {
+      input = h("textarea", { id, spellcheck: "false", placeholder: "JSON" });
+      input.value = value === undefined ? "" : showValue(field, value);
+    } else {
+      input = h("input", { id, type: field.kind === "text" ? "text" : "number" });
+      if (field.kind !== "text") {
+        if (field.min !== undefined) input.min = field.min;
+        if (field.max !== undefined) input.max = field.max;
+        input.step = field.step;
+      }
+      input.placeholder = field.default !== undefined ? `default ${field.default}` : "auto";
+      input.value = value === undefined ? "" : value;
+    }
+    const err = h("div", { class: "err" });
+    const commit = () => {
+      const raw = field.kind === "boolean" ? input.checked : input.value;
+      const r = readField(field, raw);
+      input.classList.toggle("bad", !!r.error);
+      err.textContent = r.error || "";
+      if (r.error) return;  // keep what works; the field says what is wrong
+      apply(withProp(current, field.key, r.unset ? undefined : r.value));
+    };
+    const soon = debounced(commit);
+    input.addEventListener("input", () => (field.kind === "select" || field.kind === "boolean" ? commit() : soon()));
+    input.addEventListener("change", () => soon.now());
+    row.append(input, err);
+    if (field.description) row.appendChild(h("div", { class: "desc" }, field.description));
+    return row;
+  }
+
+  function build() {
+    root.replaceChildren();
+    const head = h("header");
+    const titles = h("div");
+    titles.append(h("h2", {}, manifest.label || manifest.type), h("div", { class: "sub" }, `${manifest.type} · ${current.id}`));
+    const close = h("button", { class: "close", type: "button", "aria-label": "Close settings", title: "Close" }, "×");
+    close.addEventListener("click", () => api.close());
+    head.append(titles, close);
+    root.appendChild(head);
+
+    root.appendChild(h("h3", {}, "General"));
+    const tRow = h("div", { class: "field" });
+    tRow.appendChild(h("label", { for: "sp-f-title" }, "title"));
+    const title = h("input", { id: "sp-f-title", type: "text", placeholder: "no title" });
+    title.value = current.title || "";
+    const tSoon = debounced(() => apply(withTitle(current, title.value)));
+    title.addEventListener("input", () => tSoon());
+    title.addEventListener("change", () => tSoon.now());
+    tRow.appendChild(title);
+    root.appendChild(tRow);
+
+    const roles = Object.entries(manifestRoles(manifest));
+    if (roles.length) {
+      root.appendChild(h("h3", {}, "Sources"));
+      for (const [role, spec] of roles) {
+        const row = h("div", { class: "field" });
+        row.appendChild(h("label", { for: "sp-s-" + role }, roles.length > 1 || role !== "source" ? role : "source"));
+        const sel = h("select", { id: "sp-s-" + role });
+        sel.appendChild(h("option", { value: "" }, spec.default ? `default (${spec.default})` : "automatic"));
+        for (const c of sourceChoices(manifest, role, sources)) sel.appendChild(h("option", { value: c.id }, c.label));
+        sel.value = declaredSource(current, role);
+        sel.addEventListener("change", () => apply(withSource(current, role, sel.value)));
+        row.append(sel, h("div", { class: "desc" }, `accepts ${spec.accepts.join(", ")}${spec.required ? "" : " (optional)"}`));
+        root.appendChild(row);
+      }
+    }
+
+    const fields = fieldsFor(manifest.props);
+    if (fields.length) {
+      root.appendChild(h("h3", {}, "Properties"));
+      for (const f of fields) root.appendChild(fieldRow(f));
+    }
+
+    problems = h("div", { class: "problems", role: "status" });
+    root.appendChild(problems);
+    const reset = h("button", { type: "button" }, "Reset this widget");
+    reset.addEventListener("click", () => { current = original; build(); apply(original); });
+    root.append(h("div", { class: "note" }, "Changes apply at once and are not saved: reloading the page restores the layout."), h("div", { style: "margin-top:10px" }), reset);
+  }
+
+  const api = {
+    /** `layoutEntry` is the entry as the layout gave it: what "Reset" goes back to. */
+    open(entry, mf, layoutEntry = entry) {
+      if (openId === entry.id && !root.hidden) return;
+      original = layoutEntry; current = entry; manifest = mf; openId = entry.id;
+      build();
+      root.hidden = false;
+      root.querySelector("input,select,textarea,button")?.focus({ preventScroll: true });
+    },
+    close() {
+      if (root.hidden) return;
+      root.hidden = true; openId = null;
+      onClose();
+    },
+    isOpenFor(id) { return !root.hidden && openId === id; },
+    destroy() { root.remove(); },
+  };
+  root.addEventListener("keydown", e => { if (e.key === "Escape") api.close(); });
+  return api;
+}

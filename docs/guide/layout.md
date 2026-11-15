@@ -59,6 +59,10 @@ monitor.start()
 ```
 puis ouvrir `http://127.0.0.1:8050/dashboard`. Sans `layout`, la page affiche le graphe et le top côte à côte ([layout par défaut](../../spulse/layouts/default.json)). Le layout est servi par `GET /api/layout`. `?theme=light` ou `?theme=dark` force le thème. Pour un widget fautif, l'erreur s'affiche dans son cadre en rouge ; si le serveur redémarre, la page se recharge seule.
 
+## Régler un widget sans éditer le fichier
+
+Le panneau d'engrenage de chaque widget ([widgets.md](widgets.md#régler-un-widget-depuis-linterface)) permet d'essayer des valeurs en direct ; elles ne sont pas enregistrées, c'est le fichier de layout qui fait référence.
+
 ## Vérifier un layout
 
 ```python

@@ -1,0 +1,107 @@
+/*
+ * Logic of the settings panel (no DOM): the form of a widget is generated from the JSON Schema
+ * of its manifest, and an edit becomes a change of the layout entry of the widget.
+ */
+import { manifestRoles } from "./logic.js";
+
+/**
+ * The fields of the form for the `props` schema of a manifest.
+ * Each field: `{key, kind, label, description, default, min, max, step, options}` where kind is
+ * "select" (an enum), "integer", "number", "boolean", "text" or "json" (arrays and objects).
+ */
+export function fieldsFor(schema) {
+  const out = [];
+  for (const [key, def] of Object.entries((schema && schema.properties) || {})) {
+    let kind;
+    if (def.enum) kind = "select";
+    else if (def.type === "integer") kind = "integer";
+    else if (def.type === "number") kind = "number";
+    else if (def.type === "boolean") kind = "boolean";
+    else if (def.type === "string") kind = "text";
+    else kind = "json";
+    out.push({ key, kind, label: key, description: def.description || "", default: def.default,
+      min: def.minimum, max: def.maximum, step: def.type === "integer" ? 1 : "any", options: def.enum || null });
+  }
+  return out;
+}
+
+/**
+ * Read the text typed in a field. Returns `{value}` (a value to store), `{unset: true}` (the field
+ * was emptied: the property goes back to its default) or `{error}`.
+ */
+export function readField(field, raw) {
+  switch (field.kind) {
+    case "boolean": return { value: raw === true || raw === "true" };
+    case "select": {
+      if (raw === "" || raw === undefined) return { unset: true };
+      const match = field.options.find(o => String(o) === String(raw));
+      return match === undefined ? { error: `not one of ${field.options.join(", ")}` } : { value: match };
+    }
+    case "text": return raw === "" ? { unset: true } : { value: String(raw) };
+    case "integer":
+    case "number": {
+      if (raw === "" || raw === null || raw === undefined) return { unset: true };
+      const v = Number(raw);
+      if (!Number.isFinite(v)) return { error: "not a number" };
+      if (field.kind === "integer" && !Number.isInteger(v)) return { error: "must be an integer" };
+      if (field.min !== undefined && v < field.min) return { error: `must be >= ${field.min}` };
+      if (field.max !== undefined && v > field.max) return { error: `must be <= ${field.max}` };
+      return { value: v };
+    }
+    default: {  // json
+      if (String(raw).trim() === "") return { unset: true };
+      try { return { value: JSON.parse(raw) }; } catch (e) { return { error: "not valid JSON" }; }
+    }
+  }
+}
+
+/** Text to show in a field for the current value (`undefined` means unset). */
+export function showValue(field, value) {
+  if (value === undefined) return field.kind === "boolean" ? field.default === true : "";
+  if (field.kind === "json") return JSON.stringify(value);
+  return value;
+}
+
+/** A copy of `entry` with property `key` set to `value` (or removed when `value` is undefined). */
+export function withProp(entry, key, value) {
+  const props = { ...(entry.props || {}) };
+  if (value === undefined) delete props[key]; else props[key] = value;
+  const out = { ...entry, props };
+  if (!Object.keys(props).length) delete out.props;
+  return out;
+}
+
+/** A copy of `entry` with the title changed (empty: removed). */
+export function withTitle(entry, title) {
+  const out = { ...entry };
+  if (title) out.title = title; else delete out.title;
+  return out;
+}
+
+/**
+ * A copy of `entry` with the source of `role` set to `id` (empty: removed, so that the default or
+ * unique source applies). The shorthand `source` is used for the role "source" when the entry has no `sources`.
+ */
+export function withSource(entry, role, id) {
+  const out = { ...entry };
+  const map = { ...(out.sources || (out.source ? { source: out.source } : {})) };
+  if (id) map[role] = id; else delete map[role];
+  delete out.source; delete out.sources;
+  const keys = Object.keys(map);
+  if (keys.length === 1 && keys[0] === "source") out.source = map.source;
+  else if (keys.length) out.sources = map;
+  return out;
+}
+
+/** The sources of a role as the form shows them: `[{id, label}]`, compatible ones only. */
+export function sourceChoices(manifest, role, sources) {
+  const spec = manifestRoles(manifest)[role];
+  if (!spec) return [];
+  return sources.filter(s => spec.accepts.includes(s.type)).map(s => ({ id: s.id, label: s.label ? `${s.id} (${s.label})` : s.id }));
+}
+
+/** The id of the source declared for `role` in `entry`, or "" when none. */
+export function declaredSource(entry, role) {
+  if (entry.sources && entry.sources[role]) return entry.sources[role];
+  return role === "source" && entry.source ? entry.source : "";
+}

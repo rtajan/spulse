@@ -75,6 +75,18 @@ Disponibles dans le widget : `this.props` (propriétés validées, défauts remp
 
 **Erreurs** : une exception dans `onData`, `render`, `onMount` ou `onResize` s'affiche dans le cadre du widget, et la page continue. Un widget d'une `apiVersion` non gérée est refusé à l'enregistrement.
 
+## Régler un widget depuis l'interface
+
+Chaque widget a une **icône d'engrenage** en haut à droite de son cadre (visible au survol ou au clavier). Elle ouvre un panneau à droite de la page, **généré depuis le manifeste du widget** :
+
+- **General** : le titre.
+- **Sources** : une liste par rôle de source, qui ne propose que les sources de type compatible (`default` ou `automatic` quand le layout n'en nomme pas). Changer de source rebranche le widget tout de suite.
+- **Properties** : un champ par propriété du schéma JSON : liste pour une énumération (`nfft`, `window`), champ numérique avec ses bornes, case à cocher, champ texte, et zone JSON pour un tableau ou un objet (`ideal`, `options`). Vider un champ remet la valeur par défaut. Une valeur refusée (hors bornes, JSON invalide) affiche son message sous le champ et le widget garde sa valeur précédente.
+
+Les changements **s'appliquent tout de suite** : le widget est reconstruit avec les nouveaux réglages (son historique, par exemple celui du waterfall ou du KPI, repart de zéro). **Rien n'est enregistré** : recharger la page rétablit le layout. « Reset this widget » revient à ce que dit le layout ; Échap ou × ferme le panneau. Pour garder un réglage, le reporter dans le fichier de layout.
+
+Un widget que vous écrivez en profite sans code : il suffit que son manifeste décrive ses propriétés (`props`). Pour ne pas avoir d'engrenage, `static settings = false`.
+
 ## Widgets intégrés
 
 | Type | Sources (rôle : type) | Propriétés | Rôle |

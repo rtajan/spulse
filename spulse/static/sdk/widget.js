@@ -15,7 +15,7 @@ import { checkManifest } from "./logic.js";
 
 const CSS = `
 spulse-dashboard{display:grid;box-sizing:border-box;padding:8px}
-.spulse-widget{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;
+.spulse-widget{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;
   background:var(--sp-panel);color:var(--sp-text);border:1px solid var(--sp-line);border-radius:10px;
   font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 .spulse-widget .sp-head{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--sp-line);
@@ -25,6 +25,12 @@ spulse-dashboard{display:grid;box-sizing:border-box;padding:8px}
 .spulse-widget .sp-err{padding:8px 10px;font-size:12px;color:var(--sp-bad);background:var(--sp-bad-bg);
   border-top:1px solid var(--sp-line);white-space:pre-wrap}
 .spulse-widget .sp-err[hidden]{display:none}
+.spulse-widget .sp-gear{position:absolute;top:4px;right:4px;z-index:2;width:24px;height:24px;padding:0;border:0;border-radius:6px;
+  display:grid;place-items:center;background:var(--sp-panel);color:var(--sp-muted);cursor:pointer;opacity:0}
+.spulse-widget:hover .sp-gear,.spulse-widget:focus-within .sp-gear,.spulse-widget .sp-gear:focus-visible{opacity:.9}
+@media (hover:none){.spulse-widget .sp-gear{opacity:.6}}
+.spulse-widget .sp-gear:hover{color:var(--sp-text);background:var(--sp-panel-2)}
+.spulse-widget .sp-gear svg{width:15px;height:15px;fill:currentColor}
 `;
 
 function injectCSS() {
@@ -82,6 +88,7 @@ export class Widget extends HTMLElement {
     this._err.className = "sp-err";
     this._err.hidden = true;
     this.append(this._head, this.body, this._err);
+    if (this.constructor.settings !== false) this._addGear();
     this._renderErrors();  // errors found by the engine before the element was attached
     this._ro = new ResizeObserver(() => this._guard(() => this.onResize(this.body.clientWidth, this.body.clientHeight)));
     this._ro.observe(this.body);
@@ -93,6 +100,18 @@ export class Widget extends HTMLElement {
       }));
     }
     this.requestRender();
+  }
+
+  /** A gear button asks the page to open the settings panel of this widget. */
+  _addGear() {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sp-gear";
+    b.title = "Settings";
+    b.setAttribute("aria-label", "Settings of " + (this.title || this.constructor.manifest.label));
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .2.3.4.5.4h4c.2 0 .5-.2.5-.4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>';
+    b.addEventListener("click", () => this.dispatchEvent(new CustomEvent("spulse-settings", { bubbles: true, detail: { id: this.widgetId } })));
+    this.appendChild(b);
   }
 
   disconnectedCallback() {
@@ -157,5 +176,6 @@ export class Widget extends HTMLElement {
 /** Placeholder for a layout entry that cannot become a widget (unknown type...). */
 export class Placeholder extends Widget {
   static manifest = { type: "placeholder", label: "Placeholder" };
+  static settings = false;
 }
 customElements.define("spulse-placeholder", Placeholder);

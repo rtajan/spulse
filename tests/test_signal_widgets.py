@@ -94,3 +94,87 @@ def test_signal_widgets_show_the_signal(signals_url):
     assert 0.9 < out["qpskRadius"] < 1.15 and out["quadrants"] == 4
     assert out["tableRows"] == 20
     assert out["fps"] > 8                                                         # the pages follow at about 20 frames per second
+
+
+SETTINGS = """
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const panel = () => document.querySelector('.sp-inspector');
+  const field = id => panel().querySelector('#' + id);
+  const type = (el, value, ev = 'change') => { el.value = value; el.dispatchEvent(new Event(ev, {bubbles: true})); };
+  const open = tag => { document.querySelector('spulse-' + tag + ' .sp-gear').click(); return wait(300); };
+  const widget = tag => document.querySelector('spulse-' + tag);
+  const out = {};
+  await wait(3000);
+
+  await open('periodogram');
+  out.opened = !panel().hidden;
+  out.labels = [...panel().querySelectorAll('label')].map(l => l.textContent);
+  out.selected = !!document.querySelector('.sp-selected spulse-periodogram, spulse-periodogram.sp-selected');
+  type(field('sp-f-nfft'), '256', 'input');                    // a select: applied at once
+  await wait(1500);
+  out.nfft = [widget('periodogram').props.nfft, widget('periodogram').power.length];
+  type(field('sp-f-ymin'), '-60');
+  await wait(300);
+  out.ymin = widget('periodogram').props.ymin;
+  type(field('sp-f-title'), 'Mon spectre');
+  await wait(600);
+  out.title = widget('periodogram').querySelector('.sp-head').textContent;
+  type(field('sp-f-ymin'), '');                               // emptied: back to the default
+  await wait(300);
+  out.ymin_after_unset = widget('periodogram').props.ymin;
+
+  const src = field('sp-s-source');                            // another source of a compatible type
+  out.choices = [...src.options].map(o => o.value);
+  type(src, 'tap:qpsk');
+  await wait(1500);
+  out.source = [widget('periodogram').bindings.source, widget('periodogram').frame && widget('periodogram').frame.id];
+
+  panel().querySelector('button:not(.close)').click();          // reset this widget
+  await wait(1500);
+  out.reset = [widget('periodogram').props.nfft, widget('periodogram').bindings.source, widget('periodogram').title];
+
+  panel().querySelector('.close').click();
+  out.closed = panel().hidden && !document.querySelector('.sp-selected');
+
+  await open('socket-table');                                  // a refused value leaves the widget as it was
+  type(field('sp-f-rows'), '0');
+  await wait(300);
+  out.rowsError = field('sp-f-rows').parentElement.querySelector('.err').textContent;
+  out.rowsKept = widget('socket-table').props.rows;
+  type(field('sp-f-rows'), '5');
+  await wait(1200);
+  out.rows5 = widget('socket-table').querySelectorAll('tbody tr').length;
+
+  await open('constellation');                                 // an array property, as JSON
+  type(field('sp-f-ideal'), '[[1,0]');
+  await wait(300);
+  out.jsonError = field('sp-f-ideal').parentElement.querySelector('.err').textContent;
+  type(field('sp-f-ideal'), '[[1,0],[0,1]]');
+  await wait(1000);
+  out.ideal = widget('constellation').props.ideal.length;
+  panel().dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+  out.escape = panel().hidden;
+  out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);
+  return out;
+})()
+"""
+
+
+def test_widget_settings_from_the_interface(signals_url):
+    r, out = check_page(signals_url, SETTINGS)
+    assert r.returncode == 0, r.stderr
+    assert out["opened"] and out["selected"]
+    assert out["labels"][:3] == ["title", "source", "nfft"] and "ymin" in out["labels"]   # generated from the manifest
+    assert out["nfft"] == [256, 256]                                  # the property and the spectrum computed with it
+    assert out["ymin"] == -60 and out["ymin_after_unset"] == -100       # emptied: back to the default of the manifest
+    assert out["title"] == "Mon spectre"
+    assert out["choices"] == ["", "tap:tone", "tap:qpsk"]               # only the compatible sources
+    assert out["source"] == ["tap:qpsk", "tap:qpsk"]                    # rebinding is live: frames of the new source
+    assert out["reset"] == [1024, "tap:tone", "tone : spectre"]         # back to what the layout says
+    assert out["closed"]
+    assert out["rowsError"] == "must be >= 1" and out["rowsKept"] == 20  # refused, the widget is untouched
+    assert out["rows5"] == 5
+    assert out["jsonError"] == "not valid JSON" and out["ideal"] == 2
+    assert out["escape"]
+    assert out["errors"] == []

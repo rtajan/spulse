@@ -164,7 +164,7 @@ SEQUENCE = """
   const n2 = (await stats()).tasks[0].n_calls;
   await wait(1200);
   out.final = (await stats()).tasks[0].n_calls === n2;
-  out.disabled = [...document.querySelectorAll('spulse-sequence-control button')].every(b => b.disabled);
+  out.disabled = [...document.querySelectorAll('spulse-sequence-control button[data-action]')].every(b => b.disabled);  // the controls, not the settings gear
   out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);
   return out;
 })()

@@ -101,10 +101,30 @@ Version de StreamPU examinée : `1.0.3.post14+g408afb689` (celle de l'environnem
 - Les fonctions de zoom, de curseurs de mesure et de maintien de pic de Visio : non écrites.
 - Le calcul de la FFT se fait sur le thread de l'interface ; non mesuré pour des FFT très longues.
 
+## Ajout demandé : régler les widgets depuis l'interface
+
+Demande de l'utilisateur après l'étape 3. Choix (15 novembre 2026) : réglages **en direct et sans mémoire**, portant sur **les propriétés, le titre et la source**. C'est l'inspecteur que le plan prévoyait en phase 5, livré ici sans enregistrement ; l'éditeur (placement, palette, sauvegarde du layout) reste en phase 5.
+
+**Livrables**
+- [sdk/inspector-logic.js](../../spulse/static/sdk/inspector-logic.js) (champs générés depuis le schéma, lecture et contrôle des valeurs, modification de l'entrée de layout ; sans DOM) et [sdk/inspector.js](../../spulse/static/sdk/inspector.js) (le panneau).
+- Une icône d'engrenage sur chaque widget ([widget.js](../../spulse/static/sdk/widget.js)) ; le moteur ([engine.js](../../spulse/static/sdk/engine.js)) reconstruit le widget à chaque changement et surligne le widget en cours de réglage.
+- Tests : [tests/js/inspector_test.mjs](../../tests/js/inspector_test.mjs) (26 contrôles : champs, valeurs, modification des entrées, choix de sources) ; `test_widget_settings_from_the_interface` dans Chrome.
+- Guide : [widgets.md](../guide/widgets.md#régler-un-widget-depuis-linterface), [layout.md](../guide/layout.md).
+
+**Vérifié** (capture examinée et test dans Chrome) : le panneau du périodogramme liste titre, source et les propriétés générées du manifeste ; `nfft` à 256 recalcule bien le spectre sur 256 points ; la plage ymin change et revient à la valeur par défaut quand on vide le champ ; le titre change ; la source se rebranche en direct (seules les sources compatibles sont proposées) ; « Reset » rétablit le layout ; une valeur refusée (`rows` à 0, JSON invalide) affiche son message sans toucher au widget ; une propriété tableau (`ideal`) se règle en JSON ; Échap ferme.
+
+**Non vérifié**
+- La saisie au clavier et à la souris réelles (les événements `input` et `change` sont simulés) ; le tactile ; la lecture d'écran.
+- Les widgets de contrôle (curseur, interrupteur...) et `graph` / `top` : le panneau est le même, mais seul le périodogramme, le tableau et la constellation ont été manipulés.
+- Un panneau ouvert pendant qu'un serveur redémarre.
+
+**Limites connues** : le panneau recouvre la partie droite de la page ; le widget repart de zéro à chaque changement (historique perdu) ; pas de réglage de la position et de la taille (phase 5).
+
 ## Comment vérifier l'avancée (état à la fin de l'étape 3)
 
 1. **Tests** : `.venv/bin/python -m pytest` : tout passe (environ 2 minutes).
-2. **Voir** : `.venv/bin/python examples/signals.py --layout examples/layouts/signal.json`, puis `http://127.0.0.1:8050/dashboard` (si le port est pris : `--port 8070`). Vous devez voir : en haut à gauche la barre de contrôle, au-dessous le signal I/Q ; à droite le spectre avec une raie à 125 kHz (0 dB) et une plus faible à −300 kHz (−10 dB) ; en bas le waterfall avec deux traits verticaux, la constellation à quatre amas et le tableau de valeurs.
-3. **Essayer** : le bouton ⏸ fige les données (la séquence est en pause) ; ↺ remet les compteurs à zéro. Dans un layout, changer `nfft` (64 à 8192), `window` (`rect`, `hann`, `hamming`, `blackman`) ou `avg` du périodogramme, relancer, et constater l'effet sur la résolution et le bruit.
-4. **Repli** : relancer avec `--no-ws` : une pastille rouge apparaît en bas à droite et les widgets se mettent à jour une fois par seconde.
-5. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.
+2. **Régler un widget** : survoler un widget, cliquer sur l'engrenage en haut à droite, changer `nfft` du périodogramme (liste), `ymin` (champ), le titre, la source (liste) ; le widget suit à chaque changement ; « Reset this widget » revient au layout ; recharger la page efface les réglages.
+3. **Voir** : `.venv/bin/python examples/signals.py --layout examples/layouts/signal.json`, puis `http://127.0.0.1:8050/dashboard` (si le port est pris : `--port 8070`). Vous devez voir : en haut à gauche la barre de contrôle, au-dessous le signal I/Q ; à droite le spectre avec une raie à 125 kHz (0 dB) et une plus faible à −300 kHz (−10 dB) ; en bas le waterfall avec deux traits verticaux, la constellation à quatre amas et le tableau de valeurs.
+4. **Essayer** : le bouton ⏸ fige les données (la séquence est en pause) ; ↺ remet les compteurs à zéro. Dans un layout, changer `nfft` (64 à 8192), `window` (`rect`, `hann`, `hamming`, `blackman`) ou `avg` du périodogramme, relancer, et constater l'effet sur la résolution et le bruit.
+5. **Repli** : relancer avec `--no-ws` : une pastille rouge apparaît en bas à droite et les widgets se mettent à jour une fois par seconde.
+6. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.
