@@ -75,8 +75,12 @@ def test_graph_and_top_widgets_match_the_legacy_pages(monitor_url):
         assert r.returncode == 0, r.stderr
         return json.loads(next(l for l in r.stdout.splitlines() if l.startswith("eval:"))[len("eval:"):])
 
-    graph_nodes = "document.querySelectorAll('.spulse.graph svg g.node').length"
-    top_rows = "document.querySelectorAll('.spulse.top tbody tr').length"
+    def settled(selector):  # wait for the element to be drawn (up to 6 s) instead of trusting a fixed delay
+        return ("(async () => { for (let i = 0; i < 30; i++) { const n = document.querySelectorAll(%r).length;"
+                " if (n) return n; await new Promise(r => setTimeout(r, 200)); } return 0; })()" % selector)
+
+    graph_nodes = settled(".spulse.graph svg g.node")
+    top_rows = settled(".spulse.top tbody tr")
     legacy_nodes, legacy_rows = count("/graph", graph_nodes), count("/top", top_rows)
     assert legacy_nodes >= 5 and legacy_rows >= 5
     assert count("/dashboard", graph_nodes) == legacy_nodes
@@ -121,6 +125,56 @@ def test_control_widgets_drive_the_sequence(monitor_url):
     assert r.returncode == 0, r.stderr
     assert out["errors"] == []
     # the field was edited last: it wins over the slider on the same control
-    assert out["controls"] == {"idle": 20, "enabled": 0, "batch": 3000, "burst": 0}
+    assert {k: out["controls"][k] for k in ("idle", "enabled", "batch", "burst")} == {"idle": 20, "enabled": 0, "batch": 3000, "burst": 0}
     assert out["burst"] >= 20000  # the button triggered a burst
     assert out["toggle"] == "true"
+
+
+SEQUENCE = """
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const stats = async () => (await (await fetch('/api/stats')).json());
+  const state = () => document.querySelector('spulse-sequence-control .state').textContent.trim();
+  const btn = a => document.querySelector(`spulse-sequence-control button[data-action="${a}"]`);
+  const label = a => btn(a).getAttribute('aria-label');
+  const out = {};
+  out.initial = state();
+  await wait(1500);
+  const n0 = (await stats()).tasks[0].n_calls;
+  btn('toggle').click();
+  await wait(1500);
+  out.paused = state();
+  out.pausedLabel = label('toggle');   // the button now offers to resume
+  const n1 = (await stats()).tasks[0].n_calls;
+  await wait(1500);
+  out.frozen = (await stats()).tasks[0].n_calls === n1;      // nothing runs while paused
+  btn('toggle').click();
+  await wait(1500);
+  out.resumed = state();
+  out.moving = (await stats()).tasks[0].n_calls > n1;
+  btn('reset').click();
+  await wait(2500);
+  out.reset = (await stats()).tasks[0].n_calls < n0;          // the counters started again from zero
+  btn('stop').click();
+  await wait(100);
+  out.confirm = label('stop');                                // asks first
+  btn('stop').click();
+  await wait(2500);
+  out.stopped = state();
+  const n2 = (await stats()).tasks[0].n_calls;
+  await wait(1200);
+  out.final = (await stats()).tasks[0].n_calls === n2;
+  out.disabled = [...document.querySelectorAll('spulse-sequence-control button')].every(b => b.disabled);
+  out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);
+  return out;
+})()
+"""
+
+
+@pytest.mark.parametrize("monitor_url", [["--layout", str(ROOT / "examples" / "layouts" / "controls.json")]], indirect=True)
+def test_sequence_control_pauses_resets_and_stops(monitor_url):
+    r, out = check_page(monitor_url, SEQUENCE)
+    assert r.returncode == 0, r.stderr
+    assert out == {"initial": "Running", "paused": "Paused", "pausedLabel": "Resume", "frozen": True, "resumed": "Running", "moving": True,
+                   "reset": True, "confirm": "Confirm stop (final)", "stopped": "Stopped", "final": True,
+                   "disabled": True, "errors": []}

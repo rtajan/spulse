@@ -31,6 +31,7 @@
             "minItems": 1
           },
           "required": {"type": "boolean", "default": true},
+          "default": {"type": "string", "description": "Identifiant de la source utilisée quand le layout n'en donne pas (ex. `control:sequence`)."},
           "label": {"type": "string"}
         }
       }

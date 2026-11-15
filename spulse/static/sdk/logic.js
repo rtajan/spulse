@@ -11,7 +11,7 @@ export function manifestRoles(manifest) {
   if (manifest.sources) {
     const roles = {};
     for (const [role, r] of Object.entries(manifest.sources)) {
-      roles[role] = { accepts: r.accepts, required: r.required !== false, label: r.label || role };
+      roles[role] = { accepts: r.accepts, required: r.required !== false, label: r.label || role, default: r.default };
     }
     return roles;
   }
@@ -37,7 +37,8 @@ export function checkManifest(manifest) {
 
 /**
  * Bind the sources of a widget entry of the layout to the roles of its manifest.
- * `sources` is the list of declared sources (`{id, type, ...}`).
+ * `sources` is the list of declared sources (`{id, type, ...}`). A role with a `default` source
+ * is bound to it when the layout says nothing and the server declares it.
  * Returns `{bindings: {role: id}, errors: [string]}`; a role with an error is not bound.
  */
 export function resolveSources(entry, manifest, sources) {
@@ -55,6 +56,12 @@ export function resolveSources(entry, manifest, sources) {
       else if (!spec.accepts.includes(src.type)) {
         errors.push(`source "${id}" is ${src.type}, "${role}" accepts ${spec.accepts.join(", ")}`);
       } else bindings[role] = id;
+      continue;
+    }
+    if (spec.default) {  // a conventional source of the role, when the server declares it
+      const dflt = sources.find(s => s.id === spec.default && spec.accepts.includes(s.type));
+      if (dflt) { bindings[role] = dflt.id; continue; }
+      if (spec.required) errors.push(`source "${spec.default}" is not declared by the server: choose one for "${role}"`);
       continue;
     }
     const candidates = sources.filter(s => spec.accepts.includes(s.type));

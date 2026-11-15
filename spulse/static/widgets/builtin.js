@@ -9,3 +9,4 @@ import "./select.js";
 import "./button.js";
 import "./kpi.js";
 import "./gauge.js";
+import "./sequence-control.js";

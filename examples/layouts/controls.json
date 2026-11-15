@@ -2,16 +2,113 @@
   "$schema": "../../spulse/schemas/layout.schema.json",
   "version": 1,
   "title": "Contrôles et grandeurs",
-  "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
+  "grid": {
+    "cols": 12,
+    "rowHeight": 40,
+    "gap": 8
+  },
   "widgets": [
-    {"id": "frames", "type": "kpi", "x": 0, "y": 0, "w": 3, "h": 2, "source": "scalar:frames", "props": {"digits": 0, "unit": "/s"}},
-    {"id": "duty", "type": "gauge", "x": 3, "y": 0, "w": 3, "h": 2, "source": "scalar:duty", "props": {"warn": 70, "alarm": 90, "unit": "%"}},
-    {"id": "idle", "type": "slider", "x": 6, "y": 0, "w": 6, "h": 2, "source": "control:idle"},
-    {"id": "running", "type": "toggle", "x": 0, "y": 2, "w": 3, "h": 2, "source": "control:enabled"},
-    {"id": "batch", "type": "select", "x": 3, "y": 2, "w": 3, "h": 2, "source": "control:batch"},
-    {"id": "idle_field", "type": "field", "x": 6, "y": 2, "w": 3, "h": 2, "source": "control:idle", "props": {"label": "Pause (champ)"}},
-    {"id": "burst", "type": "button", "x": 9, "y": 2, "w": 3, "h": 2, "source": "control:burst", "props": {"label": "Rafale de 20 000 trames"}},
-    {"id": "graph", "type": "graph", "x": 0, "y": 4, "w": 7, "h": 12},
-    {"id": "top", "type": "top", "x": 7, "y": 4, "w": 5, "h": 12}
+    {
+      "id": "seq",
+      "type": "sequence-control",
+      "x": 0,
+      "y": 0,
+      "w": 6,
+      "h": 2
+    },
+    {
+      "id": "frames",
+      "type": "kpi",
+      "x": 0,
+      "y": 2,
+      "w": 3,
+      "h": 2,
+      "source": "scalar:frames",
+      "props": {
+        "digits": 0,
+        "unit": "/s"
+      }
+    },
+    {
+      "id": "duty",
+      "type": "gauge",
+      "x": 3,
+      "y": 2,
+      "w": 3,
+      "h": 2,
+      "source": "scalar:duty",
+      "props": {
+        "warn": 70,
+        "alarm": 90,
+        "unit": "%"
+      }
+    },
+    {
+      "id": "idle",
+      "type": "slider",
+      "x": 6,
+      "y": 2,
+      "w": 6,
+      "h": 2,
+      "source": "control:idle"
+    },
+    {
+      "id": "running",
+      "type": "toggle",
+      "x": 0,
+      "y": 4,
+      "w": 3,
+      "h": 2,
+      "source": "control:enabled"
+    },
+    {
+      "id": "batch",
+      "type": "select",
+      "x": 3,
+      "y": 4,
+      "w": 3,
+      "h": 2,
+      "source": "control:batch"
+    },
+    {
+      "id": "idle_field",
+      "type": "field",
+      "x": 6,
+      "y": 4,
+      "w": 3,
+      "h": 2,
+      "source": "control:idle",
+      "props": {
+        "label": "Pause (champ)"
+      }
+    },
+    {
+      "id": "burst",
+      "type": "button",
+      "x": 9,
+      "y": 4,
+      "w": 3,
+      "h": 2,
+      "source": "control:burst",
+      "props": {
+        "label": "Rafale de 20 000 trames"
+      }
+    },
+    {
+      "id": "graph",
+      "type": "graph",
+      "x": 0,
+      "y": 6,
+      "w": 7,
+      "h": 12
+    },
+    {
+      "id": "top",
+      "type": "top",
+      "x": 7,
+      "y": 6,
+      "w": 5,
+      "h": 12
+    }
   ]
 }

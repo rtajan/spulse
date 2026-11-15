@@ -88,6 +88,7 @@ Disponibles dans le widget : `this.props` (propriétés validées, défauts remp
 | `button` | `source` : control | `label`, `value` | action : envoie `value` (défaut `max`) ; à associer à un contrôle `momentary` |
 | `kpi` | `source` : scalar | `label`, `unit`, `digits` (1), `history` (60) | grand nombre et courbe des dernières valeurs reçues |
 | `gauge` | `source` : scalar | `label`, `unit`, `min`, `max`, `warn`, `alarm`, `digits` (0) | niveau entre deux bornes ; orange au-delà de `warn`, rouge au-delà de `alarm` |
+| `sequence-control` | `state` : control (défaut `control:sequence`), `reset` : control (défaut `control:sequence_reset`, facultatif) | `confirmStop` (vrai) | barre façon lecteur : lecture/pause, arrêt (avec confirmation), remise à zéro des stats, et l'état ; demande `monitor.add_run_control()` |
 | `source-view` | `source` : tout type | `maxChars` | valeur brute d'une source en JSON |
 
 Sans `mode` ni `aggregate`, le choix de l'utilisateur est mémorisé par le navigateur, comme sur `/graph` et `/top`. Dans un layout, `{"type": "graph"}` suffit : les deux sources sont uniques, elles sont liées toutes seules.
@@ -98,4 +99,21 @@ Les widgets `graph` et `top` utilisent le dessin des pages `/graph` et `/top` (`
 
 **Grandeurs** : `kpi` et `gauge` lisent une source `scalar`. L'historique de `kpi` est gardé par le navigateur : il commence à l'ouverture de la page.
 
-Le contrôle de séquence (start, stop, pause, remise à zéro) arrive à l'étape suivante.
+## Contrôle de séquence
+
+Le widget est une barre de boutons ronds comme dans un lecteur : ⏸ / ▶ (pause et reprise), ■ (arrêt : un premier clic le transforme en ✓ rouge pendant 3 s, un second clic confirme), ↺ (remise à zéro des statistiques), puis l'état (Running, Paused, Stopped). Chaque bouton a une infobulle et un `aria-label` ; tous sont grisés une fois la séquence arrêtée.
+
+StreamPU ne sait ni mettre en pause ni arrêter une séquence de l'extérieur : `exec_n_times` va au bout de son lot. La boucle du script interroge donc SPUlse avant chaque lot :
+
+```python
+run = monitor.add_run_control()      # avant monitor.start()
+while run.gate():                    # False une fois la séquence arrêtée
+    seq.exec_n_times(1000)
+```
+`gate()` bloque pendant la pause, rend `False` après l'arrêt, et remet les statistiques à zéro entre deux lots, sur le thread qui exécute la séquence (les compteurs d'une tâche ne doivent pas être remis à zéro pendant qu'elle s'exécute). Une demande est donc prise en compte à la prochaine frontière de lot : plus le lot est petit, plus la réaction est rapide. Le temps passé en pause n'est pas compté dans les durées des tâches ; les débits tombent à 0.
+
+- **Arrêt définitif** : après « Stop », la boucle se termine et la séquence ne redémarre pas depuis la page. `run.stop()` fait la même chose depuis le script.
+- **Sans `gate()`** dans la boucle, les demandes de la page n'ont aucun effet : la boucle doit l'appeler.
+- **Sources** : `control:sequence` (0 arrêtée, 1 en marche, 2 en pause) et `control:sequence_reset` (action). Sans `add_run_control()`, le widget affiche « source non déclarée ».
+- **Droits** : tout client connecté peut piloter. Le serveur écoute sur 127.0.0.1 par défaut ; la restriction par rôle viendra avec le mode Debug (phase 3).
+- **Limite** : la remise à zéro ne couvre que les tâches du thread 0 (comme l'introspection actuelle).

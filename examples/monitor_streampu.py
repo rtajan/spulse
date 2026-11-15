@@ -37,11 +37,10 @@ for ltsk in seq.get_tasks_per_threads():
 
 state = {"idle": 0.01, "enabled": 1, "batch": 1000, "busy": 0.0, "wall": 1e-9}
 burst = threading.Event()
-stop = threading.Event()
 
 
 def run():
-    while not stop.is_set():
+    while run_control.gate():
         t0 = time.perf_counter()
         if state["enabled"]:
             seq.exec_n_times(20000 if burst.is_set() else state["batch"])
@@ -57,23 +56,24 @@ monitor = spulse.SequenceMonitor(seq, period=1.0, port=args.port, layout=args.la
                                  ws_port=False if args.no_ws else None)
 monitor.add_control("idle", 10, 0, 100, unit="ms", label="Pause", hint="time between two batches",
                     on_change=lambda v: state.__setitem__("idle", v / 1000))
-monitor.add_control("enabled", 1, 0, 1, label="Running", on_change=lambda v: state.__setitem__("enabled", v))
+monitor.add_control("enabled", 1, 0, 1, label="Compute", hint="off: keep looping without working", on_change=lambda v: state.__setitem__("enabled", v))
 monitor.add_control("batch", 1000, 1000, 4000, step=1000, label="Batch size", unit="frames", live=False,
                     on_change=lambda v: state.__setitem__("batch", v))
 monitor.add_control("burst", 0, 0, 1, label="Burst", momentary=True, on_change=lambda v: burst.set())
 monitor.add_rate("frames", sink.send, label="Frames")
 monitor.add_scalar("duty", lambda: 100 * state["busy"] / state["wall"], label="Duty cycle", unit="%", min=0, max=100)
+run_control = monitor.add_run_control()
 monitor.start()
 worker = threading.Thread(target=run)
 worker.start()
 
 try:
-    while worker.is_alive():
+    while True:  # stay up after a stop from the page, so that it shows "Stopped"; Ctrl+C to quit
         time.sleep(0.5)
 except KeyboardInterrupt:
     pass
 finally:
-    stop.set()
+    run_control.stop()
     worker.join()
     monitor.stop()
 

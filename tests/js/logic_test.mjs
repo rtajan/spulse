@@ -39,6 +39,19 @@ check("resolve: no candidate", r.errors[0].includes("no source of type scalar"))
 r = resolveSources({}, graph, SOURCES.filter(s => s.type !== "task_stats"));
 check("resolve: optional role may stay unbound", eq(r, { bindings: { graph: "graph" }, errors: [] }));
 
+const seqWidget = { type: "sequence-control", label: "S", sources: {
+  state: { accepts: ["control"], default: "control:sequence" },
+  reset: { accepts: ["control"], default: "control:sequence_reset", required: false } } };
+const withSeq = [...SOURCES, { id: "control:sequence", type: "control" }, { id: "control:sequence_reset", type: "control" }];
+r = resolveSources({}, seqWidget, withSeq);
+check("resolve: default sources are used", eq(r, { bindings: { state: "control:sequence", reset: "control:sequence_reset" }, errors: [] }));
+r = resolveSources({ sources: { state: "control:g" } }, seqWidget, withSeq);
+check("resolve: the layout overrides a default", r.bindings.state === "control:g");
+r = resolveSources({}, seqWidget, SOURCES);
+check("resolve: missing default of a required role is explained", r.errors.length === 1 && r.errors[0].includes("not declared") && eq(r.bindings, {}));
+r = resolveSources({ sources: { state: "control:sequence" } }, seqWidget, [...SOURCES, { id: "control:sequence", type: "control" }]);
+check("resolve: missing default of an optional role is silent", eq(r, { bindings: { state: "control:sequence" }, errors: [] }));
+
 const schema = { type: "object", properties: {
   unit: { type: "string", default: "" }, digits: { type: "integer", minimum: 0, maximum: 6, default: 1 },
   mode: { type: "string", enum: ["a", "b"] }, on: { type: "boolean" } } };

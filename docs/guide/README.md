@@ -12,4 +12,4 @@ Documentation utilisateur, alimentée à chaque étape du projet. Pour l'archite
 | [API HTTP](api-http.md) | endpoints du serveur |
 | [Intégrer les vues](integration.md) | `SPUlse.mountGraph` / `mountTop` dans une autre page |
 
-État : phase 1, étape 4. Le moteur de rendu lit un layout et affiche des widgets sur `/dashboard` ; les widgets intégrés sont `graph`, `top`, les contrôles (`slider`, `field`, `toggle`, `select`, `button`), les grandeurs (`kpi`, `gauge`) et `source-view`. Le Monitor publie ses données comme des sources typées, servies en WebSocket.
+État : phase 1, étape 5. Le moteur de rendu lit un layout et affiche des widgets sur `/dashboard` ; les widgets intégrés sont `graph`, `top`, les contrôles (`slider`, `field`, `toggle`, `select`, `button`), les grandeurs (`kpi`, `gauge`), le contrôle de séquence (`sequence-control`) et `source-view`. Le Monitor publie ses données comme des sources typées, servies en WebSocket.

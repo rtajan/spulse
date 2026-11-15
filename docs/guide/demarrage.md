@@ -51,6 +51,15 @@ Pour une action plutôt qu'un réglage (un bouton), `momentary=True` : `on_chang
 
 Les débits se déclarent avant `start()`. `on_change(valeur)` est appelé depuis le thread HTTP ; la valeur est bornée à `[min, max]` et alignée sur `step`.
 
+## Piloter la séquence (pause, arrêt, remise à zéro)
+
+```python
+run = monitor.add_run_control()   # avant start()
+while run.gate():                 # dans la boucle qui exécute la séquence
+    seq.exec_n_times(1000)
+```
+Voir [widgets.md](widgets.md#contrôle-de-séquence) : la boucle doit appeler `gate()` entre deux lots.
+
 ## Transport
 Les pages graphe et top reçoivent les statistiques par WebSocket. Si le port WebSocket est indisponible (occupé, `websockets` absent, pare-feu), elles interrogent `/api/stats` chaque période, comme avant, et se reconnectent toutes les 3 s. À distance, ouvrir aussi le port WebSocket. Voir le [protocole](protocole.md).
 

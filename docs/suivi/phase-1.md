@@ -8,7 +8,7 @@ Critère de passage : le dashboard ADSB est décrit en layout JSON.
 | 2 · Classe de base `Widget` et moteur de rendu | Terminée (15 nov. 2026) | lit un layout, place les widgets, abonne aux sources |
 | 3 · Graphe et top en widgets | Terminée (15 nov. 2026) | ports de `mountGraph` / `mountTop` sur l'API publique |
 | 4 · Contrôles, KPI, jauge | Terminée (15 nov. 2026) | slider, champ, toggle, select, bouton ; tuile + sparkline ; jauge |
-| 5 · Contrôle de séquence | À faire | start/stop/pause, reset des stats |
+| 5 · Contrôle de séquence | Terminée (15 nov. 2026) | start/stop/pause, reset des stats |
 | 6 · Dashboard ADSB en layout JSON | À faire | critère de passage |
 
 Le découpage sera confirmé au début de chaque étape.
@@ -142,3 +142,34 @@ Pas de visuel à cette étape : ce sont des formats et leur validation.
 4. **Deux fenêtres** : ouvrir la page dans deux onglets ; un réglage fait dans l'un apparaît dans l'autre.
 5. **Refus** : dans la console du navigateur, `__spulse.conn.set("control:idle", 999)` renvoie la valeur bornée à 100 (le serveur aligne), `__spulse.conn.set("control:idle", "x")` est refusé.
 6. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.
+
+## Étape 5 · Contrôle de séquence
+
+**Décision** (prise avec l'utilisateur) : porte coopérative. StreamPU n'a ni pause ni arrêt ; la boucle du script appelle `run.gate()` entre deux lots. Le mode « SPUlse possède la boucle » (`run()`) viendra avec la phase 3, sur la même machine d'états.
+
+**Livrables**
+- [spulse/runcontrol.py](../../spulse/runcontrol.py) : `RunControl` (états arrêtée / en marche / en pause, `gate()`, remise à zéro appliquée sur le thread de la séquence).
+- `SequenceMonitor.add_run_control()` et `reset_stats()` : déclarent `control:sequence` et `control:sequence_reset` ([monitor.py](../../spulse/monitor.py)).
+- Widget [sequence-control](../../spulse/static/widgets/sequence-control.js) : barre de boutons ronds façon lecteur (⏸ / ▶, ■ avec confirmation ✓, ↺) et état ; icônes SVG, infobulles, `aria-label`.
+- SDK : un rôle de manifeste peut avoir une source par défaut (`default`) : le widget se lie à `control:sequence` sans que le layout le précise ; schéma de manifeste, [logic.js](../../spulse/static/sdk/logic.js) et guide mis à jour.
+- Exemple : la boucle de [monitor_streampu.py](../../examples/monitor_streampu.py) passe par `gate()` ; le layout [controls.json](../../examples/layouts/controls.json) a le widget en tête.
+- Tests : [tests/test_runcontrol.py](../../tests/test_runcontrol.py) (7 : blocage en pause, arrêt définitif, reset sur le thread de la boucle, reset pendant la pause), 4 contrôles de plus sur les sources par défaut (JS), `test_sequence_control_pauses_resets_and_stops` (navigateur).
+- Guide : [widgets.md](../guide/widgets.md#contrôle-de-séquence), [demarrage.md](../guide/demarrage.md), [sources.md](../guide/sources.md).
+
+**Vérifié**
+- Dans Chrome, avec une séquence réelle : pause (les compteurs ne bougent plus pendant 1,5 s), reprise (ils repartent), remise à zéro (les compteurs repartent de zéro), arrêt demandé avec confirmation, état « Stopped », boutons désactivés, compteurs figés ; aucune erreur.
+- Tests unitaires de la machine d'états, y compris le fil d'exécution de la remise à zéro.
+
+**Non vérifié**
+- La réactivité avec un gros lot (une pause demandée pendant un lot de plusieurs secondes attend sa fin : c'est le comportement prévu, pas mesuré).
+- L'ADSB complet avec sa boucle radio (`gate()` n'a été intégré qu'à l'exemple StreamPU).
+- Une séquence multi-threads ou en pipeline (la remise à zéro ne couvre que le thread 0).
+- Arrêt depuis un second onglet pendant que le premier affiche « Running » (la diffusion WebSocket est la même que pour les autres contrôles, non testée ici).
+
+## Comment vérifier l'avancée (état à la fin de l'étape 5)
+
+1. **Tests** : `.venv/bin/python -m pytest` (environ 2 minutes à cause des tests navigateur) : tous OK.
+2. **Voir** : `.venv/bin/python examples/monitor_streampu.py --layout examples/layouts/controls.json`, puis `http://127.0.0.1:8050/dashboard`. En haut à gauche, le widget « Running ».
+3. **Essayer** : ⏸ (« Frames » tombe à 0, l'état passe à Paused, le bouton devient ▶), ▶, ↺ (le compteur « Frames processed » du top repart de zéro), ■ puis ✓ rouge (état Stopped, boutons grisés). Ctrl+C dans le terminal pour quitter.
+4. **Deux onglets** : le bouton Pause d'un onglet met aussi l'autre à jour.
+5. **Dans votre script** : ajouter `run = monitor.add_run_control()` avant `start()` et remplacer la boucle par `while run.gate(): ...`.

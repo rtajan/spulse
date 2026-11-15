@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .dot_parser import parse_sequence_dot
 from .layout import check_layout, load_layout
+from .runcontrol import PAUSED, RUNNING, STOPPED, RunControl
 from .sources import SourceRegistry
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -96,6 +97,7 @@ class SequenceMonitor:
         self._controls_lock = threading.Lock()
         self._rates = []  # (name, label, counter) declared with add_rate
         self._scalars = []  # (name, read) declared with add_scalar
+        self.run_control = None
         self._declare_fifo_scalars()
 
         self._lock = threading.Lock()
@@ -146,6 +148,35 @@ class SequenceMonitor:
         self._rates.append((name, label or name, counter))
         self.sources.add(f"scalar:{name}", "scalar", label=label or name, unit="/s")
         return self
+
+    def add_run_control(self):
+        """Let the pages start, pause and stop the sequence and reset its statistics.
+
+        Returns a ``RunControl``: the loop that runs the sequence must call ``gate()`` before
+        every batch (``while run.gate(): seq.exec_n_times(n)``), see ``spulse/runcontrol.py``.
+        Declares the controls ``control:sequence`` (0 stopped, 1 running, 2 paused) and
+        ``control:sequence_reset`` (an action), used by the ``sequence-control`` widget.
+        Stopping is final. Declare it before ``start``.
+        """
+        run = RunControl(reset=self.reset_stats, sync=self._sync_sequence)
+        self.add_control("sequence", RUNNING, STOPPED, PAUSED, step=1, label="Sequence", live=False,
+                         hint="0 stopped, 1 running, 2 paused", on_change=run.set_state)
+        self.add_control("sequence_reset", 0, 0, 1, label="Reset statistics", momentary=True,
+                         on_change=lambda v: run.request_reset())
+        self.run_control = run
+        return run
+
+    def _sync_sequence(self, state):
+        with self._controls_lock:
+            ctrl, _ = self._controls["sequence"]
+            ctrl["value"] = state
+        self.sources.publish("control:sequence", state)
+
+    def reset_stats(self):
+        """Zero the counters and durations of every task. Must run on the thread that runs the
+        sequence, between two batches: ``RunControl.gate`` does it."""
+        for tsk in self.tasks:
+            tsk.reset()
 
     def add_scalar(self, name, read, label=None, unit="", min=None, max=None):
         """Publish a quantity as the source ``scalar:<name>``, read every ``period``.
