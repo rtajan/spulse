@@ -9,11 +9,14 @@ Un widget s'abonne à une source, jamais directement à StreamPU. Une source a u
 | `control:<nom>` | `control` | valeur courante du contrôle ; métadonnées : `label`, `unit`, `min`, `max`, `step`, `live`, `hint` | `add_control` |
 | `control:sequence`, `control:sequence_reset` | `control` | état de la séquence (0 arrêtée, 1 en marche, 2 en pause) et action de remise à zéro | `add_run_control` |
 | `tap:<nom>` | `vector` ou `complex_vector` | une trame copiée d'une socket (binaire, voir [protocole](protocole.md)) ; métadonnées : `name`, `every`, `fps`, `dtype`, `elmts`, `frame_elmts` | `monitor.add_tap(spulse.tap(...))`, voir [taps](taps.md) |
+| `state:debug` | `state` | position du pas à pas : `paused`, `can_step`, `frame`, `last`, `next`, `mid_frame`, `selected`, `sockets`, `error` ; métadonnée `tasks` (id, nom, module) | `add_run_control` (mode debug) |
+| `debug:socket`, `debug:socket_iq` | `vector`, `complex_vector` | la socket inspectée de la tâche qui vient de s'exécuter, en valeurs et en paires I/Q | `add_run_control` (mode debug) |
+| `control:debug_step`, `debug_count`, `debug_task`, `debug_socket` | `control` | commandes du pas à pas, voir [debug.md](debug.md) | `add_run_control` (mode debug) |
 | `scalar:<nom>` | `scalar` | débit en événements par seconde ; métadonnées : `label`, `unit` | `add_rate` |
 | `scalar:<nom>` | `scalar` | une grandeur lue à chaque période ; métadonnées : `label`, `unit`, `min`, `max` | `add_scalar` |
 | `scalar:fifo.<module>` | `scalar` | niveau de la FIFO d'un module isolé (radio avec `fifo_level`) ; `min` 0, `max` capacité | automatique |
 
-Le type `records` arrive avec les points d'observation (phase 3).
+Le type `state` est une valeur structurée courante (la dernière écrase la précédente), par opposition à `scalar`, un nombre. Le type `records` arrive avec les points d'observation (phase 3).
 
 ## Déclarer une grandeur
 

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 SCHEMA_DIR = Path(__file__).parent / "schemas"
-SOURCE_TYPES = ("graph", "task_stats", "scalar", "control", "vector", "complex_vector", "records")
+SOURCE_TYPES = ("graph", "task_stats", "scalar", "control", "state", "vector", "complex_vector", "records")
 
 
 def load_layout(path):

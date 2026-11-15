@@ -7,7 +7,7 @@ subscriber only needs the latest value, so values may be coalesced on the way ou
 
 import threading
 
-TYPES = ("graph", "task_stats", "scalar", "control", "vector", "complex_vector")
+TYPES = ("graph", "task_stats", "scalar", "control", "state", "vector", "complex_vector")
 
 
 class Source:

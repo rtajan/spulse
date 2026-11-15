@@ -16,15 +16,22 @@ applied at the next batch boundary: the smaller the batch, the quicker the react
 import threading
 
 STOPPED, RUNNING, PAUSED = 0, 1, 2
+STEP_TASK, STEP_FRAME, STEP_N = 1, 2, 3   # the values of control:debug_step
 NAMES = {STOPPED: "stopped", RUNNING: "running", PAUSED: "paused"}
 
 
 class RunControl:
-    def __init__(self, reset=None, sync=None):
+    def __init__(self, reset=None, sync=None, stepper=None):
         """``reset()`` zeroes the statistics (called from ``gate``); ``sync(state)`` tells the
-        pages about a state the script itself chose (``stop``)."""
+        pages about a state the script itself chose (``stop``); ``stepper`` (``spulse.debug.Stepper``)
+        enables the debug mode: stepping while paused, see ``exec``."""
         self._reset = reset
         self._sync = sync or (lambda state: None)
+        self._stepper = stepper
+        self._step = None          # (kind, count) asked by a page, waiting for the loop
+        self._granted = None       # the step that ``gate`` let through, to be run by ``exec``
+        self._capture_pending = False
+        self._exec_used = False
         self._cond = threading.Condition()
         self._state = RUNNING
         self._reset_pending = False
@@ -42,16 +49,29 @@ class RunControl:
         """Call before every batch: ``False`` means stop the loop."""
         with self._cond:
             self.gate_calls += 1
+            if self._granted is not None:   # a step was let through and the loop did not run it
+                self._granted = None
+                self._stepper.error = "the loop does not call run.exec(seq, n): stepping is not available"
+                self._stepper.can_step = False
             while True:
                 if self._reset_pending:
                     self._reset_pending = False
                     if self._reset is not None:
                         self._reset()
+                if self._stepper is not None and self._capture_pending:
+                    self._capture_pending = False
+                    self._stepper.capture()           # on this thread: nothing executes while the loop waits here
+                    self._stepper.publish(self._state == PAUSED)
                 if self._state == STOPPED:
                     return False
+                if self._state == PAUSED and self._step is not None:   # one step, then paused again
+                    self._granted, self._step = self._step, None
+                    return True
                 if self._state == RUNNING:
                     return True
-                self._cond.wait()  # paused: woken by a new state or a reset request
+                if self._stepper is not None:
+                    self._stepper.publish(True)
+                self._cond.wait()  # paused: woken by a new state, a reset request, a step or a new selection
 
     def set_state(self, state):
         """Change the state (``RUNNING``, ``PAUSED`` or ``STOPPED``); stopping is final."""
@@ -64,6 +84,62 @@ class RunControl:
             self._state = state
             self._cond.notify_all()
         return state
+
+    def exec(self, seq, n=1):
+        """Run the sequence: call this instead of ``seq.exec_n_times(n)`` in the loop, after ``gate()``.
+
+        Running, it runs ``n`` frames. In debug mode, while paused, it runs the step a page asked for: one task,
+        the rest of the frame, or a number of frames (see ``request_step``).
+        """
+        self._exec_used = True
+        if self._stepper is None:
+            seq.exec_n_times(n)
+            return
+        self._stepper.can_step = True
+        grant, self._granted = self._granted, None
+        if grant is None:
+            self._stepper.run_batch(seq, n)
+            self._stepper.publish(False, force=False)
+            return
+        kind, count = grant
+        try:
+            if kind == STEP_TASK:
+                self._stepper.step_task(seq)
+            elif kind == STEP_FRAME:
+                self._stepper.finish_frame(seq)
+            else:
+                self._stepper.run_frames(seq, max(1, int(count)))
+            self._stepper.error = None
+            self._stepper.capture()
+        finally:
+            self._stepper.publish(True)
+
+    def request_step(self, kind, count=1):
+        """Ask for a step (``STEP_TASK``, ``STEP_FRAME`` or ``STEP_N`` frames); only while paused, taken at the next ``gate``."""
+        kind = int(kind)
+        if self._stepper is None:
+            raise ValueError("debug stepping is not enabled")
+        if kind not in (STEP_TASK, STEP_FRAME, STEP_N):
+            raise ValueError(f"unknown step {kind}")
+        with self._cond:
+            if self._state != PAUSED:
+                raise ValueError("pause the sequence before stepping")
+            if not self._exec_used:
+                raise ValueError("the loop does not call run.exec(seq, n): stepping is not available")
+            self._step = (kind, count)
+            self._cond.notify_all()
+
+    def set_selection(self, task=None, socket=None):
+        """Choose the task (-1: the one that ran last) and the socket whose data are sent to the pages."""
+        if self._stepper is None:
+            raise ValueError("debug stepping is not enabled")
+        with self._cond:
+            if task is not None:
+                self._stepper.selected_task = int(task)
+            if socket is not None:
+                self._stepper.selected_socket = int(socket)
+            self._capture_pending = True
+            self._cond.notify_all()
 
     def stop(self):
         """Stop from the script itself (the pages use ``set_state`` through their control)."""

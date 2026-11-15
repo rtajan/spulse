@@ -92,14 +92,13 @@ def main():
     check("controls", a["controls"] == b["controls"])
     check("history : même structure", shape(a["history"]) == shape(b["history"]))
     check("dagre.min.js identique", a["dagre"] == b["dagre"])
-    # intended differences: the probes and the run state (marked in spulse.js), stats come from watchStats (WebSocket) instead of poller, and views read
+    # intended differences: the probes, the run state and the step-by-step marks (marked in spulse.js), stats come from watchStats (WebSocket) instead of poller, and views read
     # their data through a `feed` (the server by default, the widget's sources in a dashboard)
     js = b["js"]
     start = js.index("  /*\n   * Stats of the tasks")
     js = js[:start] + js[js.index("  async function postJSON"):]  # also drops feedOf, defined just after
-    js = re.sub(r"/\* probes: begin \*/.*?/\* probes: end \*/", "", js, flags=re.S)  # the probes of the graph widget (taps)
+    js = re.sub(r"/\* (probes|run-state|debug): begin \*/.*?/\* \1: end \*/", "", js, flags=re.S)  # blocks added to spulse.js: probes of the graph, run state, step-by-step marks
     js = js.replace("Object.fromEntries(graph.tasks.map", "Object.fromEntries(g.tasks.map")  # setGraph reads the filtered graph
-    js = re.sub(r"/\* run-state: begin \*/.*?/\* run-state: end \*/", "", js, flags=re.S)  # the run state of add_run_control
     js = js.replace("status.set(runDot(snap), runLabel(snap));", 'status.set(snap.running, snap.running ? "running" : "stopped");')
     js = js.replace("    const feed = feedOf(opts);\n", "")
     js = js.replace("feed.graph()", 'fetchJSON(opts.server + "/api/graph")')

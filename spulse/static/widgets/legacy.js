@@ -53,6 +53,9 @@ export class SequenceView extends Widget {
       for (const w of waiters) w(value);
     } else if (role === "stats") {
       for (const cb of this._statsCbs) cb(value);
+    } else if (role === "debug") {   // the position of the step-by-step mode: the graph marks the tasks
+      this._debug = value;
+      if (this._view && this._view.refreshDebug) this._view.refreshDebug();
     }
   }
 

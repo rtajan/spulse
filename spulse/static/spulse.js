@@ -111,6 +111,9 @@
 .spulse .probe.on circle.pd{fill:#fff}
 .spulse .probe.on circle.pr{animation:spulse-pulse 1.6s ease-out infinite}
 @keyframes spulse-pulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}/* probes: end */
+/* debug: begin */.spulse .node.dbg-next rect.card{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 4}
+.spulse .node.dbg-last rect.card{stroke:var(--accent);stroke-width:2.5}
+.spulse .dbg-tag{font:600 10px system-ui,sans-serif;fill:var(--accent)}/* debug: end */
 .spulse .tip table{border-collapse:collapse;width:100%;margin-top:6px}
 .spulse .tip td{padding:1px 0}
 .spulse .tip td:last-child{text-align:right}
@@ -1251,6 +1254,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         nodes[n.key] = { g: ng, dur, heatBar, data: n };
       }
       /* probes: begin */drawProbes(g, anchors, lr);/* probes: end */
+      /* debug: begin */updateDebug();/* debug: end */
       if (selected != null && nodes[selected]) { const s0 = selected; selected = null; select(s0); }
       applySearch();
       updateStats();
@@ -1302,6 +1306,39 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       }
       updateProbes();
     }
+
+/* debug: begin */
+    /*
+     * Step-by-step mode (opts.debug() returns the position {paused, last, next}): the task that ran last is outlined, the one
+     * that runs next is dashed. A tap is not a box of the graph, its mark goes to the task it observes.
+     */
+    function updateDebug() {
+      if (!vm || !opts.debug) return;
+      const d = opts.debug();
+      for (const key in nodes) {
+        const g0 = nodes[key].g;
+        g0.classList.remove("dbg-next", "dbg-last");
+        const tag = g0.querySelector(".dbg-tag");
+        if (tag) tag.textContent = "";
+      }
+      if (!d || !d.paused) return;
+      const nodeOf = id => {
+        let n = vm.nodes.find(m => m.members.includes(id));
+        if (!n) { const pr = (graph.probes || []).find(p => p.tap_task === id); if (pr) n = vm.nodes.find(m => m.members.includes(pr.task)); }
+        return n && nodes[n.key];
+      };
+      const mark = (id, cls, text) => {
+        const nd = id === null || id === undefined ? null : nodeOf(id);
+        if (!nd) return;
+        nd.g.classList.add(cls);
+        let tag = nd.g.querySelector(".dbg-tag");
+        if (!tag) tag = svg("text", { class: "dbg-tag", x: 4, y: -6 }, nd.g);
+        tag.textContent = tag.textContent ? tag.textContent + " · " + text : text;
+      };
+      mark(d.last, "dbg-last", "ran");
+      mark(d.next, "dbg-next", "next");
+    }
+/* debug: end */
 
     function updateProbes() {
       for (const id in probeEls) probeEls[id].classList.toggle("on", !!(opts.isObserving && opts.isObserving(id)));
@@ -1378,7 +1415,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
     }).catch(e => { status.set(false, "disconnected"); err.style.display = "block"; err.textContent = "Error: " + e.message; });
     setMode(compact);
 
-    return { /* probes: begin */refreshProbes: updateProbes, /* probes: end */destroy() { stop(); untheme(); ctrls.destroy(); if (ro) ro.disconnect(); root.remove(); } };
+    return { /* probes: begin */refreshProbes: updateProbes, /* probes: end *//* debug: begin */refreshDebug: updateDebug, /* debug: end */destroy() { stop(); untheme(); ctrls.destroy(); if (ro) ro.disconnect(); root.remove(); } };
   }
 
   global.SPUlse = { mountGraph, mountTop, formatDuration };

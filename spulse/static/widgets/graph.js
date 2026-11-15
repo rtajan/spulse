@@ -8,7 +8,7 @@ export class GraphWidget extends SequenceView {
   static manifest = {
     type: "graph", label: "Graphe de la séquence", apiVersion: 1,
     description: "Tâches et flux de données, colorées par part du temps de calcul.",
-    sources: SEQUENCE_SOURCES,
+    sources: { ...SEQUENCE_SOURCES, debug: { accepts: ["state"], default: "state:debug", required: false, label: "Position (debug)" } },
     props: { type: "object", properties: {
       ...VIEW_PROPS,
       direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Sens du graphe : gauche à droite ou haut en bas." } } },
@@ -28,6 +28,7 @@ export class GraphWidget extends SequenceView {
       // taps are drawn as probes: a click opens (or closes) a panel observing the tap
       onProbe: probe => this.toggleProbe(probe),
       isObserving: id => this.panels.has(id),
+      debug: () => this._debug,   // where the step-by-step mode is: the graph marks the next and the last task
     };
   }
 

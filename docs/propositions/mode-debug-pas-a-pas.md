@@ -1,6 +1,6 @@
 # Proposition : un mode Debug avec exécution pas à pas
 
-*Proposition du 15 novembre 2026, à trancher avant de coder. Elle précise la phase 3 du [plan](../plan-spulse.md) (« Mode Debug et points d'observation »).*
+*Proposition du 15 novembre 2026. **Décision de l'utilisateur : taille B, boucle à l'utilisateur avec `run.exec`** ; livré, voir [debug.md](../guide/debug.md). Restent à faire : les points d'arrêt (taille C). Elle précise la phase 3 du [plan](../plan-spulse.md) (« Mode Debug et points d'observation »).*
 
 ## Ce que StreamPU permet (vérifié)
 

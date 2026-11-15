@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .dot_parser import parse_sequence_dot
 from .layout import check_layout, load_layout
+from .debug import Stepper
 from .runcontrol import PAUSED, RUNNING, STOPPED, RunControl
 from .sources import SourceRegistry
 from .tap import TapPump
@@ -200,22 +201,53 @@ class SequenceMonitor:
             tap.enabled = (self._ws_demand.get(source_id, 0) > 0
                            or time.monotonic() - self._http_demand.get(source_id, -1e9) < 5.0)
 
-    def add_run_control(self):
-        """Let the pages start, pause and stop the sequence and reset its statistics.
+    def add_run_control(self, debug=True):
+        """Let the pages start, pause and stop the sequence, reset its statistics and, with ``debug``, run it step by step.
 
-        Returns a ``RunControl``: the loop that runs the sequence must call ``gate()`` before
-        every batch (``while run.gate(): seq.exec_n_times(n)``), see ``spulse/runcontrol.py``.
-        Declares the controls ``control:sequence`` (0 stopped, 1 running, 2 paused) and
-        ``control:sequence_reset`` (an action), used by the ``sequence-control`` widget.
-        Stopping is final. Declare it before ``start``.
+        Returns a ``RunControl``: the loop that runs the sequence must call ``gate()`` before every batch and
+        ``exec(seq, n)`` instead of ``seq.exec_n_times(n)`` (``while run.gate(): run.exec(seq, 1000)``), see
+        ``spulse/runcontrol.py``. Declares the controls ``control:sequence`` (0 stopped, 1 running, 2 paused) and
+        ``control:sequence_reset`` (an action), used by the ``sequence-control`` widget. Stopping is final.
+        With ``debug`` the pages can also run the paused sequence one task, one frame or N frames at a time, and
+        look at the sockets of the task that ran (``spulse/debug.py``, ``docs/guide/debug.md``).
+        Declare it before ``start``.
         """
-        run = RunControl(reset=self.reset_stats, sync=self._sync_sequence)
+        stepper = None
+        if debug:
+            stepper = Stepper(self.tasks, lambda state: self.sources.publish("state:debug", state), self._publish_debug_frames)
+        run = RunControl(reset=self.reset_stats, sync=self._sync_sequence, stepper=stepper)
         self.add_control("sequence", RUNNING, STOPPED, PAUSED, step=1, label="Sequence", live=False,
                          hint="0 stopped, 1 running, 2 paused", on_change=run.set_state)
         self.add_control("sequence_reset", 0, 0, 1, label="Reset statistics", momentary=True,
                          on_change=lambda v: run.request_reset())
         self.run_control = run
+        if debug:
+            self._declare_debug(run, stepper)
         return run
+
+    def _publish_debug_frames(self, vector, complex_vector):
+        self.sources.publish("debug:socket", vector)
+        if complex_vector is not None:
+            self.sources.publish("debug:socket_iq", complex_vector)
+
+    def _declare_debug(self, run, stepper):
+        """Sources and controls of the debug mode: the position (``state:debug``), the data of the inspected socket
+        (``debug:socket``, and ``debug:socket_iq`` read as interleaved I and Q) and the commands."""
+        tasks = [{"id": i, "name": t.name, "module": t.module.name} for i, t in enumerate(self.tasks)]
+        self.sources.add("state:debug", "state", label="Debug", tasks=tasks)
+        self.sources.add("debug:socket", "vector", label="Debug socket")
+        self.sources.add("debug:socket_iq", "complex_vector", label="Debug socket (I/Q)")
+        n_sockets = max((len(t.sockets) for t in self.tasks), default=1)
+        # on_change runs with the lock of the controls held: the count is kept apart, never read back through the controls
+        count = {"n": 10}
+        self.add_control("debug_step", 0, 0, 3, label="Debug step", momentary=True, hint="1 task, 2 frame, 3 N frames",
+                         on_change=lambda v: run.request_step(v, count["n"]))
+        self.add_control("debug_count", 10, 1, 10000, label="Frames per run", on_change=lambda v: count.__setitem__("n", v))
+        self.add_control("debug_task", -1, -1, max(0, len(self.tasks) - 1), label="Inspected task", hint="-1: the one that ran last",
+                         on_change=lambda v: run.set_selection(task=v))
+        self.add_control("debug_socket", 0, 0, max(0, n_sockets - 1), label="Inspected socket",
+                         on_change=lambda v: run.set_selection(socket=v))
+        stepper.publish(False)
 
     def _run_state(self):
         """``"running"``, ``"paused"`` or ``"stopped"`` once ``add_run_control`` was called, else ``None``."""

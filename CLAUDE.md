@@ -21,7 +21,7 @@ Code d'origine (dans un autre dépôt, à ne pas modifier) : `/Users/rtajan/work
 - **Sans build** : modules ES et bibliothèques vendorisées dans `static/vendor/`, servis par le paquet Python. Pas de npm, pas de bundler, pas de TypeScript compilé.
 - **Généricité** : aucun widget ne connaît un domaine métier (ADSB ou autre). Le métier vit dans la configuration des sources, des champs et des couches.
 - **Un widget = un Web Component** qui hérite de la classe de base du SDK et déclare un manifeste (sources acceptées + JSON Schema des propriétés). Les widgets intégrés utilisent la même API publique que les plugins.
-- **Sources typées** : `graph`, `task_stats`, `scalar`, `control`, `vector` / `complex_vector`, `records`. Un widget s'abonne à une source, jamais directement à StreamPU.
+- **Sources typées** : `graph`, `task_stats`, `scalar`, `control`, `state` (valeur structurée courante, ajoutée pour la position du pas à pas), `vector` / `complex_vector`, `records`. Un widget s'abonne à une source, jamais directement à StreamPU.
 - **Données de socket** : jamais de lecture directe d'un buffer de socket depuis un autre thread ; toujours via un tap (hook sur la tâche).
 - **Pas de surcoût caché** : tout ce qui s'exécute sur le thread de la séquence (taps, prédicats) doit rester borné et mesuré.
 - Paquet Python et commande : `spulse`.

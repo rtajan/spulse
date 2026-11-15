@@ -100,17 +100,18 @@ Un widget que vous écrivez en profite sans code : il suffit que son manifeste d
 | `button` | `source` : control | `label`, `value` | action : envoie `value` (défaut `max`) ; à associer à un contrôle `momentary` |
 | `kpi` | `source` : scalar | `label`, `unit`, `digits` (1), `history` (60) | grand nombre et courbe des dernières valeurs reçues |
 | `gauge` | `source` : scalar | `label`, `unit`, `min`, `max`, `warn`, `alarm`, `digits` (0) | niveau entre deux bornes ; orange au-delà de `warn`, rouge au-delà de `alarm` |
-| `sequence-control` | `state` : control (défaut `control:sequence`), `reset` : control (défaut `control:sequence_reset`, facultatif) | `confirmStop` (vrai) | barre façon lecteur : lecture/pause, arrêt (avec confirmation), remise à zéro des stats, et l'état ; demande `monitor.add_run_control()` |
+| `sequence-control` | `state` : control (défaut `control:sequence`), `reset` : control (défaut `control:sequence_reset`, facultatif) ; pour le pas à pas, facultatifs : `debug` : state, `step` et `count` : control (défauts `state:debug`, `control:debug_step`, `control:debug_count`) | `confirmStop` (vrai) | barre façon lecteur : lecture/pause, arrêt (avec confirmation), remise à zéro des stats, l'état, et en pause le pas à pas (tâche, reste de la trame, N trames) avec la position ; demande `monitor.add_run_control()` |
 | `iq-time` | `source` : vector ou complex_vector | `samples`, `ymin`, `ymax`, `showQ` (vrai) | échantillons de la trame : I et Q (complexe) ou une courbe ; au-delà d'un échantillon sur deux pixels, le min et le max de chaque colonne de pixels (indiqué) |
 | `constellation` | `source` : complex_vector | `range` (auto), `trail` (3), `pointSize` (2), `ideal` | I contre Q, avec les trames précédentes de plus en plus pâles et des points idéaux optionnels `[[i, q], …]` |
 | `periodogram` | `source` : vector ou complex_vector | `nfft` (1024), `window` (`hann`), `fs` (1), `unit` (`Hz`), `ymin` (−100), `ymax` (10), `avg` (4) | spectre de puissance en dB, FFT dans le navigateur, moyenne exponentielle sur `avg` trames ; indique la raie la plus forte |
 | `waterfall` | `source` : vector ou complex_vector | `nfft`, `window`, `fs`, `unit`, `ymin` (−100), `ymax` (10), `history` (200) | un spectre par trame, le plus récent en haut, avec une échelle de couleurs (viridis) |
 | `socket-table` | `source` : vector ou complex_vector | `rows` (32), `offset` (0), `digits` (5) | valeurs de la trame : index et valeur, ou index, I, Q et module |
+| `debug-inspector` | `debug` : state (défaut `state:debug`), `task` et `socket` : control (défauts `control:debug_task` et `control:debug_socket`) | `viewer` (`socket-table`), `as` (`values` ou `iq`) | les sockets de la tâche qui vient de s'exécuter en pas à pas, affichées par un widget de signal ; voir [debug.md](debug.md) |
 | `source-view` | `source` : tout type | `maxChars` | valeur brute d'une source en JSON |
 
 Sans `mode` ni `aggregate`, le choix de l'utilisateur est mémorisé par le navigateur, comme sur `/graph` et `/top`. Dans un layout, `{"type": "graph"}` suffit : les deux sources sont uniques, elles sont liées toutes seules.
 
-Le widget `graph` dessine les [taps](taps.md#les-taps-dans-le-graphe--des-sondes) comme des sondes cliquables.
+Le widget `graph` marque aussi, en [pas à pas](debug.md), la tâche qui vient de s'exécuter et la suivante. Il dessine les [taps](taps.md#les-taps-dans-le-graphe--des-sondes) comme des sondes cliquables.
 
 Les widgets `graph` et `top` utilisent le dessin des pages `/graph` et `/top` (`SPUlse.mountGraph`, `SPUlse.mountTop` dans [spulse.js](../../spulse/static/spulse.js)), qui lisent leurs données par un `feed` fourni par le widget. Les curseurs de contrôle du graphe sont désactivés dans le widget : les contrôles auront leurs propres widgets (étape suivante). Les contrôles restent disponibles sur la page `/graph`.
 
@@ -159,7 +160,7 @@ StreamPU ne sait ni mettre en pause ni arrêter une séquence de l'extérieur : 
 ```python
 run = monitor.add_run_control()      # avant monitor.start()
 while run.gate():                    # False une fois la séquence arrêtée
-    seq.exec_n_times(1000)
+    run.exec(seq, 1000)              # exec_n_times(1000) en marche ; le pas à pas demandé par la page en pause
 ```
 `gate()` bloque pendant la pause, rend `False` après l'arrêt, et remet les statistiques à zéro entre deux lots, sur le thread qui exécute la séquence (les compteurs d'une tâche ne doivent pas être remis à zéro pendant qu'elle s'exécute). Une demande est donc prise en compte à la prochaine frontière de lot : plus le lot est petit, plus la réaction est rapide. Le temps passé en pause n'est pas compté dans les durées des tâches ; les débits tombent à 0.
 

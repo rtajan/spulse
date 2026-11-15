@@ -218,6 +218,8 @@ Sept phases, dans l'ordre : l'outil devient utile dès la phase 2, le débogage 
 | 5 · Éditeur WYSIWYG | palette, glisser-déposer (gridstack.js) ; inspecteur généré du JSON Schema, sauvegarde du layout | Dashboard complet créé sans écrire de JSON |
 | 6 · Ouverture | kit plugin (gabarit, bac à sable), export de page autonome ; proposition du tap et de SPUlse aux mainteneurs StreamPU | Widget tiers chargé depuis un simple fichier .js |
 
+Le pas à pas du mode Debug (tâche, trame, N trames), la position dans le graphe et l'inspecteur de sockets de la tâche courante ont aussi été livrés en avance, pendant la phase 2 ([guide](guide/debug.md)) : la boucle de l'utilisateur appelle `run.exec`, et SPUlse ne construit pas encore la séquence lui-même. Les points d'arrêt, la reconstruction Debug/Fast et la création de la séquence par SPUlse restent à la phase 3.
+
 L'inspecteur d'un widget (généré du JSON Schema de son manifeste) a été livré en avance, pendant la phase 2, à la demande de l'utilisateur : réglages en direct, sans enregistrement. L'éditeur de la phase 5 s'appuiera dessus pour le placement, la palette et la sauvegarde du layout.
 
 On ne passe à la phase suivante qu'une fois le critère de passage atteint ; aucune durée n'est fixée à ce stade.

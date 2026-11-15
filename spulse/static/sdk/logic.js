@@ -3,7 +3,7 @@
  * widgets and checking properties. Kept apart so it can be tested without a browser.
  */
 
-export const SOURCE_TYPES = ["graph", "task_stats", "scalar", "control", "vector", "complex_vector", "records"];
+export const SOURCE_TYPES = ["graph", "task_stats", "scalar", "control", "state", "vector", "complex_vector", "records"];
 export const API_VERSION = 1;
 
 /** Source roles of a manifest: `{role: {accepts, required, label}}`. */

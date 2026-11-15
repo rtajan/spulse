@@ -4,7 +4,8 @@
 
     PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py [--port 8050]
 
-puis ouvrir http://127.0.0.1:8050/dashboard.
+puis ouvrir http://127.0.0.1:8050/dashboard. Pour le pas à pas sur la chaîne ADSB (44 tâches) :
+`--layout examples/layouts/adsb_debug.json` ; voir docs/guide/debug.md.
 
 Ce qui est réel : la chaîne (`Frame_Synchronizer_ADSB` et son banc de filtres), donc le graphe, le top et les
 durées ; le curseur « Detection threshold », qui règle `frame_sync.threshold` comme dans app/adsb_radio.py.
@@ -68,12 +69,11 @@ for ltsk in seq.get_tasks_per_threads():
 
 # --- la radio, simulée --------------------------------------------------------------------------
 sim = {"gain": 40.0, "t0": time.time(), "detected": 0, "crc_ok": 0}
-stop = threading.Event()
 
 
-def run():
-    while not stop.is_set():
-        seq.exec_n_times(10)
+def loop():
+    while run.gate():          # pause, stop, reset of the statistics and the step requests of the pages
+        run.exec(seq, 10)      # exec_n_times(10), or the step a page asked for (debug mode)
         sim["detected"] += 3
         sim["crc_ok"] += 2
         time.sleep(0.01)
@@ -93,9 +93,10 @@ monitor.add_control("F", F, 2, 20, step=2, label="F", unit="samples / symbol", l
 # the FIFO of the threaded radio is declared by SPUlse itself (scalar:fifo.radio_usrp); simulated here
 monitor.add_scalar("fifo.radio_usrp", lambda: 8 + 7 * math.sin((time.time() - sim["t0"]) / 4), label="Radio_USRP FIFO (simulated)",
                    unit="frames", min=0, max=64)
+run = monitor.add_run_control()   # pause, stop and step by step: possible here because this script owns the loop above
 monitor.start()
 
-worker = threading.Thread(target=run)
+worker = threading.Thread(target=loop)
 worker.start()
 try:
     while worker.is_alive():
@@ -103,6 +104,6 @@ try:
 except KeyboardInterrupt:
     pass
 finally:
-    stop.set()
+    run.stop()
     worker.join()
     monitor.stop()

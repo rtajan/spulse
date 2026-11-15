@@ -170,7 +170,7 @@ def test_widget_settings_from_the_interface(signals_url):
     assert out["nfft"] == [256, 256]                                  # the property and the spectrum computed with it
     assert out["ymin"] == -60 and out["ymin_after_unset"] == -100       # emptied: back to the default of the manifest
     assert out["title"] == "Mon spectre"
-    assert out["choices"] == ["", "tap:tone", "tap:qpsk"]               # only the compatible sources
+    assert out["choices"] == ["", "tap:tone", "tap:qpsk", "debug:socket", "debug:socket_iq"]   # only the compatible sources (the debug mode adds two)
     assert out["source"] == ["tap:qpsk", "tap:qpsk"]                    # rebinding is live: frames of the new source
     assert out["reset"] == [1024, "tap:tone", "tone : spectre"]         # back to what the layout says
     assert out["closed"]

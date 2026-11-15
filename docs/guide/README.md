@@ -8,6 +8,7 @@ Documentation utilisateur, alimentée à chaque étape du projet. Pour l'archite
 | [Le dashboard ADSB](adsb.md) | l'exemple complet : layout, sources, essai sans radio, usage avec la radio |
 | [Format de layout](layout.md) | décrire une page en JSON |
 | [Widgets et manifeste](widgets.md) | ce que déclare un widget |
+| [Mode debug](debug.md) | exécution pas à pas, position dans le graphe, sockets de la tâche courante |
 | [Taps](taps.md) | copier une socket pour l'afficher |
 | [Sources typées](sources.md) | le modèle de données : graph, task_stats, control, scalar |
 | [Protocole WebSocket](protocole.md) | messages et trames |

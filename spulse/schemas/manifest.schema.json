@@ -13,7 +13,7 @@
     "apiVersion": {"type": "integer", "minimum": 1, "default": 1, "description": "Version de l'API de widget visée."},
     "accepts": {
       "type": "array",
-      "items": {"enum": ["graph", "task_stats", "scalar", "control", "vector", "complex_vector", "records"]},
+      "items": {"enum": ["graph", "task_stats", "scalar", "control", "state", "vector", "complex_vector", "records"]},
       "minItems": 1,
       "description": "Raccourci pour un widget à une seule source : équivaut à `sources: {\"source\": {\"accepts\": [...]}}`."
     },
@@ -27,7 +27,7 @@
         "properties": {
           "accepts": {
             "type": "array",
-            "items": {"enum": ["graph", "task_stats", "scalar", "control", "vector", "complex_vector", "records"]},
+            "items": {"enum": ["graph", "task_stats", "scalar", "control", "state", "vector", "complex_vector", "records"]},
             "minItems": 1
           },
           "required": {"type": "boolean", "default": true},

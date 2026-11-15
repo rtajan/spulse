@@ -85,9 +85,9 @@ monitor.start()
 def loop():
     while run.gate():
         if args.fast:
-            seq.exec_n_times(200)          # as fast as the sequence goes: what a throughput measure needs
+            run.exec(seq, 200)             # as fast as the sequence goes: what a throughput measure needs
         else:
-            seq.exec_n_times(20)
+            run.exec(seq, 20)              # exec_n_times when running, one step at a time when a page steps (debug mode)
             time.sleep(0.02)               # about 1000 frames per second: a frame is read by the pages 20 times a second at most
 
 

@@ -56,9 +56,9 @@ Les débits se déclarent avant `start()`. `on_change(valeur)` est appelé depui
 ```python
 run = monitor.add_run_control()   # avant start()
 while run.gate():                 # dans la boucle qui exécute la séquence
-    seq.exec_n_times(1000)
+    run.exec(seq, 1000)           # à la place de seq.exec_n_times(1000) : permet aussi le pas à pas
 ```
-Voir [widgets.md](widgets.md#contrôle-de-séquence) : la boucle doit appeler `gate()` entre deux lots.
+Voir [widgets.md](widgets.md#contrôle-de-séquence) et [debug.md](debug.md) : la boucle doit appeler `gate()` entre deux lots, et `run.exec` pour le pas à pas.
 
 ## Transport
 Les pages graphe et top reçoivent les statistiques par WebSocket. Si le port WebSocket est indisponible (occupé, `websockets` absent, pare-feu), elles interrogent `/api/stats` chaque période, comme avant, et se reconnectent toutes les 3 s. À distance, ouvrir aussi le port WebSocket. Voir le [protocole](protocole.md).

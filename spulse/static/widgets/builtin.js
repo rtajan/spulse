@@ -15,3 +15,4 @@ import "./constellation.js";
 import "./periodogram.js";
 import "./waterfall.js";
 import "./socket-table.js";
+import "./debug-inspector.js";

@@ -71,3 +71,38 @@ def test_adsb_dashboard_runs_on_the_adsb_chain(adsb_url):
     assert out["nodes"] == 17 and out["rows"] == 17   # the boxes and rows of /graph and /top for this chain
     assert out["kpiHasValue"]
     assert out["threshold"] == 0.55
+
+
+def _post(url, name, value):
+    req = urllib.request.Request(url + "/api/controls", json.dumps({"name": name, "value": value}).encode(), {"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(req, timeout=5))
+
+
+def _state(url):
+    return json.load(urllib.request.urlopen(url + "/api/source?id=state:debug", timeout=5))["data"]
+
+
+def test_adsb_chain_steps_task_by_task_in_order(adsb_url):
+    """Debug mode on the real frame-synchronization chain (44 tasks): paused, one frame task by task; the task announced
+    as next is the one that runs, and the order is the one of the graph ids."""
+    url = adsb_url
+    _post(url, "sequence", 2)
+    end = time.time() + 5
+    while not (_state(url)["paused"] and not _state(url)["mid_frame"]):
+        assert time.time() < end
+        time.sleep(0.05)
+    sources = {s["id"]: s for s in json.load(urllib.request.urlopen(url + "/api/sources", timeout=5))}
+    assert len(sources["state:debug"]["tasks"]) == 44
+    ran, wrong = [], 0
+    for _ in range(44):
+        before = _state(url)
+        _post(url, "debug_step", 1)
+        end = time.time() + 3
+        while (_state(url)["last"], _state(url)["frame"]) == (before["last"], before["frame"]):
+            assert time.time() < end, "the step was not taken"
+            time.sleep(0.02)
+        after = _state(url)
+        ran.append(after["last"])
+        wrong += before["next"] != after["last"]
+    assert ran == list(range(44)) and wrong == 0
+    assert _state(url)["next"] == 0 and not _state(url)["mid_frame"]      # one whole frame: the next one starts with the first task
