@@ -5,7 +5,9 @@
         [--actions '[{"click": "button[data-action=stop]"}, {"wait": 0.5}, {"screenshot": "/tmp/a.png"}]']
 
 ``--actions`` : liste JSON jouée après l'attente, avec de VRAIS événements souris (protocole DevTools, pas des
-événements simulés par script) : ``{"click": sélecteur}``, ``{"wait": secondes}``, ``{"screenshot": chemin}``, ``{"eval": expression}`` (affiche ``action-eval: <JSON>``).
+événements simulés par script) : ``{"click": sélecteur}``, ``{"wait": secondes}``, ``{"screenshot": chemin}``, ``{"eval": expression}`` (affiche ``action-eval: <JSON>``),
+``{"wheel": sélecteur, "dy": 120, "at": [0.5, 0.5], "shift": false}``, ``{"drag": sélecteur, "from": [0.5, 0.5], "to": [0.7, 0.5]}``,
+``{"dblclick": sélecteur, "at": [0.5, 0.5]}`` (``at`` : position dans l'élément, en fractions de sa taille).
 
 Affiche le texte visible (`document.body.innerText`), le résultat de ``--eval`` s'il y en a un,
 et les erreurs de la console. Code de sortie 1 s'il y a une erreur JavaScript.
@@ -88,6 +90,34 @@ async def run(args):
                     for kind in ("mouseMoved", "mousePressed", "mouseReleased"):
                         await call("Input.dispatchMouseEvent", type=kind, x=pos[0], y=pos[1], button="left", clickCount=1)
                     print("action: clicked", act["click"])
+                elif any(k in act for k in ("wheel", "drag", "dblclick")):
+                    kind = next(k for k in ("wheel", "drag", "dblclick") if k in act)
+                    r = await call("Runtime.evaluate", returnByValue=True, expression=(
+                        "(()=>{const e=document.querySelector(%s); if(!e) return null; e.scrollIntoView({block:'center'});"
+                        "const r=e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height];})()" % json.dumps(act[kind])))
+                    rect = r["result"].get("value")
+                    if not rect:
+                        print("action: no element for", act[kind], file=sys.stderr)
+                        continue
+                    at = lambda f: (rect[0] + f[0] * rect[2], rect[1] + f[1] * rect[3])
+                    if kind == "wheel":
+                        x, y = at(act.get("at", [0.5, 0.5]))
+                        await call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y)
+                        await call("Input.dispatchMouseEvent", type="mouseWheel", x=x, y=y, deltaX=0, deltaY=act.get("dy", 120),
+                                   modifiers=(8 if act.get("shift") else 0) | (2 if act.get("ctrl") else 0))
+                    elif kind == "drag":
+                        (x0, y0), (x1, y1) = at(act.get("from", [0.5, 0.5])), at(act.get("to", [0.6, 0.5]))
+                        await call("Input.dispatchMouseEvent", type="mouseMoved", x=x0, y=y0)
+                        await call("Input.dispatchMouseEvent", type="mousePressed", x=x0, y=y0, button="left", clickCount=1)
+                        for i in range(1, 9):
+                            await call("Input.dispatchMouseEvent", type="mouseMoved", x=x0 + (x1 - x0) * i / 8, y=y0 + (y1 - y0) * i / 8, button="left")
+                        await call("Input.dispatchMouseEvent", type="mouseReleased", x=x1, y=y1, button="left", clickCount=1)
+                    else:
+                        x, y = at(act.get("at", [0.5, 0.5]))
+                        for n in (1, 2):
+                            await call("Input.dispatchMouseEvent", type="mousePressed", x=x, y=y, button="left", clickCount=n)
+                            await call("Input.dispatchMouseEvent", type="mouseReleased", x=x, y=y, button="left", clickCount=n)
+                    print("action:", kind, act[kind])
                 elif "wait" in act:
                     deadline = time.time() + act["wait"]
                     while time.time() < deadline:

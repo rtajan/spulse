@@ -133,6 +133,21 @@ Chaque widget de signal a une propriété `refresh` (millisecondes ; 0 : à chaq
 
 **La période n'influence pas le débit de la séquence** : le thread de la séquence copie une trame sur `every` quand le tap est observé, quelle que soit la période ; seuls l'envoi et le dessin en dépendent. Mesure : [taps.md](taps.md#coût-pour-la-séquence).
 
+### Zoom et déplacement
+
+Les plots (`iq-time`, `periodogram`, `waterfall`, `constellation`) se zooment et se déplacent à la souris, au clavier et au toucher :
+
+| Geste | Effet |
+| --- | --- |
+| molette | zoom sur l'axe horizontal, autour du pointeur (la valeur sous le pointeur ne bouge pas) ; la constellation zoome ses deux axes |
+| Maj + molette | zoom sur l'axe vertical (pour le waterfall : les lignes de l'historique) |
+| Ctrl + molette (ou pincement sur un pavé tactile) | les deux axes |
+| glisser | déplace la vue ; un glissé horizontal ne fige pas l'échelle verticale automatique |
+| double-clic ou touche `0` | revient à la vue automatique |
+| flèches, `+` et `-` (plot sélectionné au clavier) | déplacer, zoomer |
+| deux doigts | pincement : zoom horizontal |
+
+Hors du cadre du tracé (graduations), la molette fait défiler la page normalement. Un repère « zoomed · double-click to reset » apparaît tant que la vue n'est pas automatique. Dans `iq-time`, zoomer sur le temps ré-ajuste l'échelle verticale aux échantillons visibles (sauf si vous l'avez déplacée ou fixée). La vue n'est pas mémorisée : elle revient à l'automatique si le widget est reconstruit (changement de réglage).
 - Essayer : `.venv/bin/python examples/signals.py --layout examples/layouts/signal.json` ([signals.py](../../examples/signals.py)).
 
 ## Contrôle de séquence

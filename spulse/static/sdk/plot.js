@@ -71,14 +71,14 @@ export function drawAxes(ctx, box, xr, yr, colors, opts = {}) {
   ctx.fillStyle = colors.muted;
   ctx.textBaseline = "middle";
   ctx.textAlign = "right";
-  for (const t of niceTicks(yr[0], yr[1], yTicks)) {
+  for (const t of niceTicks(Math.min(yr[0], yr[1]), Math.max(yr[0], yr[1]), yTicks)) {  // a reversed range (rows going down) has ticks too
     const y = Math.round(py(t)) + 0.5;
     ctx.beginPath(); ctx.moveTo(box.x, y); ctx.lineTo(box.x + box.w, y); ctx.stroke();
     ctx.fillText(yLabel(t), box.x - 4, y);
   }
   ctx.textBaseline = "top";
   ctx.textAlign = "center";
-  for (const t of niceTicks(xr[0], xr[1], xTicks)) {
+  for (const t of niceTicks(Math.min(xr[0], xr[1]), Math.max(xr[0], xr[1]), xTicks)) {
     const x = Math.round(px(t)) + 0.5;
     ctx.beginPath(); ctx.moveTo(x, box.y); ctx.lineTo(x, box.y + box.h); ctx.stroke();
     ctx.fillText(xLabel(t), x, box.y + box.h + 3);

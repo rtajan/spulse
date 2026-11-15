@@ -23,10 +23,13 @@ export class Periodogram extends SpectrumWidget {
   draw(ctx, w, h, colors) {
     const box = { x: 46, y: 10, w: w - 56, h: h - 34 };
     if (box.w < 20 || box.h < 20 || !this.power) return;
-    const { ymin, ymax } = this.props;
     const [f0, f1] = this.freqRange();
-    const { px, py } = drawAxes(ctx, box, [f0, f1], [ymin, ymax], colors,
-      { xLabel: v => this.freqLabel(v), yLabel: v => v + " dB" });
+    const xr = this.axisRange("x", [f0, f1], [f0, f1]);
+    const yr = this.axisRange("y", [this.props.ymin, this.props.ymax]);
+    const { ymin, ymax } = { ymin: yr[0], ymax: yr[1] };
+    this.plot = { box, xr, yr, xlim: [f0, f1], ylim: null };
+    const { px, py } = drawAxes(ctx, box, xr, yr, colors,
+      { xLabel: v => this.freqLabel(v), yLabel: v => +v.toPrecision(3) + " dB" });
     const db = this.db(this.power);
     ctx.save();
     ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();

@@ -32,12 +32,14 @@ export class Constellation extends CanvasWidget {
     if (side < 40) return;
     const box = { x: Math.round((w - side) / 2) + 14, y: 8, w: side, h: side };
     const r = this.props.range > 0 ? this.props.range : this.auto * 1.15;
-    const { px, py } = drawAxes(ctx, box, [-r, r], [-r, r], colors,
+    const xr = this.axisRange("x", [-r, r]), yr = this.axisRange("y", [-r, r]);
+    this.plot = { box, xr, yr, xlim: null, ylim: null, equal: true };   // both axes zoom and pan together
+    const { px, py } = drawAxes(ctx, box, xr, yr, colors,
       { xTicks: 4, yTicks: 4, xLabel: v => +v.toPrecision(2), yLabel: v => +v.toPrecision(2) });
     ctx.save();
     ctx.strokeStyle = colors.muted; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(px(-r), py(0) + 0.5); ctx.lineTo(px(r), py(0) + 0.5);
-    ctx.moveTo(px(0) + 0.5, py(-r)); ctx.lineTo(px(0) + 0.5, py(r)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(xr[0]), py(0) + 0.5); ctx.lineTo(px(xr[1]), py(0) + 0.5);
+    ctx.moveTo(px(0) + 0.5, py(yr[0])); ctx.lineTo(px(0) + 0.5, py(yr[1])); ctx.stroke();
     ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
     const s = this.props.pointSize;
     ctx.fillStyle = colors.accent;

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from test_browser import CHROME, ROOT, check_page
+from test_browser import CHROME, ROOT, check_page, run_actions
 
 pytestmark = [
     pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed"),
@@ -362,3 +362,82 @@ def test_refresh_slider_in_the_settings_panel(signals_url):
     assert out["back"] == [0, 0]                                          # 0 = every frame; the slider goes back to the far left
 
 
+def _w(tag, expr):
+    return f"(()=>{{const w=document.querySelector('spulse-{tag}'); return {expr};}})()"
+
+
+STATE = ("(()=>{const o={}; for (const t of ['iq-time','periodogram','waterfall','constellation']) {"
+         " const w=document.querySelector('spulse-'+t); o[t]={view:w.view, xr:w.plot&&w.plot.xr, yr:w.plot&&w.plot.yr,"
+         " box:w.plot&&w.plot.box, w:w.canvas.clientWidth}} return o;})()")
+VALUE_AT = ("(()=>{const w=document.querySelector('spulse-periodogram'), p=w.plot, x=%f*w.canvas.clientWidth;"
+            " return p.xr[0]+(x-p.box.x)/p.box.w*(p.xr[1]-p.xr[0]);})()")
+
+
+@pytest.mark.parametrize("signals_url", [str(ROOT / "examples" / "layouts" / "signal.json")], indirect=True)
+def test_plots_zoom_pan_and_reset_with_the_mouse(signals_url):
+    """Real wheel, drag and double-click events (DevTools protocol) on the four plots."""
+    time.sleep(4)  # frames reach the widgets
+    P = "spulse-periodogram canvas"
+    at = 0.72                                                          # the pointer is at 72 % of the canvas width
+    out = run_actions(signals_url, [
+        {"eval": STATE},                                              # 0: automatic views
+        {"eval": VALUE_AT % at},                                      # 1: the frequency under the pointer
+        {"wheel": P, "dy": -400, "at": [at, 0.4]}, {"wait": 0.4},
+        {"eval": STATE}, {"eval": VALUE_AT % at},                      # 2, 3: zoomed in around the pointer
+        {"drag": P, "from": [0.5, 0.5], "to": [0.3, 0.5]}, {"wait": 0.4},
+        {"eval": STATE},                                              # 4: panned: the range moved to the right
+        {"wheel": P, "dy": -200, "at": [0.5, 0.5], "shift": True}, {"wait": 0.4},
+        {"eval": _w("periodogram", "[w.view.x !== null, w.view.y !== null]")},   # 5: Shift zooms the vertical axis too
+        {"dblclick": P}, {"wait": 0.4},
+        {"eval": _w("periodogram", "w.view")},                         # 6: double-click resets
+        {"wheel": P, "dy": -400, "at": [0.01, 0.5]}, {"wait": 0.3},     # on the axis labels, outside the plot
+        {"eval": _w("periodogram", "w.view")},                         # 7: nothing happens there
+        {"wheel": P, "dy": -400, "at": [0.5, 0.5]}, {"wheel": P, "dy": 3000, "at": [0.5, 0.5]}, {"wait": 0.4},
+        {"eval": _w("periodogram", "w.view")},                         # 8: zoomed out fully: automatic again
+    ], wait=2)
+    auto, v_before, zoomed, v_after, panned, shift, reset, outside, out_full = out[:9]
+    pg0, pg1, pg2 = auto["periodogram"], zoomed["periodogram"], panned["periodogram"]
+    assert pg0["view"] == {"x": None, "y": None}
+    assert (pg1["xr"][1] - pg1["xr"][0]) < 0.6 * (pg0["xr"][1] - pg0["xr"][0])   # zoomed in (a wheel of 400 is a factor 0.55)
+    assert abs(v_after - v_before) < 0.01 * (pg0["xr"][1] - pg0["xr"][0])         # the frequency under the pointer stayed there
+    assert pg1["view"]["y"] is None                                               # the wheel zooms the horizontal axis only
+    span = pg1["xr"][1] - pg1["xr"][0]
+    assert pg2["xr"][0] > pg1["xr"][0] + 0.05 * span                              # dragged to the left: the range moved right
+    assert abs((pg2["xr"][1] - pg2["xr"][0]) - span) < 1e-6 * span                # panning keeps the span
+    assert pg2["view"]["y"] is None                                               # a horizontal drag keeps the vertical scale automatic
+    assert shift == [True, True]
+    assert reset == {"x": None, "y": None} and outside == {"x": None, "y": None} and out_full == {"x": None, "y": None}
+
+    # the other plots, one wheel each
+    out2 = run_actions(signals_url, [
+        {"wheel": "spulse-iq-time canvas", "dy": -500, "at": [0.3, 0.5]},
+        {"wheel": "spulse-constellation canvas", "dy": -500, "at": [0.55, 0.45]},
+        {"wheel": "spulse-waterfall canvas", "dy": -500, "at": [0.6, 0.5]},
+        {"wheel": "spulse-waterfall canvas", "dy": -300, "at": [0.6, 0.3], "shift": True},
+        {"wait": 0.6}, {"eval": STATE},
+        {"dblclick": "spulse-iq-time canvas"}, {"dblclick": "spulse-constellation canvas"}, {"dblclick": "spulse-waterfall canvas"},
+        {"wait": 0.4}, {"eval": STATE},
+    ], wait=4)
+    s, back = out2
+    iq = s["iq-time"]
+    assert iq["view"]["x"] is not None and iq["view"]["y"] is None                  # zoomed in time; the vertical scale follows
+    assert 0 <= iq["xr"][0] and iq["xr"][1] - iq["xr"][0] < 0.5 * 127                # the samples shown
+    cn = s["constellation"]["view"]
+    assert cn["x"] and cn["y"] and abs((cn["x"][1] - cn["x"][0]) - (cn["y"][1] - cn["y"][0])) < 1e-9   # both axes together, equal
+    wf = s["waterfall"]
+    assert wf["view"]["x"] and wf["view"]["y"] and 0 <= wf["view"]["y"][0] and wf["view"]["y"][1] < 120    # frequencies and rows
+    assert all(back[t]["view"] == {"x": None, "y": None} for t in back)             # a double-click on each: automatic again
+
+
+@pytest.mark.parametrize("signals_url", [str(ROOT / "examples" / "layouts" / "signal.json")], indirect=True)
+def test_plots_zoom_and_pan_with_the_keyboard(signals_url):
+    keys = lambda *ks: ("(()=>{const w=document.querySelector('spulse-periodogram'); w.canvas.focus();"
+                        + "".join(f"w.canvas.dispatchEvent(new KeyboardEvent('keydown',{{key:{k!r},bubbles:true}}));" for k in ks)
+                        + "return [w.view.x, w.view.y];})()")
+    time.sleep(3)
+    zoom, pan, reset = run_actions(signals_url, [
+        {"wait": 1}, {"eval": keys("+", "+")}, {"eval": keys("ArrowRight")}, {"eval": keys("0")}], wait=2)
+    assert zoom[0] and zoom[1] is None
+    assert abs((zoom[0][1] - zoom[0][0]) - 0.64 * 1_000_000) < 1000      # two key presses in a row make 0.8 x 0.8: none is lost
+    assert pan[0][0] > zoom[0][0]                                        # right arrow: the view moves right
+    assert reset == [None, None]
