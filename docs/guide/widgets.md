@@ -81,10 +81,21 @@ Disponibles dans le widget : `this.props` (propriétés validées, défauts remp
 | --- | --- | --- | --- |
 | `graph` | `graph` : graph, `stats` : task_stats | `mode` (`compact` / `detail`), `aggregate` (`sum` / `mean`), `direction` (`LR` / `TB`, défaut `LR`) | graphe des tâches, colorées par part du temps ; recherche, zoom, groupes |
 | `top` | `graph` : graph, `stats` : task_stats | `mode`, `aggregate` | tableau des tâches façon htop, avec compteurs (trames, débit, charge, mémoire) |
+| `slider` | `source` : control | `label` | curseur entre `min` et `max` ; un contrôle `live` est envoyé pendant le glissement, les autres au relâchement |
+| `field` | `source` : control | `label` | champ numérique, envoyé sur Entrée ou à la perte du focus |
+| `toggle` | `source` : control | `label`, `on`, `off` | interrupteur entre deux valeurs (par défaut `max` et `min` du contrôle) |
+| `select` | `source` : control | `label`, `options` | liste ; `options` = `[{value, label}]`, sinon une entrée par pas entre `min` et `max` (50 au plus) |
+| `button` | `source` : control | `label`, `value` | action : envoie `value` (défaut `max`) ; à associer à un contrôle `momentary` |
+| `kpi` | `source` : scalar | `label`, `unit`, `digits` (1), `history` (60) | grand nombre et courbe des dernières valeurs reçues |
+| `gauge` | `source` : scalar | `label`, `unit`, `min`, `max`, `warn`, `alarm`, `digits` (0) | niveau entre deux bornes ; orange au-delà de `warn`, rouge au-delà de `alarm` |
 | `source-view` | `source` : tout type | `maxChars` | valeur brute d'une source en JSON |
 
 Sans `mode` ni `aggregate`, le choix de l'utilisateur est mémorisé par le navigateur, comme sur `/graph` et `/top`. Dans un layout, `{"type": "graph"}` suffit : les deux sources sont uniques, elles sont liées toutes seules.
 
 Les widgets `graph` et `top` utilisent le dessin des pages `/graph` et `/top` (`SPUlse.mountGraph`, `SPUlse.mountTop` dans [spulse.js](../../spulse/static/spulse.js)), qui lisent leurs données par un `feed` fourni par le widget. Les curseurs de contrôle du graphe sont désactivés dans le widget : les contrôles auront leurs propres widgets (étape suivante). Les contrôles restent disponibles sur la page `/graph`.
 
-Les contrôles, la tuile KPI, la jauge et le contrôle de séquence arrivent aux étapes suivantes de la phase 1.
+**Contrôles** : le libellé, l'unité, les bornes, le pas et l'aide viennent du contrôle déclaré en Python (`add_control`). Les cinq widgets de contrôle partagent le même comportement ([sdk/control.js](../../spulse/static/sdk/control.js)) : une seule requête à la fois (seule la dernière valeur est gardée si l'utilisateur va plus vite), les valeurs poussées par le serveur sont ignorées pendant que l'utilisateur agit et 2,5 s après, la valeur alignée par le serveur (bornes, pas) est affichée une fois le widget au repos, et un refus s'affiche en rouge (« not applied : ... ») avant que le widget revienne à la valeur réellement appliquée.
+
+**Grandeurs** : `kpi` et `gauge` lisent une source `scalar`. L'historique de `kpi` est gardé par le navigateur : il commence à l'ouverture de la page.
+
+Le contrôle de séquence (start, stop, pause, remise à zéro) arrive à l'étape suivante.

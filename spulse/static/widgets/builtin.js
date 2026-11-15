@@ -2,3 +2,10 @@
 import "./source-view.js";
 import "./graph.js";
 import "./top.js";
+import "./slider.js";
+import "./field.js";
+import "./toggle.js";
+import "./select.js";
+import "./button.js";
+import "./kpi.js";
+import "./gauge.js";

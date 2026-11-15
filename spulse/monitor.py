@@ -95,6 +95,8 @@ class SequenceMonitor:
         self._controls = {}
         self._controls_lock = threading.Lock()
         self._rates = []  # (name, label, counter) declared with add_rate
+        self._scalars = []  # (name, read) declared with add_scalar
+        self._declare_fifo_scalars()
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
@@ -112,16 +114,18 @@ class SequenceMonitor:
         return f"http://{self.host}:{self.port}"
 
     def add_control(self, name, value, min, max, step=1, label=None, unit="", on_change=None,
-                    live=True, hint=""):
+                    live=True, hint="", momentary=False):
         """Declare a parameter the graph page can change with a slider.
 
         ``on_change(value)`` is called from the HTTP thread with the new value, clamped to
         ``[min, max]`` and aligned on ``step``. With ``live=False`` the page only sends the
         value once the slider is released (for changes that are costly to apply); ``hint``
-        is shown next to the slider.
+        is shown next to the slider. With ``momentary=True`` the control is an action (a
+        ``button`` widget): ``on_change`` is called on every request, even with the same value,
+        and the control rests at ``min``.
         """
         ctrl = {"name": name, "label": label or name, "unit": unit, "min": min, "max": max,
-                "step": step, "live": bool(live), "hint": hint}
+                "step": step, "live": bool(live), "hint": hint, "momentary": bool(momentary)}
         ctrl["value"] = self._fit(ctrl, value)
         with self._controls_lock:
             self._controls[name] = (ctrl, on_change)
@@ -142,6 +146,32 @@ class SequenceMonitor:
         self._rates.append((name, label or name, counter))
         self.sources.add(f"scalar:{name}", "scalar", label=label or name, unit="/s")
         return self
+
+    def add_scalar(self, name, read, label=None, unit="", min=None, max=None):
+        """Publish a quantity as the source ``scalar:<name>``, read every ``period``.
+
+        ``read()`` returns a number; it runs on the sampler thread, so it must be quick and
+        must not block. ``min`` and ``max`` give the default bounds of a gauge. Declare
+        scalars before ``start``.
+        """
+        meta = {"label": label or name, "unit": unit}
+        if min is not None:
+            meta["min"] = min
+        if max is not None:
+            meta["max"] = max
+        self.sources.add(f"scalar:{name}", "scalar", **meta)
+        self._scalars.append((name, read))
+        return self
+
+    def _declare_fifo_scalars(self):
+        """The FIFO of an isolated module (a threaded radio) is the scalar ``scalar:fifo.<module>``."""
+        for p in self.parts:
+            mdl = p["module"]
+            if mdl is not None and hasattr(mdl, "fifo_level"):
+                slug = "".join(c if c.isalnum() else "_" for c in p["name"]).lower()
+                self.sources.add(f"scalar:fifo.{slug}", "scalar", label=f"{p['name']} FIFO", unit="",
+                                 min=0, max=mdl.fifo_capacity)
+                p["scalar"] = f"scalar:fifo.{slug}"
 
     @staticmethod
     def _fit(ctrl, value):
@@ -169,6 +199,10 @@ class SequenceMonitor:
         with self._controls_lock:
             ctrl, on_change = self._controls[name]
             value = self._fit(ctrl, value)
+            if ctrl["momentary"]:
+                if on_change is not None:
+                    on_change(value)
+                return value
             if value != ctrl["value"]:
                 if on_change is not None:
                     on_change(value)
@@ -321,6 +355,14 @@ class SequenceMonitor:
             self.sources.publish("task_stats", {**snap, "controls": self.controls()})
             for r in snap["rates"]:
                 self.sources.publish(f"scalar:{r['name']}", r["per_sec"])
+            for p, part in zip(self.parts, snap["parts"]):
+                if "scalar" in p and part["fifo"] is not None:
+                    self.sources.publish(p["scalar"], part["fifo"]["level"])
+            for name, read in self._scalars:
+                try:
+                    self.sources.publish(f"scalar:{name}", float(read()))
+                except Exception as e:  # a failing reader must not stop the sampler
+                    print(f"spulse: scalar {name!r} failed: {e}")
             self._stop_event.wait(self.period)
 
     def snapshot(self):

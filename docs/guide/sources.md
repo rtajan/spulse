@@ -7,9 +7,18 @@ Un widget s'abonne à une source, jamais directement à StreamPU. Une source a u
 | `graph` | `graph` | graphe des tâches (même contenu que `/api/graph`), publié une fois | automatique |
 | `task_stats` | `task_stats` | dernier échantillon (même contenu que `/api/stats`, contrôles compris) | automatique, à chaque période |
 | `control:<nom>` | `control` | valeur courante du contrôle ; métadonnées : `label`, `unit`, `min`, `max`, `step`, `live`, `hint` | `add_control` |
-| `scalar:<nom>` | `scalar` | débit en événements par seconde | `add_rate` |
+| `scalar:<nom>` | `scalar` | débit en événements par seconde ; métadonnées : `label`, `unit` | `add_rate` |
+| `scalar:<nom>` | `scalar` | une grandeur lue à chaque période ; métadonnées : `label`, `unit`, `min`, `max` | `add_scalar` |
+| `scalar:fifo.<module>` | `scalar` | niveau de la FIFO d'un module isolé (radio avec `fifo_level`) ; `min` 0, `max` capacité | automatique |
 
 Les types `vector`, `complex_vector` et `records` arrivent avec les taps (phase 2) et les points d'observation (phase 3).
+
+## Déclarer une grandeur
+
+```python
+monitor.add_scalar("snr", lambda: receiver.snr, label="SNR", unit="dB", min=-10, max=40)
+```
+`read()` s'exécute sur le thread d'échantillonnage, une fois par période : il doit être court et ne pas bloquer. Une exception est signalée sur la sortie standard et n'arrête pas le Monitor. À déclarer avant `start()`.
 
 ## Lister les sources
 

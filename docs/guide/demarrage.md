@@ -47,7 +47,9 @@ Ouvrir ensuite `http://127.0.0.1:8050/` : page d'accueil, `/graph` (graphe des t
 monitor.add_control("gain", 40, 0, 60, unit="dB", on_change=set_gain)   # curseur dans la page graphe
 monitor.add_rate("crc_ok", sink.send, label="CRC OK")                    # événements par seconde
 ```
-Les deux se déclarent avant `start()` pour les débits. `on_change(valeur)` est appelé depuis le thread HTTP ; la valeur est bornée à `[min, max]` et alignée sur `step`.
+Pour une action plutôt qu'un réglage (un bouton), `momentary=True` : `on_change` est appelé à chaque requête, même avec la même valeur, et le contrôle reste au repos à `min`. Une grandeur quelconque se publie avec `add_scalar` (voir [sources](sources.md)). Les widgets qui les affichent sont décrits dans [widgets.md](widgets.md).
+
+Les débits se déclarent avant `start()`. `on_change(valeur)` est appelé depuis le thread HTTP ; la valeur est bornée à `[min, max]` et alignée sur `step`.
 
 ## Transport
 Les pages graphe et top reçoivent les statistiques par WebSocket. Si le port WebSocket est indisponible (occupé, `websockets` absent, pare-feu), elles interrogent `/api/stats` chaque période, comme avant, et se reconnectent toutes les 3 s. À distance, ouvrir aussi le port WebSocket. Voir le [protocole](protocole.md).

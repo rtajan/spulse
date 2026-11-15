@@ -46,7 +46,9 @@ def monitor_url(tmp_path, request):
 def check_page(url, expression):
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "browser_check.py"), url + "/dashboard", "--wait", "3",
                         "--eval", expression], capture_output=True, text=True, timeout=60)
-    value = json.loads(next(l for l in r.stdout.splitlines() if l.startswith("eval:"))[len("eval:"):])
+    line = next((l for l in r.stdout.splitlines() if l.startswith("eval:")), None)
+    assert line, r.stdout[-500:] + r.stderr[-500:]
+    value = json.loads(line[len("eval:"):])
     return r, value
 
 
@@ -79,3 +81,46 @@ def test_graph_and_top_widgets_match_the_legacy_pages(monitor_url):
     assert legacy_nodes >= 5 and legacy_rows >= 5
     assert count("/dashboard", graph_nodes) == legacy_nodes
     assert count("/dashboard", top_rows) == legacy_rows
+
+
+INTERACT = """
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const controls = async () => Object.fromEntries((await (await fetch('/api/controls')).json()).map(c => [c.name, c.value]));
+  const calls = async () => (await (await fetch('/api/stats')).json()).tasks[0].n_calls;
+  const out = {};
+  const slider = document.querySelector('spulse-slider input');
+  slider.value = 50;
+  slider.dispatchEvent(new Event('input', {bubbles: true}));
+  slider.dispatchEvent(new Event('change', {bubbles: true}));
+  document.querySelector('spulse-toggle button').click();
+  const select = document.querySelector('spulse-select select');
+  select.value = '3000';
+  select.dispatchEvent(new Event('change', {bubbles: true}));
+  const field = document.querySelector('spulse-field input');
+  field.value = 20;
+  field.dispatchEvent(new Event('change', {bubbles: true}));
+  await wait(800);
+  out.controls = await controls();
+  out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);
+  document.querySelector('spulse-toggle button').click();   // running again
+  await wait(800);
+  const before = await calls();
+  document.querySelector('spulse-button button').click();
+  await wait(2500);
+  out.burst = (await calls()) - before;
+  out.toggle = document.querySelector('spulse-toggle button').getAttribute('aria-checked');
+  return out;
+})()
+"""
+
+
+@pytest.mark.parametrize("monitor_url", [["--layout", str(ROOT / "examples" / "layouts" / "controls.json")]], indirect=True)
+def test_control_widgets_drive_the_sequence(monitor_url):
+    r, out = check_page(monitor_url, INTERACT)
+    assert r.returncode == 0, r.stderr
+    assert out["errors"] == []
+    # the field was edited last: it wins over the slider on the same control
+    assert out["controls"] == {"idle": 20, "enabled": 0, "batch": 3000, "burst": 0}
+    assert out["burst"] >= 20000  # the button triggered a burst
+    assert out["toggle"] == "true"

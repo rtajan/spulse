@@ -12,6 +12,7 @@ import asyncio
 import base64
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -23,7 +24,9 @@ CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacO
 
 async def run(args):
     from websockets.asyncio.client import connect
-    port = 9300 + os.getpid() % 500
+    with socket.socket() as sk:  # a free port for the DevTools protocol
+        sk.bind(("127.0.0.1", 0))
+        port = sk.getsockname()[1]
     w, h = args.size.split("x")
     prof = tempfile.mkdtemp(prefix="spulse-chrome-")
     cmd = [CHROME, "--headless=new", "--disable-gpu", f"--remote-debugging-port={port}", f"--user-data-dir={prof}",

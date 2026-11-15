@@ -7,7 +7,7 @@ Critère de passage : le dashboard ADSB est décrit en layout JSON.
 | 1 · Format de layout et manifeste de widget | Terminée (15 nov. 2026) | schémas JSON, validation Python, exemples, guide |
 | 2 · Classe de base `Widget` et moteur de rendu | Terminée (15 nov. 2026) | lit un layout, place les widgets, abonne aux sources |
 | 3 · Graphe et top en widgets | Terminée (15 nov. 2026) | ports de `mountGraph` / `mountTop` sur l'API publique |
-| 4 · Contrôles, KPI, jauge | À faire | slider, champ, toggle, select, bouton ; tuile + sparkline ; jauge |
+| 4 · Contrôles, KPI, jauge | Terminée (15 nov. 2026) | slider, champ, toggle, select, bouton ; tuile + sparkline ; jauge |
 | 5 · Contrôle de séquence | À faire | start/stop/pause, reset des stats |
 | 6 · Dashboard ADSB en layout JSON | À faire | critère de passage |
 
@@ -100,4 +100,45 @@ Pas de visuel à cette étape : ce sont des formats et leur validation.
 3. **Thème** : `http://127.0.0.1:8050/dashboard?theme=dark`.
 4. **Interagir** : dans le widget graphe, passer de Compact à Detailed, chercher « Binary », cliquer sur Fit, déplacer et zoomer ; dans le top, trier en cliquant sur une colonne, filtrer.
 5. **Layout à soi** : copier [monitor.json](../../examples/layouts/monitor.json), changer `x`, `w`, ajouter `"props": {"direction": "TB"}` au graphe, relancer avec `--layout`.
+6. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.
+
+## Étape 4 · Contrôles, KPI, jauge
+
+**Livrables**
+- Contrôles : [slider](../../spulse/static/widgets/slider.js), [field](../../spulse/static/widgets/field.js), [toggle](../../spulse/static/widgets/toggle.js), [select](../../spulse/static/widgets/select.js), [button](../../spulse/static/widgets/button.js), sur une base commune ([control-base.js](../../spulse/static/widgets/control-base.js)) et le comportement de [sdk/control.js](../../spulse/static/sdk/control.js) (une requête à la fois, valeurs du serveur ignorées pendant l'action, valeur alignée, refus affiché), repris du panneau de curseurs de la page `/graph`.
+- Grandeurs : [kpi](../../spulse/static/widgets/kpi.js) (grand nombre et courbe) et [gauge](../../spulse/static/widgets/gauge.js) (niveau, seuils orange et rouge).
+- SDK : [sdk/format.js](../../spulse/static/sdk/format.js) (formats, courbe), `Widget.meta(role)`.
+- Serveur : `add_scalar(nom, lecture, label, unit, min, max)` ; scalaire `scalar:fifo.<module>` pour la FIFO d'un module isolé ; `add_control(..., momentary=True)` pour une action.
+- Exemple : [examples/monitor_streampu.py](../../examples/monitor_streampu.py) déclare un curseur, un interrupteur, une liste, un bouton, un débit et une grandeur ; layout [examples/layouts/controls.json](../../examples/layouts/controls.json).
+- Tests : [tests/js/control_test.mjs](../../tests/js/control_test.mjs) (24 contrôles : suivi des contrôles et formats), `test_control_widgets_drive_the_sequence` (navigateur : manipule les cinq widgets et vérifie l'effet sur la séquence).
+- Outil : `browser_check.py` prend un port libre pour DevTools (un test était instable avec un port fixe).
+- Guide : [widgets.md](../guide/widgets.md), [sources.md](../guide/sources.md), [demarrage.md](../guide/demarrage.md).
+
+**Vérifié**
+- 22 tests passent ; régression ADSB : 11 sur 11.
+- Dans Chrome (capture examinée) : tous les widgets s'affichent, sans erreur. Un test manipule les widgets : curseur, interrupteur, liste, champ et bouton changent bien les valeurs côté serveur (idle 20, enabled 0, batch 3000), le bouton déclenche une rafale de plus de 20 000 trames, le dernier contrôle modifié l'emporte quand deux widgets visent le même.
+
+**Non vérifié**
+- Le glissement réel du curseur à la souris (le test envoie les événements `input` et `change`, pas un glissé) ; le comportement tactile.
+- L'affichage d'un refus du serveur dans un widget (couvert par le test unitaire du suivi, pas dans le navigateur).
+- `scalar:fifo.<module>` : le code n'a été exécuté avec aucun module à FIFO (pas de radio ici).
+- Thème sombre des nouveaux widgets (variables communes, pas de capture).
+- Les contrôles avec l'ADSB complet (curseurs gain, seuil, F de l'application radio).
+
+**Limites connues**
+- L'historique du KPI est celui du navigateur : il redémarre à chaque ouverture de la page.
+- Un contrôle `momentary` peut être déclenché par n'importe quel client du WebSocket.
+
+## Comment vérifier l'avancée (état à la fin de l'étape 4)
+
+1. **Tests** : `.venv/bin/python -m pytest` : 22 OK.
+2. **Voir** : `.venv/bin/python examples/monitor_streampu.py --layout examples/layouts/controls.json`, puis `http://127.0.0.1:8050/dashboard`.
+3. **Essayer** :
+   - déplacer le curseur « Pause » : la valeur suit, « Frames » et « Duty cycle » changent en quelques secondes ;
+   - mettre l'interrupteur « Running » sur arrêt : « Frames » tombe à 0 ; le remettre ;
+   - changer « Batch size » dans la liste ;
+   - taper une valeur dans « Pause (champ) » puis Entrée : le curseur la suit, et inversement ;
+   - cliquer « Rafale » : « Frames » monte nettement pendant une seconde.
+4. **Deux fenêtres** : ouvrir la page dans deux onglets ; un réglage fait dans l'un apparaît dans l'autre.
+5. **Refus** : dans la console du navigateur, `__spulse.conn.set("control:idle", 999)` renvoie la valeur bornée à 100 (le serveur aligne), `__spulse.conn.set("control:idle", "x")` est refusé.
 6. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.

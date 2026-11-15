@@ -140,6 +140,12 @@ export class Widget extends HTMLElement {
     try { fn(); } catch (e) { console.error(e); this.showError(e && e.message || e); }
   }
 
+  /** Description (`{id, type, label, unit, min, max...}`) of the source bound to `role`, or `{}`. */
+  meta(role = "source") {
+    const id = this.bindings[role];
+    return (id && this.conn.sources.find(s => s.id === id)) || {};
+  }
+
   /** Change a control bound to `role`; resolves with the applied value. */
   setControl(role, value) {
     const id = this.bindings[role];
