@@ -91,12 +91,15 @@ def main():
     check("controls", a["controls"] == b["controls"])
     check("history : même structure", shape(a["history"]) == shape(b["history"]))
     check("dagre.min.js identique", a["dagre"] == b["dagre"])
-    # the only intended difference: stats come from watchStats (WebSocket) instead of poller
+    # intended differences: stats come from watchStats (WebSocket) instead of poller, and views read
+    # their data through a `feed` (the server by default, the widget's sources in a dashboard)
     js = b["js"]
     start = js.index("  /*\n   * Stats of the tasks")
-    js = js[:start] + js[js.index("  async function postJSON"):]
-    js = js.replace("watchStats(opts.server, g.period", 'poller(opts.server + "/api/stats", g.period')
-    check("spulse.js = adsb-monitor.js, renommages et watchStats mis à part", rename(a["js"]) == js)
+    js = js[:start] + js[js.index("  async function postJSON"):]  # also drops feedOf, defined just after
+    js = js.replace("    const feed = feedOf(opts);\n", "")
+    js = js.replace("feed.graph()", 'fetchJSON(opts.server + "/api/graph")')
+    js = js.replace("feed.stats(g.period || 1, snap", 'poller(opts.server + "/api/stats", g.period || 1, snap')
+    check("spulse.js = adsb-monitor.js, renommages, watchStats et feed mis à part", rename(a["js"]) == js)
     for p in a["pages"]:
         check(f"page {p} identique aux renommages près", rename(a["pages"][p]) == b["pages"][p])
     sys.exit(0 if all(checks) else 1)

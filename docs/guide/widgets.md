@@ -75,4 +75,16 @@ Disponibles dans le widget : `this.props` (propriétés validées, défauts remp
 
 **Erreurs** : une exception dans `onData`, `render`, `onMount` ou `onResize` s'affiche dans le cadre du widget, et la page continue. Un widget d'une `apiVersion` non gérée est refusé à l'enregistrement.
 
-**Widgets intégrés** : `source-view` (valeur brute d'une source, pour voir ce qu'elle publie). Le graphe, le top, les contrôles, la tuile KPI et la jauge arrivent aux étapes suivantes de la phase 1.
+## Widgets intégrés
+
+| Type | Sources (rôle : type) | Propriétés | Rôle |
+| --- | --- | --- | --- |
+| `graph` | `graph` : graph, `stats` : task_stats | `mode` (`compact` / `detail`), `aggregate` (`sum` / `mean`), `direction` (`LR` / `TB`, défaut `LR`) | graphe des tâches, colorées par part du temps ; recherche, zoom, groupes |
+| `top` | `graph` : graph, `stats` : task_stats | `mode`, `aggregate` | tableau des tâches façon htop, avec compteurs (trames, débit, charge, mémoire) |
+| `source-view` | `source` : tout type | `maxChars` | valeur brute d'une source en JSON |
+
+Sans `mode` ni `aggregate`, le choix de l'utilisateur est mémorisé par le navigateur, comme sur `/graph` et `/top`. Dans un layout, `{"type": "graph"}` suffit : les deux sources sont uniques, elles sont liées toutes seules.
+
+Les widgets `graph` et `top` utilisent le dessin des pages `/graph` et `/top` (`SPUlse.mountGraph`, `SPUlse.mountTop` dans [spulse.js](../../spulse/static/spulse.js)), qui lisent leurs données par un `feed` fourni par le widget. Les curseurs de contrôle du graphe sont désactivés dans le widget : les contrôles auront leurs propres widgets (étape suivante). Les contrôles restent disponibles sur la page `/graph`.
+
+Les contrôles, la tuile KPI, la jauge et le contrôle de séquence arrivent aux étapes suivantes de la phase 1.

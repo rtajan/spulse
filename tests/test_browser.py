@@ -52,7 +52,7 @@ def check_page(url, expression):
 
 def test_dashboard_over_websocket(monitor_url):
     r, value = check_page(monitor_url, "[__spulse.conn.status, document.querySelectorAll('.sp-err:not([hidden])').length,"
-                          " document.body.innerText.includes('n_calls')]")
+                          " document.querySelectorAll('.spulse.graph svg g.node').length > 0]")
     assert r.returncode == 0, r.stderr  # no console error
     assert value == ["ws", 0, True]
 
@@ -60,6 +60,22 @@ def test_dashboard_over_websocket(monitor_url):
 @pytest.mark.parametrize("monitor_url", [["--no-ws"]], indirect=True)
 def test_dashboard_falls_back_on_http(monitor_url):
     r, value = check_page(monitor_url, "[__spulse.conn.status, document.querySelectorAll('.sp-err:not([hidden])').length,"
-                          " document.body.innerText.includes('n_calls')]")
+                          " document.querySelectorAll('.spulse.graph svg g.node').length > 0]")
     assert r.returncode == 0, r.stderr
     assert value == ["http", 0, True]
+
+
+def test_graph_and_top_widgets_match_the_legacy_pages(monitor_url):
+    """The widgets draw what /graph and /top draw."""
+    def count(path, expression):
+        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "browser_check.py"), monitor_url + path, "--wait", "3",
+                            "--eval", expression], capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, r.stderr
+        return json.loads(next(l for l in r.stdout.splitlines() if l.startswith("eval:"))[len("eval:"):])
+
+    graph_nodes = "document.querySelectorAll('.spulse.graph svg g.node').length"
+    top_rows = "document.querySelectorAll('.spulse.top tbody tr').length"
+    legacy_nodes, legacy_rows = count("/graph", graph_nodes), count("/top", top_rows)
+    assert legacy_nodes >= 5 and legacy_rows >= 5
+    assert count("/dashboard", graph_nodes) == legacy_nodes
+    assert count("/dashboard", top_rows) == legacy_rows

@@ -6,7 +6,7 @@ Critère de passage : le dashboard ADSB est décrit en layout JSON.
 | --- | --- | --- |
 | 1 · Format de layout et manifeste de widget | Terminée (15 nov. 2026) | schémas JSON, validation Python, exemples, guide |
 | 2 · Classe de base `Widget` et moteur de rendu | Terminée (15 nov. 2026) | lit un layout, place les widgets, abonne aux sources |
-| 3 · Graphe et top en widgets | À faire | ports de `mountGraph` / `mountTop` sur l'API publique |
+| 3 · Graphe et top en widgets | Terminée (15 nov. 2026) | ports de `mountGraph` / `mountTop` sur l'API publique |
 | 4 · Contrôles, KPI, jauge | À faire | slider, champ, toggle, select, bouton ; tuile + sparkline ; jauge |
 | 5 · Contrôle de séquence | À faire | start/stop/pause, reset des stats |
 | 6 · Dashboard ADSB en layout JSON | À faire | critère de passage |
@@ -69,4 +69,35 @@ Pas de visuel à cette étape : ce sont des formats et leur validation.
 3. **Voir les erreurs** : écrire un layout avec un type inconnu (`"type": "nope"`), une source inexistante, une propriété fausse (`"props": {"maxChars": 5}`) ; `.venv/bin/python examples/monitor_streampu.py --layout mon_layout.json`. Chaque cadre fautif affiche son message en rouge, les autres restent affichés.
 4. **Voir le repli** : `.venv/bin/python examples/monitor_streampu.py --no-ws` ; la page marche pareil. Dans la console du navigateur : `__spulse.conn.status` vaut `"http"` (ou `"ws"` avec le WebSocket).
 5. **Contrôle automatique sans ouvrir de navigateur** : `.venv/bin/python scripts/browser_check.py http://127.0.0.1:8050/dashboard --screenshot /tmp/page.png` (serveur lancé) : affiche le texte de la page et la capture.
+6. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.
+
+## Étape 3 · Graphe et top en widgets
+
+**Livrables**
+- [spulse/static/widgets/graph.js](../../spulse/static/widgets/graph.js) et [top.js](../../spulse/static/widgets/top.js) : widgets `graph` et `top`, écrits avec l'API publique (manifeste avec rôles `graph` et `stats`, propriétés `mode`, `aggregate`, `direction`). Base commune : [legacy.js](../../spulse/static/widgets/legacy.js).
+- [spulse/static/spulse.js](../../spulse/static/spulse.js) : `mountGraph` et `mountTop` lisent leurs données par un `feed` (option `feed`). Par défaut le feed est le serveur, comme avant : `/graph` et `/top` ne changent pas.
+- Layout par défaut de `/dashboard` : graphe et top côte à côte ; [examples/layouts/monitor.json](../../examples/layouts/monitor.json) identique.
+- Test de bout en bout ajouté : [tests/test_browser.py](../../tests/test_browser.py) compare le nombre de nœuds du graphe et de lignes du top entre `/graph`, `/top` et les widgets.
+- [scripts/regression_adsb.py](../../scripts/regression_adsb.py) : adapté pour tolérer l'option `feed` (seul écart voulu avec le JS d'origine, avec `watchStats`).
+- Guide : [widgets.md](../guide/widgets.md) (tableau des widgets intégrés).
+
+**Vérifié**
+- 19 tests passent ; régression ADSB : 11 contrôles sur 11.
+- Dans Chrome, `/dashboard` affiche le graphe (6 nœuds, flèches, couleurs par part de temps, boutons Compact/Detailed, recherche, Fit) et le top (compteurs et tableau), avec les stats qui se mettent à jour ; mêmes nombres de nœuds et de lignes que `/graph` et `/top` ; aucune erreur de console. Thème sombre : capture examinée, lisible.
+
+**Non vérifié**
+- Le graphe de l'ADSB complet dans le widget (la comparaison porte sur la séquence jouet StreamPU ; l'ADSB passe seulement la régression des données et du JS servi).
+- Plusieurs widgets graphe sur une même page (le mode et l'agrégation mémorisés sont partagés par le navigateur).
+- Zoom, déplacement, groupes parallèles repliables : repris tels quels du code d'origine, non manipulés ici.
+- Safari, Firefox.
+
+**Limite connue** : les titres propres aux vues (« Sequence graph », « Sequence tasks ») s'ajoutent au titre éventuel du widget ; le layout par défaut n'en met pas. Le curseur des contrôles est absent du graphe-widget jusqu'au widget `slider`.
+
+## Comment vérifier l'avancée (état à la fin de l'étape 3)
+
+1. **Tests** : `.venv/bin/python -m pytest` : 19 OK.
+2. **Voir** : `.venv/bin/python examples/monitor_streampu.py`, puis `http://127.0.0.1:8050/dashboard` : le graphe à gauche, le top à droite, qui bougent chaque seconde. Comparer avec `http://127.0.0.1:8050/graph` et `/top` : même contenu.
+3. **Thème** : `http://127.0.0.1:8050/dashboard?theme=dark`.
+4. **Interagir** : dans le widget graphe, passer de Compact à Detailed, chercher « Binary », cliquer sur Fit, déplacer et zoomer ; dans le top, trier en cliquant sur une colonne, filtrer.
+5. **Layout à soi** : copier [monitor.json](../../examples/layouts/monitor.json), changer `x`, `w`, ajouter `"props": {"direction": "TB"}` au graphe, relancer avec `--layout`.
 6. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.

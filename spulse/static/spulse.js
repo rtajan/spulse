@@ -283,6 +283,14 @@
     };
   }
 
+  /* Where a view gets its data: the server by default; a widget passes its own `opts.feed`. */
+  function feedOf(opts) {
+    return opts.feed || {
+      graph: () => fetchJSON(opts.server + "/api/graph"),
+      stats: (period, onData, onError) => watchStats(opts.server, period, onData, onError),
+    };
+  }
+
   async function postJSON(url, payload) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await r.json().catch(() => null);
@@ -504,6 +512,7 @@
 
   function mountTop(container, opts) {
     opts = Object.assign({ server: SCRIPT_ORIGIN, theme: "auto", title: "Sequence tasks", mode: null, aggregate: null }, opts);
+    const feed = feedOf(opts);
     let compact = opts.mode ? opts.mode !== "detail" : getStoredMode("spulse-top-mode");
     let agg = opts.aggregate ? (opts.aggregate === "mean" ? "mean" : "sum") : getStoredAgg();
     injectCss();
@@ -712,14 +721,14 @@
       last = prev = null;
       open.clear();
     };
-    fetchJSON(opts.server + "/api/graph").then(g => {
+    feed.graph().then(g => {
       setGraph(g);
-      stop = watchStats(opts.server, g.period || 1, snap => {
+      stop = feed.stats(g.period || 1, snap => {
         err.style.display = "none";
         if (!snap || reloading) return;
         if (snap.graph_id && graph.id && snap.graph_id !== graph.id) {  // the process restarted
           reloading = true;
-          fetchJSON(opts.server + "/api/graph").then(setGraph).catch(() => {}).then(() => { reloading = false; });
+          feed.graph().then(setGraph).catch(() => {}).then(() => { reloading = false; });
           return;
         }
         prev = last; last = snap;
@@ -844,6 +853,7 @@
 
   function mountGraph(container, opts) {
     opts = Object.assign({ server: SCRIPT_ORIGIN, theme: "auto", title: "Sequence graph", rankdir: "LR", mode: null, aggregate: null, controls: true }, opts);
+    const feed = feedOf(opts);
     let compact = opts.mode ? opts.mode !== "detail" : getStoredMode("spulse-graph-mode");
     let agg = opts.aggregate ? (opts.aggregate === "mean" ? "mean" : "sum") : getStoredAgg();
     injectCss();
@@ -1256,15 +1266,15 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       setMode(compact);
     };
     const ready = global.dagre ? Promise.resolve() : loadScript(opts.server + "/vendor/dagre.min.js");
-    Promise.all([ready, fetchJSON(opts.server + "/api/graph")]).then(([, g]) => {
+    Promise.all([ready, feed.graph()]).then(([, g]) => {
       setGraph(g);
-      stop = watchStats(opts.server, g.period || 1, snap => {
+      stop = feed.stats(g.period || 1, snap => {
         err.style.display = "none";
         if (!snap || reloading) return;
         // The process restarted (e.g. a control rebuilt the sequence): the graph is another one.
         if (snap.graph_id && graph.id && snap.graph_id !== graph.id) {
           reloading = true;
-          fetchJSON(opts.server + "/api/graph").then(setGraph).catch(() => {}).then(() => { reloading = false; });
+          feed.graph().then(setGraph).catch(() => {}).then(() => { reloading = false; });
           return;
         }
         ctrls.sync(snap.controls);

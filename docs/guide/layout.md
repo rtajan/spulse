@@ -55,7 +55,7 @@ Ces règles sont appliquées par le moteur de rendu : le message d'erreur s'affi
 monitor = spulse.SequenceMonitor(seq, layout="mon_layout.json")   # chemin ou dict ; défaut : layout du paquet
 monitor.start()
 ```
-puis ouvrir `http://127.0.0.1:8050/dashboard`. Le layout est servi par `GET /api/layout`. `?theme=light` ou `?theme=dark` force le thème. Pour un widget fautif, l'erreur s'affiche dans son cadre en rouge ; si le serveur redémarre, la page se recharge seule.
+puis ouvrir `http://127.0.0.1:8050/dashboard`. Sans `layout`, la page affiche le graphe et le top côte à côte ([layout par défaut](../../spulse/layouts/default.json)). Le layout est servi par `GET /api/layout`. `?theme=light` ou `?theme=dark` force le thème. Pour un widget fautif, l'erreur s'affiche dans son cadre en rouge ; si le serveur redémarre, la page se recharge seule.
 
 ## Vérifier un layout
 
