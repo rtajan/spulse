@@ -5,8 +5,9 @@
  *   mount(document.getElementById("app"));
  */
 import { Connection } from "./connection.js";
-import { Widget, widgetClass, Placeholder } from "./widget.js";
-import { applyProps, resolveSources, gridPlacement } from "./logic.js";
+import { widgetClass } from "./widget.js";
+import { buildWidget } from "./build.js";
+import { gridPlacement } from "./logic.js";
 import { createInspector } from "./inspector.js";
 import "../widgets/builtin.js";
 
@@ -30,28 +31,7 @@ function injectTheme(theme) {
   if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
 }
 
-function placeholder(conn, entry, message) {
-  const el = new Placeholder().init({ conn, id: entry.id, title: entry.title || entry.type });
-  el.problems = [message];
-  el.showError(message);
-  return el;
-}
-
-/**
- * Build a widget element for one layout entry. Problems with its type, sources or
- * properties are shown in its own frame and never stop the other widgets.
- */
-export function buildWidget(conn, entry, sources) {
-  const cls = widgetClass(entry.type);
-  if (!cls) return placeholder(conn, entry, `unknown widget type "${entry.type}"`);
-  const manifest = cls.manifest;
-  const { bindings, errors: srcErrors } = resolveSources(entry, manifest, sources);
-  const { props, errors: propErrors } = applyProps(manifest.props, entry.props);
-  const el = new cls().init({ conn, id: entry.id, title: entry.title, props, bindings });
-  el.problems = [...srcErrors, ...propErrors];
-  for (const e of el.problems) el.showError(e);
-  return el;
-}
+export { buildWidget };
 
 /** Display the layout in `root`. Returns `{conn, close}`. */
 export async function mount(root, opts = {}) {

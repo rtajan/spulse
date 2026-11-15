@@ -93,7 +93,7 @@ class SequenceMonitor:
         self.graph["id"] = uuid.uuid4().hex
         self.sources.add("graph", "graph")
         self.sources.add("task_stats", "task_stats", period=period)
-        self.sources.publish("graph", {**self.graph, "dot": self.dot, "period": period})
+        self.sources.publish("graph", self._graph_value())
         self._controls = {}
         self._controls_lock = threading.Lock()
         self._rates = []  # (name, label, counter) declared with add_rate
@@ -161,7 +161,28 @@ class SequenceMonitor:
         to it. Declare it before ``start``."""
         self.sources.add(tap.id, tap.type, **tap.describe())
         self._taps[tap.id] = tap
+        self._add_probe(tap)
         return self
+
+    def _graph_value(self):
+        return {**self.graph, "dot": self.dot, "period": self.period}
+
+    def _add_probe(self, tap):
+        """Tell the graph where the tap is attached: the task and socket it observes, and its own task.
+
+        The graph then draws it as a probe on that task instead of a box of its own. Task ids are the
+        indices of ``self.tasks``; a tap whose task is not found (another thread) stays a plain box.
+        """
+        def index(task):
+            return next((i for i, t in enumerate(self.tasks) if t is task), None)
+
+        target, own = index(tap.source_task), index(tap.task)
+        if target is None or own is None:
+            return
+        probe = {"id": tap.id, "name": tap.name, "type": tap.type, "task": target, "socket": tap.source_socket,
+                 "tap_task": own, **tap.describe()}
+        self.graph.setdefault("probes", []).append(probe)
+        self.sources.publish("graph", self._graph_value())
 
     def taps(self):
         """State of the taps: name, whether they copy, frames seen and copied, frames published."""
@@ -533,7 +554,7 @@ def _make_handler(monitor):
         def do_GET(self):
             path = urlparse(self.path).path
             if path == "/api/graph":
-                return self._json({**monitor.graph, "dot": monitor.dot, "period": monitor.period})
+                return self._json(monitor._graph_value())
             if path == "/api/layout":
                 return self._json(monitor.layout)
             if path == "/api/source":

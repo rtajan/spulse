@@ -110,6 +110,8 @@ Un widget que vous écrivez en profite sans code : il suffit que son manifeste d
 
 Sans `mode` ni `aggregate`, le choix de l'utilisateur est mémorisé par le navigateur, comme sur `/graph` et `/top`. Dans un layout, `{"type": "graph"}` suffit : les deux sources sont uniques, elles sont liées toutes seules.
 
+Le widget `graph` dessine les [taps](taps.md#les-taps-dans-le-graphe--des-sondes) comme des sondes cliquables.
+
 Les widgets `graph` et `top` utilisent le dessin des pages `/graph` et `/top` (`SPUlse.mountGraph`, `SPUlse.mountTop` dans [spulse.js](../../spulse/static/spulse.js)), qui lisent leurs données par un `feed` fourni par le widget. Les curseurs de contrôle du graphe sont désactivés dans le widget : les contrôles auront leurs propres widgets (étape suivante). Les contrôles restent disponibles sur la page `/graph`.
 
 **Contrôles** : le libellé, l'unité, les bornes, le pas et l'aide viennent du contrôle déclaré en Python (`add_control`). Les cinq widgets de contrôle partagent le même comportement ([sdk/control.js](../../spulse/static/sdk/control.js)) : une seule requête à la fois (seule la dernière valeur est gardée si l'utilisateur va plus vite), les valeurs poussées par le serveur sont ignorées pendant que l'utilisateur agit et 2,5 s après, la valeur alignée par le serveur (bornes, pas) est affichée une fois le widget au repos, et un refus s'affiche en rouge (« not applied : ... ») avant que le widget revienne à la valeur réellement appliquée.

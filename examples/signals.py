@@ -19,6 +19,7 @@ import spulse
 parser = argparse.ArgumentParser()
 parser.add_argument("--port", type=int, default=8050)
 parser.add_argument("--layout", default=None, help="layout JSON (défaut : celui du paquet)")
+parser.add_argument("--double-tap", action="store_true", help="un second tap sur la socket de la sinusoïde (deux sondes sur le même point)")
 parser.add_argument("--no-ws", action="store_true", help="désactive le WebSocket (les pages interrogent en HTTP)")
 args = parser.parse_args()
 
@@ -30,7 +31,7 @@ def python_source(name, make_frame):
     """A source module: one task, ``generate``, whose output socket is filled by ``make_frame(n)`` (complex)."""
     module = spu.Stateless()
     module.name = name
-    task = module.create_task("generate")
+    task = module.create_task("generate " + name.split()[0].lower())  # distinct names: the graph would group identical branches
     module.create_socket_out(task, "out", 2 * N, spu.float32)
     state = {"n": 0}
 
@@ -61,6 +62,7 @@ tone = python_source("Tone source", tone_frame)
 qpsk = python_source("QPSK source", qpsk_frame)
 tap_tone = spulse.tap(tone, "tone", every=5, max_elmts=2 * N, complex=True)
 tap_qpsk = spulse.tap(qpsk, "qpsk", every=5, max_elmts=2 * N, complex=True)
+tap_wide = spulse.tap(tone, "tone_wide", every=2, max_elmts=2 * N, complex=True) if args.double_tap else None
 spu.sink_no(2 * N, spu.float32).send(tone, auto_exec=False)
 spu.sink_no(2 * N, spu.float32).send(qpsk, auto_exec=False)
 
@@ -73,6 +75,8 @@ for ltsk in seq.get_tasks_per_threads():
 monitor = spulse.SequenceMonitor(seq, period=1.0, port=args.port, layout=args.layout,
                                  ws_port=False if args.no_ws else None)
 monitor.add_tap(tap_tone).add_tap(tap_qpsk)
+if tap_wide is not None:
+    monitor.add_tap(tap_wide)
 run = monitor.add_run_control()
 monitor.start()
 

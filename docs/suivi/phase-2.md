@@ -7,7 +7,7 @@ Critère de passage : validé sur 2 séquences non ADSB, surcoût du tap néglig
 | 1 · API de hook de StreamPU depuis Python | Terminée (15 nov. 2026) | pas de hook ; collector Python déclaré d'avance retenu |
 | 2 · Taps et source `vector` / `complex_vector` | Terminée (15 nov. 2026) | `spulse.tap(...)` avant la construction, anneau sans verrou, décimation dans le codelet, protocole des trames binaires |
 | 3 · Widgets signal | Terminée (15 nov. 2026) | IQ temporel, tableau de socket, constellation, périodogramme, waterfall |
-| 4 · Activer un tap depuis le graphe | À faire | clic sur une socket qui a un tap déclaré, puis « observer » (activation à chaud) |
+| 4 · Activer un tap depuis le graphe | Essai livré, à juger (15 nov. 2026) | les taps sont des sondes du graphe ; cliquer ouvre un panneau, à droite du graphe, qui les observe |
 | 5 · Validation sur 2 séquences non ADSB, mesure du surcoût | À faire | critère de passage |
 
 **Décision (avec l'utilisateur, 15 novembre 2026)** : collector Python déclaré d'avance. `spulse.tap(socket, ...)` s'appelle avant la construction de la séquence ; le tap s'active et se désactive à chaud depuis la page ; la décimation se fait dans le codelet. Écartés : décimation par Switcher C++ (montage plus fragile, à reprendre si le GIL gêne en pratique) et hook C++ dans StreamPU (bloquerait la phase, à proposer aux mainteneurs en phase 6). Le « clic sur une socket du graphe, puis observer » du plan devient : activer un tap déclaré d'avance.
@@ -119,6 +119,28 @@ Demande de l'utilisateur après l'étape 3. Choix (15 novembre 2026) : réglages
 - Un panneau ouvert pendant qu'un serveur redémarre.
 
 **Limites connues** : le panneau recouvre la partie droite de la page ; le widget repart de zéro à chaque changement (historique perdu) ; pas de réglage de la position et de la taille (phase 5).
+
+## Essai : les taps comme « sondes » dans le graphe
+
+Idée de l'utilisateur, à titre d'essai, pour remplacer l'étape 4 prévue (« activer un tap depuis le graphe ») : les taps sont représentés dans le graphe par des sondes. L'essai est livré pour être jugé ; le prochain choix est le vôtre (voir les questions ci-dessous).
+
+**Livrables**
+- Serveur : le tap retient la tâche et la socket qu'il observe ; `monitor.add_tap` publie dans le graphe (`probes` : tâche et socket observées, tâche du tap) et republie la source `graph`.
+- [spulse.js](../../spulse/static/spulse.js) : le graphe cache la tâche du tap et dessine une sonde sur la tâche observée ; option `onProbe` (clic) et `isObserving` (état) ; uniquement si l'appelant les fournit, donc `/graph` et `/top` sont inchangés. Les ajouts sont balisés (`probes: begin` / `end`) pour que la régression ADSB les ignore.
+- [widgets/probe-panel.js](../../spulse/static/widgets/probe-panel.js) : le panneau ancré à droite du graphe (choix de la vue, fermeture) et son ancrage ; [sdk/build.js](../../spulse/static/sdk/build.js) : `buildWidget` sorti du moteur pour que le widget graphe puisse ouvrir d'autres widgets.
+- Exemple : [probes.json](../../examples/layouts/probes.json) ; les tâches de `signals.py` ont des noms distincts (le graphe regroupe les branches identiques en une boîte « ×2 », ce qui masquait une des deux sondes).
+- Test : `test_taps_are_probes_on_the_graph` (Chrome).
+- Guide : [taps.md](../guide/taps.md#les-taps-dans-le-graphe--des-sondes).
+
+**Vérifié** (capture examinée et test dans Chrome) : deux sondes sur le graphe, pas de boîte pour les taps (4 boîtes : 2 sources et 2 puits) ; avant tout clic, aucun tap ne copie ; un clic ouvre le panneau sur le signal temporel du bon tap, la sonde s'allume et seul ce tap copie ; le menu propose les cinq vues et la vue spectre se remplit ; un second clic ferme le panneau et éteint la sonde ; Entrée au clavier ouvre le panneau de l'autre sonde ; page fermée, les deux taps s'arrêtent. Régression ADSB : 11 sur 11.
+
+**Non vérifié**
+- Le ressenti de l'interface : largeur de la colonne de panneaux (42 % du widget, entre 300 et 560 px), lisibilité des sondes sur un grand graphe ; pas de poignée pour redimensionner la colonne.
+- Le tactile (pas de survol pour l'infobulle) et le lecteur d'écran.
+- Plusieurs sondes sur la même tâche (testé à deux sur deux tâches différentes, pas sur la même) ; une sonde sur une tâche d'un groupe « ×N » en mode compact (elle est posée sur le groupe) ; le mode vertical.
+- Les widgets d'un panneau n'ont pas d'engrenage ; leurs réglages (fs, nfft...) ne sont donc pas modifiables dans le panneau.
+
+**Retour de l'utilisateur et suite** : la sonde est posée au point de sortie de la socket observée (et non plus sur le bord haut), accrochée au lien par un fil ; vérifié en horizontal et en vertical, avec une ou deux sondes sur la même socket (capture examinée, test `test_two_probes_on_one_socket_do_not_overlap`). Décision suivante de l'utilisateur : **des panneaux** plutôt que des fenêtres flottantes. Les panneaux sont ancrés dans une colonne à droite du graphe, empilés, sans rien recouvrir (capture examinée, test sur la position, l'empilement et la disparition de la colonne). Reste ouvert : faut-il pouvoir « épingler » un panneau comme un vrai widget de la page (le sortir du graphe) ?
 
 ## Comment vérifier l'avancée (état à la fin de l'étape 3)
 

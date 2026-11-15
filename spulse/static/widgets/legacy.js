@@ -20,6 +20,9 @@ export class SequenceView extends Widget {
 
   extraOptions() { return {}; }
 
+  /** Where the view is drawn: the whole body by default. */
+  mountTarget() { return this.body; }
+
   onMount() {
     this.body.style.overflow = "hidden";
     this._statsCbs = new Set();
@@ -39,7 +42,7 @@ export class SequenceView extends Widget {
     const load = window.SPUlse ? Promise.resolve() : loadClassicScript(this.conn.server + "/spulse.js");
     load.then(() => {
       if (!this._built) return;  // removed meanwhile
-      this._view = window.SPUlse[this.constructor.mountName](this.body,
+      this._view = window.SPUlse[this.constructor.mountName](this.mountTarget(),
         { server: this.conn.server, feed, theme, mode, aggregate, ...this.extraOptions() });
     }).catch(e => this.showError(e.message));
   }

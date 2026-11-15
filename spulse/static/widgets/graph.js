@@ -1,5 +1,6 @@
 import { registerWidget } from "../sdk/widget.js";
 import { SequenceView, SEQUENCE_SOURCES, VIEW_PROPS } from "./legacy.js";
+import { ProbePanel, createSplit } from "./probe-panel.js";
 
 /** Graph of the sequence: tasks, links, colored by share of compute time. */
 export class GraphWidget extends SequenceView {
@@ -13,6 +14,37 @@ export class GraphWidget extends SequenceView {
       direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Sens du graphe : gauche à droite ou haut en bas." } } },
     size: { w: 7, h: 14, minW: 4, minH: 6 },
   };
-  extraOptions() { return { controls: false, rankdir: this.props.direction }; }
+  /** The graph is drawn in the left part; the right part (the dock) holds the panels of the observed probes. */
+  mountTarget() {
+    const { main, dock } = createSplit(this.body);
+    this.dock = dock;
+    return main;
+  }
+
+  extraOptions() {
+    this.panels = new Map();  // probe id -> its open panel
+    return {
+      controls: false, rankdir: this.props.direction,
+      // taps are drawn as probes: a click opens (or closes) a panel observing the tap
+      onProbe: probe => this.toggleProbe(probe),
+      isObserving: id => this.panels.has(id),
+    };
+  }
+
+  toggleProbe(probe) {
+    const open = this.panels.get(probe.id);
+    if (open) { open.close(); return; }
+    const panel = new ProbePanel({
+      dock: this.dock, conn: this.conn, probe,
+      onClose: p => { this.panels.delete(p.id); if (this._view) this._view.refreshProbes(); },
+    });
+    this.panels.set(probe.id, panel);
+    this._view.refreshProbes();
+  }
+
+  disconnectedCallback() {
+    for (const p of this.panels ? [...this.panels.values()] : []) p.close();
+    super.disconnectedCallback();
+  }
 }
 registerWidget(GraphWidget);

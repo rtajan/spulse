@@ -19,10 +19,11 @@ pytestmark = [
 
 
 @pytest.fixture
-def signals_url():
+def signals_url(request):
     port = random.randint(20000, 40000)
-    proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "signals.py"), "--port", str(port),
-                             "--layout", str(ROOT / "examples" / "layouts" / "signal.json")],
+    param = getattr(request, "param", str(ROOT / "examples" / "layouts" / "signal.json"))
+    layout, extra = (param, []) if isinstance(param, str) else param   # a layout, or (layout, extra arguments)
+    proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "signals.py"), "--port", str(port), "--layout", layout, *extra],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     url = f"http://127.0.0.1:{port}"
     try:
@@ -178,3 +179,113 @@ def test_widget_settings_from_the_interface(signals_url):
     assert out["jsonError"] == "not valid JSON" and out["ideal"] == 2
     assert out["escape"]
     assert out["errors"] == []
+
+
+PROBES = """
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const taps = async () => Object.fromEntries((await (await fetch('/api/taps')).json()).map(t => [t.name, t.enabled]));
+  const probes = () => [...document.querySelectorAll('spulse-graph .probe')];
+  const click = p => { const r = p.getBoundingClientRect();
+    p.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2})); };
+  const out = {};
+  await wait(2500);
+  out.probes = probes().length;
+  out.boxes = document.querySelectorAll('spulse-graph g.node').length;     // the tap tasks are not drawn as boxes
+  out.tapsBefore = await taps();
+  // each probe is hooked on the output port of its task: to the right of the box, within its height
+  out.placed = probes().map(p => { const c = p.closest('g.node').querySelector('rect.card').getBoundingClientRect(),
+    r = p.getBoundingClientRect(), y = r.top + r.height / 2;
+    return [r.left + r.width / 2 > c.right, y > c.top && y < c.bottom]; });
+  out.tip = (() => { probes()[0].dispatchEvent(new PointerEvent('pointerenter', {bubbles: true})); return document.querySelector('spulse-graph .tip').textContent; })();
+
+  click(probes()[0]);                                                          // observe the first probe
+  await wait(1800);
+  out.panels = document.querySelectorAll('.sp-probe-panel').length;
+  out.on = probes().map(p => p.classList.contains('on'));
+  out.tapsWhileOpen = await taps();
+  const view = document.querySelector('.sp-probe-panel .view > *');
+  out.viewer = view.localName;
+  out.viewerFrame = view.frame && view.frame.id;
+  out.viewerOptions = [...document.querySelectorAll('.sp-probe-panel select option')].map(o => o.value);
+
+  const select = document.querySelector('.sp-probe-panel select');            // another viewer on the same probe
+  select.value = 'periodogram';
+  select.dispatchEvent(new Event('change', {bubbles: true}));
+  await wait(1800);
+  const psd = document.querySelector('.sp-probe-panel .view > *');
+  out.viewer2 = [psd.localName, !!psd.power];
+
+  click(probes()[0]);                                                          // a second click closes the panel
+  await wait(400);
+  out.closed = document.querySelectorAll('.sp-probe-panel').length === 0 && !probes()[0].classList.contains('on');
+
+  probes()[1].focus();                                                         // keyboard: Enter on a focused probe
+  probes()[1].dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+  await wait(1500);
+  out.keyboard = [document.querySelectorAll('.sp-probe-panel').length, (await taps()).qpsk];
+  document.querySelector('.sp-probe-panel button').click();                    // the cross
+  await wait(300);
+  out.dockHidden = getComputedStyle(document.querySelector('.sp-graph-dock')).display === 'none';
+
+  click(probes()[0]); click(probes()[1]);                                      // both probes: panels stacked in the dock
+  await wait(1200);
+  const dock = document.querySelector('.sp-graph-dock'), panels = [...dock.querySelectorAll('.sp-probe-panel')];
+  const main = document.querySelector('.sp-graph-main').getBoundingClientRect(), d = dock.getBoundingClientRect();
+  const r0 = panels[0].getBoundingClientRect(), r1 = panels[1].getBoundingClientRect();
+  out.dock = [panels.length, d.left >= main.right - 1, r1.top >= r0.bottom - 1,   // right of the graph, one under the other
+              [...document.querySelectorAll('spulse-graph .probe')].every(p => p.classList.contains('on'))];
+  out.graphStillDrawn = document.querySelectorAll('spulse-graph g.node').length;
+  panels[0].querySelector('button').click();
+  await wait(300);
+  panels[1].querySelector('button').click();
+  await wait(300);
+  out.dockGone = getComputedStyle(dock).display === 'none' && !dock.children.length;
+  out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);
+  return out;
+})()
+"""
+
+
+@pytest.mark.parametrize("signals_url", [str(ROOT / "examples" / "layouts" / "probes.json")], indirect=True)
+def test_taps_are_probes_on_the_graph(signals_url):
+    r, out = check_page(signals_url, PROBES)
+    assert r.returncode == 0, r.stderr
+    assert out["probes"] == 2 and out["boxes"] == 4                       # two probes; 2 sources and 2 sinks, no tap box
+    assert out["tapsBefore"] == {"tone": False, "qpsk": False}              # nobody observes: nothing copied
+    assert out["placed"] == [[True, True], [True, True]]                  # at the output port, not on the top edge
+    assert "tone" in out["tip"] and "click to observe" in out["tip"]
+    assert out["panels"] == 1 and out["on"] == [True, False]
+    assert out["tapsWhileOpen"] == {"tone": True, "qpsk": False}            # observing = the tap copies, only that one
+    assert out["viewer"] == "spulse-iq-time" and out["viewerFrame"] == "tap:tone"
+    assert out["viewerOptions"] == ["iq-time", "constellation", "periodogram", "waterfall", "socket-table"]
+    assert out["viewer2"] == ["spulse-periodogram", True]
+    assert out["closed"]
+    assert out["keyboard"] == [1, True]
+    assert out["dockHidden"]                                              # no panel: the graph has the whole widget
+    assert out["dock"] == [2, True, True, True] and out["graphStillDrawn"] == 4   # docked on the right, stacked, graph kept
+    assert out["dockGone"]
+    assert out["errors"] == []
+    time.sleep(1.5)
+    taps = json.loads(urllib.request.urlopen(signals_url + "/api/taps", timeout=5).read())
+    assert [t["enabled"] for t in taps] == [False, False]                   # the page is gone: both stopped
+
+
+TWO_PROBES = """
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  return [...document.querySelectorAll('spulse-graph .probe')].map(p => {
+    const r = p.getBoundingClientRect(); return [p.getAttribute('aria-label'), Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; });
+})()
+"""
+
+
+@pytest.mark.parametrize("signals_url", [(str(ROOT / "examples" / "layouts" / "probes.json"), ["--double-tap"])], indirect=True)
+def test_two_probes_on_one_socket_do_not_overlap(signals_url):
+    r, out = check_page(signals_url, TWO_PROBES)
+    assert r.returncode == 0, r.stderr
+    assert [o[0] for o in out] == ["Probe tone", "Probe tone_wide", "Probe qpsk"]
+    (_, x0, y0), (_, x1, y1), _ = out
+    assert x0 == x1 and abs(y1 - y0) >= 14                                   # same port, spread along the side
+
+

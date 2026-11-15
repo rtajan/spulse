@@ -83,7 +83,10 @@ def test_graph_and_top_widgets_match_the_legacy_pages(monitor_url):
     top_rows = settled(".spulse.top tbody tr")
     legacy_nodes, legacy_rows = count("/graph", graph_nodes), count("/top", top_rows)
     assert legacy_nodes >= 5 and legacy_rows >= 5
-    assert count("/dashboard", graph_nodes) == legacy_nodes
+    # the taps of the example are boxes on /graph and probes in the widget: its boxes plus its probes are the legacy boxes
+    probes = count("/dashboard", settled(".spulse.graph .probe"))
+    assert probes == 2
+    assert count("/dashboard", graph_nodes) + probes == legacy_nodes
     assert count("/dashboard", top_rows) == legacy_rows
 
 

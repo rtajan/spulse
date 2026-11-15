@@ -34,6 +34,19 @@ monitor.add_tap(tap)                        # avant monitor.start()
 - **Données** : toujours envoyées en `float32` ; les entiers sont convertis (exact jusqu'à 2²⁴).
 - **Limites** : `n_frames == 1` ; pas de tap sur une séquence en pipeline multi-threads (phase 4).
 
+## Les taps dans le graphe : des sondes
+
+*Essai en cours, à évaluer.* Dans le widget `graph`, un tap n'est pas dessiné comme une boîte : c'est une **sonde**, un petit rond accroché par un fil court au **point de sortie de la socket qu'il observe**, sur le lien qui part de la tâche (à droite en disposition horizontale, en dessous en disposition verticale). Si aucun lien visible ne part de cette socket, la sonde est au milieu du côté de sortie ; plusieurs sondes sur la même socket sont étalées le long du côté.
+
+- **Observer** : cliquer sur la sonde (ou Entrée quand elle a le focus) ouvre un **panneau fixe à droite du graphe** (la colonne apparaît avec le premier panneau et disparaît avec le dernier ; le graphe se recale sur la place restante). Le panneau montre le signal avec un widget de signal ; son menu change de vue : temps (par défaut), constellation, spectre, waterfall, tableau (un `vector` réel n'a pas la constellation). Plusieurs sondes ouvertes empilent leurs panneaux dans la colonne, qui défile si besoin. × ou Échap (dans le panneau) ou un second clic sur la sonde le ferme.
+- **La sonde s'allume** (rond plein, anneau qui pulse) tant qu'un panneau l'observe. Observer, c'est s'abonner : le tap ne copie que pendant ce temps (voir plus haut), et s'arrête à la fermeture.
+- **Infobulle** au survol : nom, type, socket observée, « une trame sur N », au plus `fps` par seconde, et le coût mesuré du tap par trame (ou « idle : nobody observes it »).
+- La tâche du tap (« Tap <nom> », `observe`) n'est plus une boîte du graphe, mais elle reste dans le **top** : c'est là que se lit son coût.
+- Seul le widget `graph` dessine des sondes : les pages `/graph` et `/top` d'origine gardent leurs boîtes.
+- Exemple : `.venv/bin/python examples/signals.py --layout examples/layouts/probes.json`.
+
+Côté Python, rien à faire : `monitor.add_tap(tap)` renseigne le graphe (`probes` dans `/api/graph` : tâche et socket observées, tâche du tap).
+
 ## Voir ce qui se passe
 
 - `GET /api/taps` : pour chaque tap, `enabled`, `calls` (trames vues), `captured` (copiées), `published` (envoyées aux pages).

@@ -111,6 +111,7 @@ class Tap:
         module.create_socket_in(task, "in", socket.n_elmts, socket.dtype)
         module.create_codelet(task, self._codelet)
         self.module, self.task = module, task
+        self.source_task, self.source_socket = socket.task, socket.name  # where the tap is attached (for the graph)
         task(socket, auto_exec=False)  # bind: from now on the tap is part of the sequence
 
     @property

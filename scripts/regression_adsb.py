@@ -10,6 +10,7 @@ Le port s'obtient sans toucher au script : ``adsb.SequenceMonitor`` est remplac�
 ``spulse.SequenceMonitor`` avant son exécution.
 """
 import json
+import re
 import subprocess
 import sys
 import time
@@ -91,15 +92,18 @@ def main():
     check("controls", a["controls"] == b["controls"])
     check("history : même structure", shape(a["history"]) == shape(b["history"]))
     check("dagre.min.js identique", a["dagre"] == b["dagre"])
-    # intended differences: stats come from watchStats (WebSocket) instead of poller, and views read
+    # intended differences: the probes (marked in spulse.js), stats come from watchStats (WebSocket) instead of poller, and views read
     # their data through a `feed` (the server by default, the widget's sources in a dashboard)
     js = b["js"]
     start = js.index("  /*\n   * Stats of the tasks")
     js = js[:start] + js[js.index("  async function postJSON"):]  # also drops feedOf, defined just after
+    js = re.sub(r"/\* probes: begin \*/.*?/\* probes: end \*/", "", js, flags=re.S)  # the probes of the graph widget (taps)
+    js = js.replace("Object.fromEntries(graph.tasks.map", "Object.fromEntries(g.tasks.map")  # setGraph reads the filtered graph
     js = js.replace("    const feed = feedOf(opts);\n", "")
     js = js.replace("feed.graph()", 'fetchJSON(opts.server + "/api/graph")')
     js = js.replace("feed.stats(g.period || 1, snap", 'poller(opts.server + "/api/stats", g.period || 1, snap')
-    check("spulse.js = adsb-monitor.js, renommages, watchStats et feed mis à part", rename(a["js"]) == js)
+    squash = lambda t: "\n".join(l.rstrip() for l in t.splitlines() if l.strip())  # where a removed block leaves blank lines
+    check("spulse.js = adsb-monitor.js, renommages, sondes, watchStats et feed mis à part", squash(rename(a["js"])) == squash(js))
     for p in a["pages"]:
         check(f"page {p} identique aux renommages près", rename(a["pages"][p]) == b["pages"][p])
     sys.exit(0 if all(checks) else 1)

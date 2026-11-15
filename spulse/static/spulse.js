@@ -100,6 +100,17 @@
   box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px 12px;min-width:220px;max-width:380px;font-size:12px;display:none;z-index:5}
 .spulse .tip h3{margin:0 0 2px;font-size:13px}
 .spulse .tip .k{color:var(--muted)}
+/* probes: begin */.spulse .probe{cursor:pointer;outline:none}
+.spulse .probe circle.pb{fill:var(--panel);stroke:var(--muted);stroke-width:1.5}
+.spulse .probe circle.pd{fill:var(--muted)}
+.spulse .probe line.pw{stroke:var(--muted);stroke-width:1.5}
+.spulse .probe:hover line.pw,.spulse .probe.on line.pw{stroke:var(--accent)}
+.spulse .probe circle.pr{fill:none;stroke:var(--accent);stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
+.spulse .probe:hover circle.pb,.spulse .probe:focus-visible circle.pb{stroke:var(--accent)}
+.spulse .probe.on circle.pb{fill:var(--accent);stroke:var(--accent)}
+.spulse .probe.on circle.pd{fill:#fff}
+.spulse .probe.on circle.pr{animation:spulse-pulse 1.6s ease-out infinite}
+@keyframes spulse-pulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}/* probes: end */
 .spulse .tip table{border-collapse:collapse;width:100%;margin-top:6px}
 .spulse .tip td{padding:1px 0}
 .spulse .tip td:last-child{text-align:right}
@@ -903,6 +914,7 @@
 
     let graph = null, groups = [], expanded = new Set(), vm = null, last = null;
     let nodes = {}, edges = [], selected = null, layoutSize = { width: 1, height: 1 };
+    /* probes: begin */let probeEls = {};  // probe id -> its glyph, see opts.onProbe/* probes: end */
     let view = { x: 0, y: 0, k: 1 };
     // Zoomed out, cards become blocks coloured by their share of time (text would be unreadable).
     const applyView = () => {
@@ -1124,7 +1136,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       layoutSize = { width: g.graph().width || 1, height: g.graph().height || 1 };
 
       viewport.innerHTML = "";
-      nodes = {}; edges = [];
+      nodes = {}; edges = []; /* probes: begin */probeEls = {};/* probes: end */
       const clusterLayer = svg("g", {}, viewport), edgeLayer = svg("g", {}, viewport), nodeLayer = svg("g", {}, viewport);
 
       if (useClusters) {
@@ -1232,10 +1244,73 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         });
         nodes[n.key] = { g: ng, dur, heatBar, data: n };
       }
+      /* probes: begin */drawProbes(g, anchors, lr);/* probes: end */
       if (selected != null && nodes[selected]) { const s0 = selected; selected = null; select(s0); }
       applySearch();
       updateStats();
     }
+/* probes: begin */
+    /*
+     * Probes: a round glyph hooked on the output port of the socket a tap observes, at the end of a short wire.
+     * Ports are those of the links (see `anchors`); with no visible link out of that socket the probe sits
+     * in the middle of the output side. Several probes on one port are spread along the side.
+     * It lights up while something observes it (opts.isObserving), and a click calls opts.onProbe(probe, event).
+     */
+    function drawProbes(g, anchors, lr) {
+      if (!opts.onProbe) return;
+      const WIRE = 12, SPREAD = 16;
+      const perNode = new Map();
+      for (const pr of graph.probes || []) {
+        const n = vm.nodes.find(m => m.members.includes(pr.task));
+        if (n) perNode.set(n.key, [...(perNode.get(n.key) || []), pr]);
+      }
+      for (const [key, list] of perNode) {
+        const p = g.node(key), left = p.x - NODE_W / 2, top = p.y - NODE_H / 2;
+        // port of the observed socket: a link may carry several sockets, so look for the name among them
+        const port = pr => {
+          for (const [k, pt] of Object.entries(anchors)) {
+            if (k.startsWith(key + "|") && k.slice(key.length + 1).split(",").includes(pr.socket)) return pt;
+          }
+          return lr ? { x: p.x + NODE_W / 2, y: p.y } : { x: p.x, y: p.y + NODE_H / 2 };
+        };
+        const used = new Map();  // port position -> probes already hooked there
+        list.forEach(pr => {
+          const pt = port(pr), id = pt.x + "," + pt.y, i = used.get(id) || 0;
+          used.set(id, i + 1);
+          const at = lr ? { x: pt.x - left + WIRE, y: pt.y - top + i * SPREAD } : { x: pt.x - left + i * SPREAD, y: pt.y - top + WIRE };
+          const g0 = svg("g", { class: "probe", transform: `translate(${at.x},${at.y})`, tabindex: "0", role: "button",
+            "aria-label": `Probe ${pr.name}` }, nodes[key].g);
+          svg("line", { class: "pw", x1: lr ? -WIRE : 0, y1: lr ? -i * SPREAD : -WIRE, x2: 0, y2: 0 }, g0);
+          svg("circle", { class: "pr", r: 7 }, g0);
+          svg("circle", { class: "pb", r: 7 }, g0);
+          svg("circle", { class: "pd", r: 2.5 }, g0);
+          g0.addEventListener("pointerenter", evt => { evt.stopPropagation(); showProbeTip(pr, evt); });
+          g0.addEventListener("pointermove", moveTip);
+          g0.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+          g0.addEventListener("click", evt => { evt.stopPropagation(); tip.style.display = "none"; opts.onProbe(pr, evt); });
+          g0.addEventListener("keydown", evt => {
+            if (evt.key === "Enter" || evt.key === " ") { evt.preventDefault(); evt.stopPropagation(); opts.onProbe(pr, evt); }
+          });
+          probeEls[pr.id] = g0;
+        });
+      }
+      updateProbes();
+    }
+
+    function updateProbes() {
+      for (const id in probeEls) probeEls[id].classList.toggle("on", !!(opts.isObserving && opts.isObserving(id)));
+    }
+
+    function showProbeTip(pr, evt) {
+      const cost = last && last.tasks[pr.tap_task];
+      tip.innerHTML = `<h3>${esc(pr.name)} <span class="k">· probe · ${esc(pr.type.replace("_", " "))}</span></h3>` +
+        `<div class="k">on ${esc(graph.byId[pr.task].module)} · ${esc(pr.socket)}</div>` +
+        `<div>one frame in ${pr.every} · up to ${pr.elmts} values · at most ${pr.fps} per second</div>` +
+        `<div class="k">${cost && cost.n_calls ? "tap cost " + formatDuration(cost.avg_duration) + " per frame" : "idle: nobody observes it"}</div>` +
+        `<div class="k">click to observe</div>`;
+      tip.style.display = "block";
+      moveTip(evt);
+    }/* probes: end */
 
     function updateStats() {
       if (!last || !vm) return;
@@ -1259,7 +1334,16 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
     let stop = () => {}, reloading = false;
     const setGraph = g => {
       graph = g;
-      graph.byId = Object.fromEntries(g.tasks.map(t => [t.id, t]));
+/* probes: begin */      // Taps (g.probes, see SequenceMonitor.add_tap) are drawn as probes on the task they observe, not as boxes.
+      // Only when the caller handles clicks on probes (opts.onProbe): the plain /graph page keeps its boxes.
+      if (opts.onProbe && g.probes && g.probes.length) {
+        const hidden = new Set(g.probes.map(p => p.tap_task));
+        graph = Object.assign({}, g, {
+          tasks: g.tasks.filter(t => !hidden.has(t.id)),
+          edges: g.edges.filter(e => !hidden.has(e.source) && !hidden.has(e.target)),
+        });
+      }
+/* probes: end */      graph.byId = Object.fromEntries(graph.tasks.map(t => [t.id, t]));
       groups = findRepeatedGroups(graph);
       expanded = new Set(); last = null;
       tip.style.display = "none";
@@ -1288,7 +1372,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
     }).catch(e => { status.set(false, "disconnected"); err.style.display = "block"; err.textContent = "Error: " + e.message; });
     setMode(compact);
 
-    return { destroy() { stop(); untheme(); ctrls.destroy(); if (ro) ro.disconnect(); root.remove(); } };
+    return { /* probes: begin */refreshProbes: updateProbes, /* probes: end */destroy() { stop(); untheme(); ctrls.destroy(); if (ro) ro.disconnect(); root.remove(); } };
   }
 
   global.SPUlse = { mountGraph, mountTop, formatDuration };
