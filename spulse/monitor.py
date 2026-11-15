@@ -446,7 +446,7 @@ class SequenceMonitor:
         if self._taps:
             self._tap_pump = TapPump(self.sources, list(self._taps.values()), refresh=self._refresh_tap)
             self._tap_pump.start()
-        print(f"Sequence monitor: {self.url}/dashboard  {self.url}/graph  {self.url}/top")
+        print(f"Sequence monitor: {self.url}/dashboard  {self.url}/graph  {self.url}/top", flush=True)
         return self
 
     def _start_ws(self):
@@ -457,14 +457,14 @@ class SequenceMonitor:
             from .ws import WebSocketHub
         except ImportError:
             self.ws_port = None
-            print("spulse: package 'websockets' not installed, pages poll over HTTP")
+            print("spulse: package 'websockets' not installed, pages poll over HTTP", flush=True)
             return
         try:
             self._hub = WebSocketHub(self.sources, self.host, self.ws_port, on_set=self._ws_set,
                                      hello=lambda: {"graph_id": self.graph["id"]}).start()
         except OSError as e:
             self.ws_port = None
-            print(f"spulse: WebSocket unavailable ({e}), pages poll over HTTP")
+            print(f"spulse: WebSocket unavailable on port {self.ws_port} ({e}), pages poll over HTTP", flush=True)
 
     def _ws_set(self, source, value):
         kind, _, name = str(source).partition(":")

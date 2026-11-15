@@ -10,3 +10,8 @@ import "./button.js";
 import "./kpi.js";
 import "./gauge.js";
 import "./sequence-control.js";
+import "./iq-time.js";
+import "./constellation.js";
+import "./periodogram.js";
+import "./waterfall.js";
+import "./socket-table.js";

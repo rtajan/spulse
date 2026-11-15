@@ -89,6 +89,11 @@ Disponibles dans le widget : `this.props` (propriétés validées, défauts remp
 | `kpi` | `source` : scalar | `label`, `unit`, `digits` (1), `history` (60) | grand nombre et courbe des dernières valeurs reçues |
 | `gauge` | `source` : scalar | `label`, `unit`, `min`, `max`, `warn`, `alarm`, `digits` (0) | niveau entre deux bornes ; orange au-delà de `warn`, rouge au-delà de `alarm` |
 | `sequence-control` | `state` : control (défaut `control:sequence`), `reset` : control (défaut `control:sequence_reset`, facultatif) | `confirmStop` (vrai) | barre façon lecteur : lecture/pause, arrêt (avec confirmation), remise à zéro des stats, et l'état ; demande `monitor.add_run_control()` |
+| `iq-time` | `source` : vector ou complex_vector | `samples`, `ymin`, `ymax`, `showQ` (vrai) | échantillons de la trame : I et Q (complexe) ou une courbe ; au-delà d'un échantillon sur deux pixels, le min et le max de chaque colonne de pixels (indiqué) |
+| `constellation` | `source` : complex_vector | `range` (auto), `trail` (3), `pointSize` (2), `ideal` | I contre Q, avec les trames précédentes de plus en plus pâles et des points idéaux optionnels `[[i, q], …]` |
+| `periodogram` | `source` : vector ou complex_vector | `nfft` (1024), `window` (`hann`), `fs` (1), `unit` (`Hz`), `ymin` (−100), `ymax` (10), `avg` (4) | spectre de puissance en dB, FFT dans le navigateur, moyenne exponentielle sur `avg` trames ; indique la raie la plus forte |
+| `waterfall` | `source` : vector ou complex_vector | `nfft`, `window`, `fs`, `unit`, `ymin` (−100), `ymax` (10), `history` (200) | un spectre par trame, le plus récent en haut, avec une échelle de couleurs (viridis) |
+| `socket-table` | `source` : vector ou complex_vector | `rows` (32), `offset` (0), `digits` (5) | valeurs de la trame : index et valeur, ou index, I, Q et module |
 | `source-view` | `source` : tout type | `maxChars` | valeur brute d'une source en JSON |
 
 Sans `mode` ni `aggregate`, le choix de l'utilisateur est mémorisé par le navigateur, comme sur `/graph` et `/top`. Dans un layout, `{"type": "graph"}` suffit : les deux sources sont uniques, elles sont liées toutes seules.
@@ -98,6 +103,16 @@ Les widgets `graph` et `top` utilisent le dessin des pages `/graph` et `/top` (`
 **Contrôles** : le libellé, l'unité, les bornes, le pas et l'aide viennent du contrôle déclaré en Python (`add_control`). Les cinq widgets de contrôle partagent le même comportement ([sdk/control.js](../../spulse/static/sdk/control.js)) : une seule requête à la fois (seule la dernière valeur est gardée si l'utilisateur va plus vite), les valeurs poussées par le serveur sont ignorées pendant que l'utilisateur agit et 2,5 s après, la valeur alignée par le serveur (bornes, pas) est affichée une fois le widget au repos, et un refus s'affiche en rouge (« not applied : ... ») avant que le widget revienne à la valeur réellement appliquée.
 
 **Grandeurs** : `kpi` et `gauge` lisent une source `scalar`. L'historique de `kpi` est gardé par le navigateur : il commence à l'ouverture de la page.
+
+## Widgets de signal
+
+Ils se lient à une source `vector` ou `complex_vector`, c'est-à-dire à un [tap](taps.md). Un complexe est un tableau de flottants entrelacés (I, Q, I, Q…) : un tap sur une socket `float32` de `2 N` éléments déclaré avec `complex=True` donne `N` échantillons.
+
+- **Spectres** : le périodogramme et le waterfall calculent la FFT dans le navigateur ([sdk/dsp.js](../../spulse/static/sdk/dsp.js), sans bibliothèque ; vérifiée contre numpy). La puissance est `|X[k]|² / (Σ fenêtre)²` : une sinusoïde complexe d'amplitude A affiche A² (0 dB pour A = 1). Un complexe donne `nfft` points de −fs/2 à +fs/2 ; un réel, `nfft/2 + 1` points de 0 à fs/2. Seuls les `nfft` premiers échantillons de la trame sont utilisés (complétés par des zéros si la trame est plus courte). Avec `fs: 1` les fréquences sont normalisées (cycles par échantillon) ; sinon l'axe est en `unit` avec préfixe (kHz, MHz).
+- **Taille de trame** : un tap garde `max_elmts` éléments (deux par échantillon complexe). Pour une FFT de `nfft` points, déclarer au moins `2 * nfft` éléments.
+- **Décimation** : un tap ne copie qu'une trame sur `every` et n'en envoie qu'`fps` par seconde ; les widgets montrent la dernière trame reçue, pas tout le flux. `iq-time` indique quand il affiche le min et le max de chaque colonne de pixels.
+- **Thème** : les couleurs viennent des variables CSS de la page (clair et sombre).
+- Essayer : `.venv/bin/python examples/signals.py --layout examples/layouts/signal.json` ([signals.py](../../examples/signals.py)).
 
 ## Contrôle de séquence
 

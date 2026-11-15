@@ -27,3 +27,48 @@ def test_binary_frames_python_to_javascript():
     r = subprocess.run([JSC, "-m", str(HERE / "js" / "frames_test.mjs"), "--", vec, cpx], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "FAIL" not in r.stdout, r.stdout + r.stderr
     assert "all passed" in r.stdout
+
+
+@pytest.mark.skipif(not Path(JSC).exists(), reason="jsc (JavaScriptCore) not available")
+def test_dsp_against_numpy():
+    """The FFT, windows and power spectrum of sdk/dsp.js agree with numpy."""
+    import json
+
+    import numpy as np
+    rng = np.random.default_rng(7)
+    cases = {"fft": [], "windows": {}, "spectra": []}
+    for n in (2, 8, 64, 1024):
+        x = rng.standard_normal(n) + 1j * rng.standard_normal(n)
+        y = np.fft.fft(x)
+        cases["fft"].append({"re": x.real.tolist(), "im": x.imag.tolist(), "out_re": y.real.tolist(), "out_im": y.imag.tolist()})
+    def periodic(name, n):  # numpy builds symmetric windows: n + 1 points without the last one are the periodic window
+        return {"rect": lambda m: np.ones(m), "hann": np.hanning, "hamming": np.hamming, "blackman": np.blackman}[name](n + 1)[:n] \
+            if name != "rect" else np.ones(n)
+
+    for name in ("rect", "hann", "hamming", "blackman"):
+        cases["windows"][name] = periodic(name, 64).tolist()
+
+    def spectrum(name, data, complex_, nfft, window):
+        w = periodic(window, nfft)
+        if complex_:
+            z = data[0::2] + 1j * data[1::2]
+            z = np.pad(z[:nfft], (0, max(0, nfft - len(z[:nfft]))))
+            p = np.abs(np.fft.fftshift(np.fft.fft(z * w))) ** 2 / np.sum(w) ** 2
+        else:
+            r = np.pad(data[:nfft], (0, max(0, nfft - len(data[:nfft]))))
+            p = (np.abs(np.fft.fft(r * w)) ** 2 / np.sum(w) ** 2)[: nfft // 2 + 1]
+        return {"name": name, "data": data.tolist(), "complex": complex_, "nfft": nfft, "window": window,
+                "power": p.tolist(), "db": (10 * np.log10(p + 1e-20)).tolist(), "peak": int(np.argmax(p))}
+
+    n = np.arange(256)
+    tone = np.exp(2j * np.pi * 0.125 * n) + 0.05 * (rng.standard_normal(256) + 1j * rng.standard_normal(256))
+    iq = np.empty(512, dtype=np.float32)
+    iq[0::2], iq[1::2] = tone.real, tone.imag
+    cases["spectra"].append(spectrum("complex hann", iq, True, 256, "hann"))
+    cases["spectra"].append(spectrum("complex rect, zero-padded", iq[:200], True, 256, "rect"))
+    cases["spectra"].append(spectrum("complex blackman", iq, True, 128, "blackman"))
+    real = np.cos(2 * np.pi * 0.2 * n).astype(np.float32)
+    cases["spectra"].append(spectrum("real hamming", real, False, 256, "hamming"))
+    r = subprocess.run([JSC, "-m", str(HERE / "js" / "dsp_test.mjs"), "--", json.dumps(cases)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "FAIL" not in r.stdout, r.stdout + r.stderr
+    assert "all passed" in r.stdout

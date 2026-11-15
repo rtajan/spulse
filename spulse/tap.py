@@ -30,10 +30,14 @@ class TapBuffer:
 
     ``depth`` slots are written in turn; ``published`` counts the frames completed. A reader
     copies the slot of the latest frame, then checks that the writer did not come around to
-    it in the meantime (``published`` moved by ``depth`` or more): torn frames are dropped.
+    it in the meantime (``published`` moved by ``depth - 1`` or more): torn frames are dropped.
+
+    The sequence writes in bursts (a batch of frames in a millisecond) and the reader can lose
+    the GIL in the middle of its copy, so ``depth`` is large enough to cover a burst: a reader
+    discards a frame only if the writer wrote ``depth - 1`` more frames while it copied.
     """
 
-    def __init__(self, max_elmts, depth=4):
+    def __init__(self, max_elmts, depth=32):
         self.max_elmts = max_elmts
         self.depth = depth
         self._slots = np.zeros((depth, max_elmts), dtype=np.float32)

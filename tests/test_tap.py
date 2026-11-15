@@ -87,3 +87,37 @@ def test_buffer_never_returns_a_torn_frame():
         stop.set()
         t.join()
     assert seen > 100 and torn == 0
+
+
+def test_buffer_survives_bursts_of_writes():
+    """The sequence writes a batch of frames at once, then sleeps: nearly every read must return a frame, and
+    none may be torn. (A guard on the burst behavior: it also passes with a smaller buffer, which loses some reads.)"""
+    b = TapBuffer(2048)
+    stop = threading.Event()
+
+    def writer():
+        i = 0
+        frame = np.empty(2048, dtype=np.float32)
+        while not stop.is_set():
+            for _ in range(8):             # a burst: 8 captures in a row
+                frame.fill(i)
+                b.write(frame, i, 0.0)
+                i += 1
+            time.sleep(0.005)
+
+    t = threading.Thread(target=writer)
+    t.start()
+    seen = torn = 0
+    end = time.time() + 1.5
+    try:
+        while time.time() < end:
+            got = b.take()
+            if got is not None:
+                seen += 1
+                torn += len(np.unique(got[2])) != 1
+            time.sleep(0.01)               # the reader runs about 100 times a second
+    finally:
+        stop.set()
+        t.join()
+    assert torn == 0
+    assert seen > 100                       # nearly every read returns a frame

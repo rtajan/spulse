@@ -6,7 +6,7 @@ Critère de passage : validé sur 2 séquences non ADSB, surcoût du tap néglig
 | --- | --- | --- |
 | 1 · API de hook de StreamPU depuis Python | Terminée (15 nov. 2026) | pas de hook ; collector Python déclaré d'avance retenu |
 | 2 · Taps et source `vector` / `complex_vector` | Terminée (15 nov. 2026) | `spulse.tap(...)` avant la construction, anneau sans verrou, décimation dans le codelet, protocole des trames binaires |
-| 3 · Widgets signal | À faire | IQ temporel, tableau de socket, constellation, périodogramme, waterfall |
+| 3 · Widgets signal | Terminée (15 nov. 2026) | IQ temporel, tableau de socket, constellation, périodogramme, waterfall |
 | 4 · Activer un tap depuis le graphe | À faire | clic sur une socket qui a un tap déclaré, puis « observer » (activation à chaud) |
 | 5 · Validation sur 2 séquences non ADSB, mesure du surcoût | À faire | critère de passage |
 
@@ -77,10 +77,34 @@ Version de StreamPU examinée : `1.0.3.post14+g408afb689` (celle de l'environnem
 
 **Limites connues** : le tap doit exister avant la construction de la séquence (pas d'ajout à chaud) ; il prend le GIL à chaque trame (voir l'étape 1).
 
-## Comment vérifier l'avancée (état à la fin de l'étape 2)
+## Étape 3 · Widgets de signal
 
-1. **Tests** : `.venv/bin/python -m pytest` : tout passe (environ 1 minute 30).
-2. **Voir** : `.venv/bin/python examples/monitor_streampu.py --layout examples/layouts/taps.json`. Avant d'ouvrir la page : `curl http://127.0.0.1:8050/api/taps` montre `"enabled": false` et `"captured": 0`.
-3. **Ouvrir** `http://127.0.0.1:8050/dashboard` : deux cadres avec « 512 elements, frame #… » et « 256 complex samples, frame #… » qui changent, et dans le graphe deux tâches `Tap z` et `Tap z_iq`. Page ouverte, `/api/taps` montre `"enabled": true` et `captured` qui monte. Fermez l'onglet : en quelques secondes `enabled` redevient `false` et `captured` se fige.
-4. **Repli HTTP** : relancer avec `--no-ws` ; la page marche pareil, et le tap s'arrête environ 5 s après la fermeture.
-5. **Coût** : dans le graphe, la durée de `Tap z` (quelques centaines de nanosecondes), à comparer à la tâche voisine. Les mesures de l'étape 1 se rejouent avec `.venv/bin/python scripts/tap_prototype.py tap_copy`.
+**Livrables**
+- Widgets : [iq-time](../../spulse/static/widgets/iq-time.js), [constellation](../../spulse/static/widgets/constellation.js), [periodogram](../../spulse/static/widgets/periodogram.js), [waterfall](../../spulse/static/widgets/waterfall.js), [socket-table](../../spulse/static/widgets/socket-table.js) ; bases [canvas-base.js](../../spulse/static/widgets/canvas-base.js) et [spectrum-base.js](../../spulse/static/widgets/spectrum-base.js).
+- SDK : [sdk/dsp.js](../../spulse/static/sdk/dsp.js) (FFT radix 2, fenêtres, spectre de puissance, moyenne), [sdk/plot.js](../../spulse/static/sdk/plot.js) (graduations, axes, SI, palette viridis, canvas haute densité).
+- Exemple : [examples/signals.py](../../examples/signals.py) (deux sources synthétiques, une sinusoïde double dans du bruit et un QPSK bruité, deux taps) et layout [signal.json](../../examples/layouts/signal.json).
+- Page : pastille rouge « WebSocket unavailable » quand la page est en repli HTTP.
+- Tests : [tests/js/dsp_test.mjs](../../tests/js/dsp_test.mjs) via `test_dsp_against_numpy` (FFT de 2 à 1024 points, quatre fenêtres, quatre spectres contre numpy ; graduations, SI, palette), [tests/test_signal_widgets.py](../../tests/test_signal_widgets.py) (Chrome, du signal aux pixels).
+- Guide : [widgets.md](../guide/widgets.md#widgets-de-signal).
+
+**Vérifié**
+- La FFT, les fenêtres et le spectre de puissance de `dsp.js` concordent avec numpy (écart sur les dB inférieur à 1e-4).
+- Dans Chrome (capture examinée) : tous les widgets s'affichent sur les signaux synthétiques. Le périodogramme montre la raie à 125 kHz à 0 dB et la seconde à −300 kHz à environ −10,5 dB (amplitude 0,3 : 20·log10 0,3 = −10,46 dB) ; le waterfall remplit ses 120 lignes ; la constellation montre les quatre amas QPSK autour des points idéaux (tournés de 0,15 rad comme le signal) ; le tableau liste les 20 premiers échantillons.
+- Le test de bout en bout relit les données dans la page : raie principale à 125 kHz ± 1 bin et 0 dB, seconde raie entre −12,5 et −8,5 dB, rayon QPSK moyen entre 0,9 et 1,15 avec les quatre quadrants, au moins 8 trames par seconde reçues (15 mesurées à la main).
+
+**Un incident utile** : mon premier essai montrait 1 trame par seconde. La cause n'était pas le tap mais un conflit de port : le port WebSocket (`port + 1`) était pris par un autre processus, la page était restée en repli HTTP sans que cela se voie. D'où la pastille rouge, et les messages de démarrage du Monitor qui sont maintenant vidés immédiatement. J'avais d'abord attribué le défaut au tampon de 4 trames et l'avais porté à 32 ; ce n'était pas la cause (un test de salves montre que 4 trames perdaient peu), l'augmentation est gardée par précaution.
+
+**Non vérifié**
+- Les widgets avec de vraies données de radio (aucun matériel) et avec le thème sombre (pas de capture).
+- Des trames de plusieurs dizaines de milliers d'échantillons ; la fluidité du waterfall avec `history` 1000 et `nfft` 8192.
+- Le périodogramme sur un `vector` réel (le calcul est testé contre numpy, mais pas affiché dans le navigateur).
+- Les fonctions de zoom, de curseurs de mesure et de maintien de pic de Visio : non écrites.
+- Le calcul de la FFT se fait sur le thread de l'interface ; non mesuré pour des FFT très longues.
+
+## Comment vérifier l'avancée (état à la fin de l'étape 3)
+
+1. **Tests** : `.venv/bin/python -m pytest` : tout passe (environ 2 minutes).
+2. **Voir** : `.venv/bin/python examples/signals.py --layout examples/layouts/signal.json`, puis `http://127.0.0.1:8050/dashboard` (si le port est pris : `--port 8070`). Vous devez voir : en haut à gauche la barre de contrôle, au-dessous le signal I/Q ; à droite le spectre avec une raie à 125 kHz (0 dB) et une plus faible à −300 kHz (−10 dB) ; en bas le waterfall avec deux traits verticaux, la constellation à quatre amas et le tableau de valeurs.
+3. **Essayer** : le bouton ⏸ fige les données (la séquence est en pause) ; ↺ remet les compteurs à zéro. Dans un layout, changer `nfft` (64 à 8192), `window` (`rect`, `hann`, `hamming`, `blackman`) ou `avg` du périodogramme, relancer, et constater l'effet sur la résolution et le bruit.
+4. **Repli** : relancer avec `--no-ws` : une pastille rouge apparaît en bas à droite et les widgets se mettent à jour une fois par seconde.
+5. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.

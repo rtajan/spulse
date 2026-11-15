@@ -71,5 +71,16 @@ export async function mount(root, opts = {}) {
     host.appendChild(el);
   });
   root.replaceChildren(host);
-  return { conn, close: () => { root.replaceChildren(); conn.close(); } };
+  // The page works over HTTP polling when the WebSocket is not available (port taken, firewall...):
+  // slower and without live signals. Say so rather than look broken.
+  const chip = document.createElement("div");
+  chip.style.cssText = "position:fixed;right:10px;bottom:10px;padding:4px 10px;border-radius:999px;font:11px system-ui,sans-serif;" +
+    "background:var(--sp-panel);color:var(--sp-bad);border:1px solid var(--sp-bad);display:none;z-index:10";
+  chip.textContent = "WebSocket unavailable: polling once a second";
+  chip.setAttribute("role", "status");
+  document.body.appendChild(chip);
+  const showStatus = s => { chip.style.display = s === "http" ? "block" : "none"; };
+  conn.onStatus = showStatus;
+  showStatus(conn.status);
+  return { conn, close: () => { root.replaceChildren(); chip.remove(); conn.close(); } };
 }

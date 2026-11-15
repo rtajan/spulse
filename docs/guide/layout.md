@@ -49,6 +49,8 @@ Les identifiants de source sont ceux de [sources.md](sources.md) : `task_stats`,
 
 Ces règles sont appliquées par le moteur de rendu : le message d'erreur s'affiche dans le cadre du widget fautif, les autres widgets restent affichés. La structure, la grille, les chevauchements et les identifiants sont aussi contrôlés côté Python au démarrage (`SequenceMonitor` refuse un layout invalide).
 
+Si le WebSocket est indisponible (port pris, pare-feu), la page tourne en interrogeant le serveur une fois par seconde et affiche une pastille rouge « WebSocket unavailable: polling once a second » en bas à droite : les signaux en direct ne sont alors pas fluides.
+
 ## Afficher un layout
 
 ```python
