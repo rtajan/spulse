@@ -133,3 +133,53 @@ def test_demand_drops_to_zero_when_a_client_leaves(env):
     env.run(c)  # the connection closes without unsubscribing
     time.sleep(0.3)
     assert demand[-1] == ("tap:w", 0)
+
+
+def test_rate_limits_a_source_per_client_and_keeps_the_latest(env):
+    """A client asks for at most one value every 0.2 s: it gets about 5 of 100 published in a second,
+    and the last one it receives is the latest published."""
+    async def c(ws):
+        await recv(ws)
+        await ws.send(json.dumps({"op": "subscribe", "sources": ["scalar:x"], "id": 1}))
+        await recv(ws)
+        await ws.send(json.dumps({"op": "rate", "source": "scalar:x", "period": 0.2, "id": 2}))
+        assert await recv(ws) == {"op": "ack", "id": 2, "ok": True}
+        got = []
+
+        async def reader():
+            while True:
+                got.append((await recv(ws))["data"])
+
+        task = asyncio.create_task(reader())
+        for i in range(100):                      # 100 values in a second
+            env.reg.publish("scalar:x", i)
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.5)                  # the last one is still delivered, after its turn
+        task.cancel()
+        assert 3 <= len(got) <= 9, got            # about one per 0.2 s, not 100
+        assert got[-1] == 99                      # the latest value, never a stale one
+        assert got == sorted(got)
+    env.run(c)
+
+
+def test_rate_zero_removes_the_limit_and_bad_requests_are_refused(env):
+    async def c(ws):
+        await recv(ws)
+        await ws.send(json.dumps({"op": "subscribe", "sources": ["scalar:x"], "id": 1}))
+        await recv(ws)
+        await ws.send(json.dumps({"op": "rate", "source": "scalar:x", "period": 5, "id": 2}))
+        await recv(ws)
+        await ws.send(json.dumps({"op": "rate", "source": "scalar:x", "period": 0, "id": 3}))   # no limit again
+        assert (await recv(ws))["ok"] is True
+        for i in range(5):
+            env.reg.publish("scalar:x", i)
+            await asyncio.sleep(0.02)
+        seen = [(await recv(ws))["data"] for _ in range(1)]
+        assert seen[0] in range(5)
+        for bad in ({"source": "nope", "period": 1}, {"source": "scalar:x", "period": -1}, {"source": "scalar:x", "period": "fast"},
+                    {"source": "scalar:x", "period": True}):
+            await ws.send(json.dumps({"op": "rate", "id": 9, **bad}))
+            while (m := await recv(ws)).get("id") != 9:
+                pass
+            assert m["op"] == "error"
+    env.run(c)

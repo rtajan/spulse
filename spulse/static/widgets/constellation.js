@@ -1,6 +1,6 @@
 import { registerWidget } from "../sdk/widget.js";
 import { drawAxes } from "../sdk/plot.js";
-import { CanvasWidget } from "./canvas-base.js";
+import { CanvasWidget, REFRESH_PROP } from "./canvas-base.js";
 
 /** I against Q of the latest frame (and of the few before it, fading), with optional ideal points. */
 export class Constellation extends CanvasWidget {
@@ -12,7 +12,8 @@ export class Constellation extends CanvasWidget {
       range: { type: "number", minimum: 0, description: "Demi-étendue des axes (0 ou absent : automatique)." },
       trail: { type: "integer", minimum: 0, maximum: 30, default: 3, description: "Trames précédentes gardées, de plus en plus pâles." },
       pointSize: { type: "number", minimum: 1, maximum: 10, default: 2, description: "Taille des points, en pixels." },
-      ideal: { type: "array", description: "Points idéaux [[i, q], …], dessinés en cercles." } } },
+      ideal: { type: "array", description: "Points idéaux [[i, q], …], dessinés en cercles." },
+      refresh: REFRESH_PROP } },
     size: { w: 4, h: 6, minW: 3, minH: 3 },
   };
 

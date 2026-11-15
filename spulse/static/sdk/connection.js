@@ -21,6 +21,8 @@ export class Connection {
     this.onStatus = () => {};
     this.onRestart = () => {};   // the server restarted: the page should reload
     this._subs = new Map();      // source id -> Set of callbacks
+    this._periods = new Map();   // source id -> Map(callback -> minimum seconds between two values it wants)
+    this._asked = new Map();     // source id -> the period last asked of the server
     this._latest = new Map();    // source id -> {seq, data}
     this._ws = null;
     this._pollTimer = null;
@@ -77,7 +79,9 @@ export class Connection {
       this._stopPoll();
       this._setStatus("ws");
       const ids = [...this._subs.keys()];
+      this._asked.clear();
       if (ids.length) this._ws.send(JSON.stringify({ op: "subscribe", sources: ids }));
+      for (const id of ids) this._syncRate(id);
     } else if (m.op === "data") {
       this._deliver(m.source, m.seq, m.data);
     } else if ((m.op === "ack" || m.op === "error") && this._pending.has(m.id)) {
@@ -122,8 +126,12 @@ export class Connection {
     this._pollTimer = null;
   }
 
-  /** Call `cb(value, id)` on every value of the source, now if one is known. Returns the unsubscribe function. */
-  subscribe(id, cb) {
+  /**
+   * Call `cb(value, id)` on every value of the source, now if one is known. Returns the unsubscribe function.
+   * `opts.period` (seconds): this subscriber wants at most one value per period; when every subscriber of a source
+   * does, the server is asked to send no more often than the smallest period (less traffic for a slow display).
+   */
+  subscribe(id, cb, opts = {}) {
     let set = this._subs.get(id);
     if (!set) {
       set = new Set();
@@ -131,15 +139,38 @@ export class Connection {
       if (this._ws && this._ws.readyState === 1) this._ws.send(JSON.stringify({ op: "subscribe", sources: [id] }));
     }
     set.add(cb);
+    if (!this._periods.has(id)) this._periods.set(id, new Map());
+    this._periods.get(id).set(cb, opts.period || 0);
+    this._syncRate(id);
     const last = this._latest.get(id);
     if (last) queueMicrotask(() => cb(last.data, id));
     return () => {
       set.delete(cb);
+      const periods = this._periods.get(id);
+      if (periods) periods.delete(cb);
       if (!set.size) {
         this._subs.delete(id);
+        this._periods.delete(id);
+        this._asked.delete(id);
         if (this._ws && this._ws.readyState === 1) this._ws.send(JSON.stringify({ op: "unsubscribe", sources: [id] }));
+      } else {
+        this._syncRate(id);
       }
     };
+  }
+
+  /** The period the server is asked for: the smallest of the subscribers (0 as soon as one wants every value). */
+  _wantedPeriod(id) {
+    const periods = this._periods.get(id);
+    return periods && periods.size ? Math.min(...periods.values()) : 0;
+  }
+
+  _syncRate(id) {
+    if (!this._ws || this._ws.readyState !== 1 || !this._subs.has(id)) return;
+    const wanted = this._wantedPeriod(id);
+    if ((this._asked.get(id) || 0) === wanted) return;
+    this._asked.set(id, wanted);
+    this._ws.send(JSON.stringify({ op: "rate", source: id, period: wanted }));
   }
 
   /** Change a control; resolves with the value the server applied. */

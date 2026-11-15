@@ -1,7 +1,7 @@
 import { makeWindow, powerSpectrum, averagePower, toDb, binFrequency, isPowerOfTwo, WINDOW_NAMES } from "../sdk/dsp.js";
 import { formatSI } from "../sdk/plot.js";
 import { COMPLEX_VECTOR } from "../sdk/frames.js";
-import { CanvasWidget } from "./canvas-base.js";
+import { CanvasWidget, REFRESH_PROP } from "./canvas-base.js";
 
 export const SPECTRUM_PROPS = {
   nfft: { type: "integer", enum: [64, 128, 256, 512, 1024, 2048, 4096, 8192], default: 1024, description: "Points de la FFT (puissance de 2)." },
@@ -10,6 +10,7 @@ export const SPECTRUM_PROPS = {
   unit: { type: "string", default: "Hz", description: "Unité de fréquence." },
   ymin: { type: "number", default: -100, description: "Puissance minimale affichée, en dB." },
   ymax: { type: "number", default: 10, description: "Puissance maximale affichée, en dB." },
+  refresh: REFRESH_PROP,
 };
 
 /** Base of the periodogram and the waterfall: the power spectrum of each frame. */

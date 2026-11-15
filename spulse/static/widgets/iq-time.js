@@ -1,7 +1,7 @@
 import { registerWidget } from "../sdk/widget.js";
 import { COMPLEX_VECTOR } from "../sdk/frames.js";
 import { drawAxes, extent } from "../sdk/plot.js";
-import { CanvasWidget, SIGNAL_SOURCES } from "./canvas-base.js";
+import { CanvasWidget, SIGNAL_SOURCES, REFRESH_PROP } from "./canvas-base.js";
 
 /** The samples of the latest frame against their index: I and Q for a complex vector. */
 export class IqTime extends CanvasWidget {
@@ -13,7 +13,8 @@ export class IqTime extends CanvasWidget {
       samples: { type: "integer", minimum: 2, maximum: 1000000, description: "Échantillons affichés (défaut : toute la trame)." },
       ymin: { type: "number", description: "Borne basse de l'axe vertical (avec ymax ; sinon automatique)." },
       ymax: { type: "number", description: "Borne haute de l'axe vertical." },
-      showQ: { type: "boolean", default: true, description: "Afficher Q (complex_vector)." } } },
+      showQ: { type: "boolean", default: true, description: "Afficher Q (complex_vector)." },
+      refresh: REFRESH_PROP } },
     size: { w: 6, h: 6, minW: 3, minH: 3 },
   };
 

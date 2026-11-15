@@ -141,7 +141,7 @@ SETTINGS = """
   await open('socket-table');                                  // a refused value leaves the widget as it was
   type(field('sp-f-rows'), '0');
   await wait(300);
-  out.rowsError = field('sp-f-rows').parentElement.querySelector('.err').textContent;
+  out.rowsError = field('sp-f-rows').closest('.field').querySelector('.err').textContent;
   out.rowsKept = widget('socket-table').props.rows;
   type(field('sp-f-rows'), '5');
   await wait(1200);
@@ -150,7 +150,7 @@ SETTINGS = """
   await open('constellation');                                 // an array property, as JSON
   type(field('sp-f-ideal'), '[[1,0]');
   await wait(300);
-  out.jsonError = field('sp-f-ideal').parentElement.querySelector('.err').textContent;
+  out.jsonError = field('sp-f-ideal').closest('.field').querySelector('.err').textContent;
   type(field('sp-f-ideal'), '[[1,0],[0,1]]');
   await wait(1000);
   out.ideal = widget('constellation').props.ideal.length;
@@ -287,5 +287,78 @@ def test_two_probes_on_one_socket_do_not_overlap(signals_url):
     assert [o[0] for o in out] == ["Probe tone", "Probe tone_wide", "Probe qpsk"]
     (_, x0, y0), (_, x1, y1), _ = out
     assert x0 == x1 and abs(y1 - y0) >= 14                                   # same port, spread along the side
+
+
+REFRESH_COUNT = """
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  await wait(2000);
+  const counts = {delivered: 0};
+  const watch = tag => { const w = document.querySelector('spulse-' + tag); if (!w) return;
+    counts[tag] = 0; const orig = w.newFrame ? w.newFrame.bind(w) : null;
+    w.newFrame = f => { counts[tag]++; if (orig) orig(f); }; };
+  watch('periodogram'); watch('iq-time');
+  const deliver = __spulse.conn._deliver.bind(__spulse.conn);      // frames that reach the page from the server
+  __spulse.conn._deliver = (...a) => { counts.delivered++; deliver(...a); };
+  await wait(5000);
+  counts.asked = __spulse.conn._asked.get('tap:tone') ?? 0;
+  return counts;
+})()
+"""
+
+
+@pytest.mark.parametrize("signals_url", [str(ROOT / "tests" / "layouts" / "refresh_only.json")], indirect=True)
+def test_refresh_period_limits_the_widget_and_the_server(signals_url):
+    """One periodogram with refresh = 1000 ms: it draws about once a second, and the page asked the server for
+    one frame a second: far fewer than the 20 a second the tap publishes."""
+    r, out = check_page(signals_url, REFRESH_COUNT)
+    assert r.returncode == 0, r.stderr
+    assert out["asked"] == 1                                            # the server was asked for one value a second
+    assert 3 <= out["periodogram"] <= 7, out                            # about 5 draws in 5 s
+    assert out["delivered"] <= 8, out                                   # and about 5 frames received, not 100
+
+
+@pytest.mark.parametrize("signals_url", [str(ROOT / "tests" / "layouts" / "refresh_mixed.json")], indirect=True)
+def test_a_slow_widget_does_not_slow_a_fast_one_on_the_same_source(signals_url):
+    r, out = check_page(signals_url, REFRESH_COUNT)
+    assert r.returncode == 0, r.stderr
+    assert out["asked"] == 0                                            # one subscriber wants every frame: no limit asked
+    assert out["iq-time"] > 40 and 3 <= out["periodogram"] <= 7, out   # the fast one follows, the slow one draws once a second
+
+
+REFRESH_SLIDER = """
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const panel = () => document.querySelector('.sp-inspector');
+  await wait(2500);
+  document.querySelector('spulse-periodogram .sp-gear').click();
+  await wait(300);
+  const slider = panel().querySelector('input[aria-label="refresh (slider)"]');
+  const number = panel().querySelector('#sp-f-refresh');
+  const out = {range: [slider.min, slider.max], start: [+slider.value, +number.value]};
+  slider.value = 500;                                              // the middle of a log scale from 20 ms to 5 s
+  slider.dispatchEvent(new Event('input', {bubbles: true}));
+  await wait(600);
+  out.number = +number.value;
+  out.prop = document.querySelector('spulse-periodogram').props.refresh;
+  out.asked = __spulse.conn._asked.get('tap:tone');
+  number.value = 0;                                                // typing in the field moves the slider
+  number.dispatchEvent(new Event('change', {bubbles: true}));
+  await wait(600);
+  out.back = [+slider.value, document.querySelector('spulse-periodogram').props.refresh];
+  return out;
+})()
+"""
+
+
+@pytest.mark.parametrize("signals_url", [str(ROOT / "tests" / "layouts" / "refresh_only.json")], indirect=True)
+def test_refresh_slider_in_the_settings_panel(signals_url):
+    r, out = check_page(signals_url, REFRESH_SLIDER)
+    assert r.returncode == 0, r.stderr
+    assert out["range"] == ["0", "1000"] and out["start"][1] == 1000      # 1000 ms from the layout, slider placed on it
+    assert abs(out["number"] - round(20 * 250 ** (499 / 999))) <= 1       # position 500 of a log scale from 20 ms to 5 s: about 316 ms
+    assert out["prop"] == out["number"]                                   # the widget follows the slider
+    assert abs(out["asked"] - out["number"] / 1000) < 1e-9                # and so does the period asked of the server
+    assert out["back"] == [0, 0]                                          # 0 = every frame; the slider goes back to the far left
 
 

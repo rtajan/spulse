@@ -19,6 +19,7 @@ import spulse
 parser = argparse.ArgumentParser()
 parser.add_argument("--port", type=int, default=8050)
 parser.add_argument("--layout", default=None, help="layout JSON (défaut : celui du paquet)")
+parser.add_argument("--fast", action="store_true", help="boucle à pleine vitesse, sans pause (pour mesurer le débit)")
 parser.add_argument("--double-tap", action="store_true", help="un second tap sur la socket de la sinusoïde (deux sondes sur le même point)")
 parser.add_argument("--no-ws", action="store_true", help="désactive le WebSocket (les pages interrogent en HTTP)")
 args = parser.parse_args()
@@ -83,8 +84,11 @@ monitor.start()
 
 def loop():
     while run.gate():
-        seq.exec_n_times(20)
-        time.sleep(0.02)   # about 1000 frames per second: a frame is read by the pages 20 times a second at most
+        if args.fast:
+            seq.exec_n_times(200)          # as fast as the sequence goes: what a throughput measure needs
+        else:
+            seq.exec_n_times(20)
+            time.sleep(0.02)               # about 1000 frames per second: a frame is read by the pages 20 times a second at most
 
 
 worker = threading.Thread(target=loop)

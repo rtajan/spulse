@@ -1,5 +1,6 @@
 // Run with JavaScriptCore (jsc -m) by tests/test_js.py.
-import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource } from "../../spulse/static/sdk/inspector-logic.js";
+import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource,
+  hasSlider, sliderPosition, sliderValue, SLIDER_STEPS } from "../../spulse/static/sdk/inspector-logic.js";
 
 let failed = 0;
 function check(name, cond) { print((cond ? "ok   " : "FAIL ") + name); if (!cond) failed++; }
@@ -58,6 +59,21 @@ const sources = [{ id: "tap:tone", type: "complex_vector", label: "tone" }, { id
 check("sourceChoices keeps the compatible sources", eq(sourceChoices(manifest, "source", sources).map(c => c.id), ["tap:tone", "tap:v"]));
 check("sourceChoices shows the label", sourceChoices(manifest, "source", sources)[0].label === "tap:tone (tone)");
 check("sourceChoices of an unknown role", sourceChoices(manifest, "nope", sources).length === 0);
+
+// sliders: linear and logarithmic with 0 at the far left
+const refresh = fieldsFor({ properties: { refresh: { type: "integer", minimum: 0, maximum: 5000, default: 0, "x-scale": "log", "x-logMin": 20 },
+  rows: { type: "integer", minimum: 1, maximum: 101 }, free: { type: "number" }, name: { type: "string" } } });
+const [fr, fl] = refresh;
+check("hasSlider needs a number with both bounds", hasSlider(fr) && hasSlider(fl) && !hasSlider(refresh[2]) && !hasSlider(refresh[3]));
+check("log slider: far left is 0, then 20 ms, far right is 5000", sliderPosition(fr, 0) === 0 && sliderPosition(fr, 20) === 1 && sliderPosition(fr, 5000) === SLIDER_STEPS);
+check("log slider: values", sliderValue(fr, 0) === 0 && sliderValue(fr, 1) === 20 && sliderValue(fr, SLIDER_STEPS) === 5000);
+check("log slider: the middle is the geometric middle", Math.abs(sliderValue(fr, 500) - 20 * Math.pow(250, 499 / 999)) < 1);
+let ok = true;
+for (const v of [0, 20, 33, 100, 250, 1000, 4000, 5000]) { if (Math.abs(sliderValue(fr, sliderPosition(fr, v)) - v) > Math.max(1, v * 0.01)) ok = false; }
+check("log slider: value -> position -> value is stable", ok);
+check("linear slider", sliderPosition(fl, 1) === 0 && sliderPosition(fl, 101) === SLIDER_STEPS && sliderValue(fl, 500) === 51 && sliderValue(fl, 0) === 1);
+check("slider clamps", sliderPosition(fr, 99999) === SLIDER_STEPS && sliderPosition(fr, -5) === 0 && sliderValue(fr, 5000) === 5000 && sliderValue(fr, -3) === 0);
+check("field keeps the scale", fr.scale === "log" && fr.logMin === 20 && fl.scale === "linear");
 
 if (failed) throw new Error(failed + " check(s) failed");
 print("all passed");

@@ -23,6 +23,7 @@ Les messages texte sont du JSON, un objet par trame, avec un champ `op`.
 | --- | --- | --- |
 | `subscribe` | `sources: [id...]`, `id`? | abonnement ; erreur si une source est inconnue |
 | `unsubscribe` | `sources: [id...]`, `id`? | fin d'abonnement |
+| `rate` | `source`, `period` (secondes, de 0 à 3600), `id`? | ne pas envoyer à ce client plus d'une valeur de la source par période ; la dernière valeur attend son tour, une plus récente la remplace (jamais une valeur périmée) ; `0` retire la limite ; effacée par `unsubscribe` |
 | `set` | `source: "control:<nom>"`, `value`, `id`? | change un contrôle ; `ack.value` est la valeur réellement appliquée (bornée et alignée sur `step`) |
 
 `id` est facultatif et renvoyé tel quel dans la réponse, pour associer requête et réponse. Une valeur booléenne est refusée pour un contrôle.

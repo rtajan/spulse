@@ -121,7 +121,19 @@ class WebSocketHub:
                         client.push(i, *last)
                 else:
                     client.subs.discard(i)
+                    client.periods.pop(i, None)
             self._demand(ids)
+            return client.reply({"op": "ack", "id": rid, "ok": True})
+        if op == "rate":
+            sid, period = req.get("source"), req.get("period")
+            if not isinstance(sid, str) or not self.registry.has(sid):
+                return client.reply({"op": "error", "id": rid, "error": f"unknown source: {sid}"})
+            if isinstance(period, bool) or not isinstance(period, (int, float)) or not 0 <= period <= 3600:
+                return client.reply({"op": "error", "id": rid, "error": "period must be a number of seconds between 0 and 3600"})
+            if period > 0:
+                client.periods[sid] = float(period)
+            else:
+                client.periods.pop(sid, None)
             return client.reply({"op": "ack", "id": rid, "ok": True})
         if op == "set":
             if self._on_set is None:
@@ -137,13 +149,19 @@ class WebSocketHub:
 
 
 class _Client:
-    """Outgoing queue of one client: replies in order, data coalesced per source."""
+    """Outgoing queue of one client: replies in order, data coalesced per source.
+
+    A client may ask for at most one value every ``period`` seconds of a source (``rate`` request):
+    the latest value waits for its turn, and a newer one replaces it, so what arrives is always current.
+    """
 
     def __init__(self, ws):
         self.ws = ws
         self.subs = set()
+        self.periods = {}   # source id -> minimum seconds between two values sent (absent: no limit)
         self._replies = []
-        self._latest = {}  # source id -> (seq, value)
+        self._latest = {}   # source id -> (seq, value)
+        self._sent = {}     # source id -> loop time of the last value sent
         self._wake = asyncio.Event()
 
     def reply(self, msg):
@@ -155,18 +173,30 @@ class _Client:
         self._wake.set()
 
     async def write_loop(self):
+        loop = asyncio.get_running_loop()
         try:
             while True:
                 await self._wake.wait()
                 self._wake.clear()
-                replies, self._replies = self._replies, []
-                latest, self._latest = self._latest, {}
-                for text in replies:
-                    await self.ws.send(text)
-                for id, (seq, value) in latest.items():
-                    if isinstance(value, (bytes, bytearray)):  # a frame of a vector source: sent as is, binary
-                        await self.ws.send(bytes(value))
-                    else:
-                        await self.ws.send(json.dumps({"op": "data", "source": id, "seq": seq, "data": value}))
+                while True:
+                    replies, self._replies = self._replies, []
+                    for text in replies:
+                        await self.ws.send(text)
+                    now = loop.time()
+                    wait = None
+                    for id, (seq, value) in list(self._latest.items()):
+                        due = self._sent.get(id, -1e9) + self.periods.get(id, 0.0)
+                        if now < due:
+                            wait = due - now if wait is None else min(wait, due - now)
+                            continue
+                        del self._latest[id]
+                        self._sent[id] = now
+                        if isinstance(value, (bytes, bytearray)):  # a frame of a vector source: sent as is, binary
+                            await self.ws.send(bytes(value))
+                        else:
+                            await self.ws.send(json.dumps({"op": "data", "source": id, "seq": seq, "data": value}))
+                    if wait is None:
+                        break
+                    await asyncio.sleep(wait)  # something waits for its turn; newer values replace it meanwhile
         except Exception:
             pass  # connection closed: the handler cleans up

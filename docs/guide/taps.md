@@ -47,6 +47,20 @@ monitor.add_tap(tap)                        # avant monitor.start()
 
 Côté Python, rien à faire : `monitor.add_tap(tap)` renseigne le graphe (`probes` dans `/api/graph` : tâche et socket observées, tâche du tap).
 
+## Coût pour la séquence
+
+Mesuré avec [scripts/measure_refresh.py](../../scripts/measure_refresh.py) : `examples/signals.py --fast` (deux sources Python, deux taps, la boucle tourne à pleine vitesse), débit lu sur le compteur d'appels d'une tâche, cinq tours en alternance.
+
+| Situation | Trames par seconde de la séquence |
+| --- | --- |
+| personne n'observe | 8 263 (à environ 2 % près) |
+| un client observe les deux taps, sans limite de période | 8 061 (−2,4 %) ; un tour à 6 715 |
+| un client observe les deux, avec une période de 5 s | 8 087 (−2,1 %) |
+
+- **La période de rafraîchissement n'a pas d'effet mesurable sur le débit** : 8 061 contre 8 087, soit 0,3 % d'écart, dans le bruit. Le coût d'environ 2 % est celui d'*observer* (les taps copient) ; il est le même quelle que soit la période.
+- **Creux occasionnels** : un tour sur cinq environ, le débit baisse de 15 à 18 % pendant une observation, en rapide comme en lent ; aucun creux en l'absence d'observateur (8 tours). Cause non établie (le GIL pris par les threads d'envoi est la piste). C'est à regarder à l'étape de mesure du surcoût.
+- Mesure faite sur une machine, un jour ; à refaire sur la vôtre.
+
 ## Voir ce qui se passe
 
 - `GET /api/taps` : pour chaque tap, `enabled`, `calls` (trames vues), `captured` (copiées), `published` (envoyées aux pages).

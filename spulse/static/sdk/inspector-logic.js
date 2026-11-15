@@ -20,7 +20,8 @@ export function fieldsFor(schema) {
     else if (def.type === "string") kind = "text";
     else kind = "json";
     out.push({ key, kind, label: key, description: def.description || "", default: def.default,
-      min: def.minimum, max: def.maximum, step: def.type === "integer" ? 1 : "any", options: def.enum || null });
+      min: def.minimum, max: def.maximum, step: def.type === "integer" ? 1 : "any", options: def.enum || null,
+      scale: def["x-scale"] || "linear", logMin: def["x-logMin"] });
   }
   return out;
 }
@@ -104,4 +105,40 @@ export function sourceChoices(manifest, role, sources) {
 export function declaredSource(entry, role) {
   if (entry.sources && entry.sources[role]) return entry.sources[role];
   return role === "source" && entry.source ? entry.source : "";
+}
+
+
+export const SLIDER_STEPS = 1000;
+
+/** A number with both bounds gets a slider next to its field. */
+export function hasSlider(field) {
+  return (field.kind === "integer" || field.kind === "number") && field.min !== undefined && field.max !== undefined && field.max > field.min;
+}
+
+/**
+ * Slider position (0 to SLIDER_STEPS) of a value. The scale is linear, or logarithmic (`x-scale: "log"`) from `x-logMin` to the
+ * maximum, with the far left reserved for the minimum itself (0 for a refresh period: "every frame").
+ */
+export function sliderPosition(field, value) {
+  const { min, max } = field;
+  const v = Math.min(max, Math.max(min, Number.isFinite(value) ? value : (field.default ?? min)));
+  if (field.scale === "log") {
+    const lo = field.logMin || Math.max(min, 1);
+    if (v <= min && min < lo) return 0;
+    const x = Math.min(max, Math.max(lo, v));
+    return Math.round(1 + (Math.log(x / lo) / Math.log(max / lo)) * (SLIDER_STEPS - 1));
+  }
+  return Math.round((v - min) / (max - min) * SLIDER_STEPS);
+}
+
+/** The value for a slider position; the inverse of `sliderPosition`, rounded for an integer field. */
+export function sliderValue(field, position) {
+  const { min, max } = field;
+  const p = Math.min(SLIDER_STEPS, Math.max(0, position));
+  let v;
+  if (field.scale === "log") {
+    const lo = field.logMin || Math.max(min, 1);
+    v = p === 0 && min < lo ? min : Math.max(min, lo * Math.pow(max / lo, (p - 1) / (SLIDER_STEPS - 1)));
+  } else v = min + (p / SLIDER_STEPS) * (max - min);
+  return field.kind === "integer" ? Math.round(v) : +v.toPrecision(4);
 }

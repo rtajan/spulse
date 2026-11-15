@@ -97,7 +97,7 @@ export class Widget extends HTMLElement {
       this._unsubs.push(this.conn.subscribe(id, value => {
         this.values[role] = value;
         this._guard(() => this.onData(value, role, id));
-      }));
+      }, { period: (this.props.refresh || 0) / 1000 }));  // `refresh` (ms): a widget that has it asks for fewer values
     }
     this.requestRender();
   }
@@ -114,7 +114,32 @@ export class Widget extends HTMLElement {
     this.appendChild(b);
   }
 
+  /**
+   * Run `fn(frame)` now, or when `props.refresh` milliseconds have passed since the last run: of the frames received in
+   * between, only the latest is used. With no `refresh` every frame runs at once.
+   */
+  throttled(frame, fn) {
+    const ms = this.props.refresh || 0, now = performance.now();
+    if (!ms || now - (this._lastRun ?? -Infinity) >= ms) {
+      clearTimeout(this._timer); this._timer = null; this._pending = null;
+      this._lastRun = now;
+      fn(frame);
+      return;
+    }
+    this._pending = frame;
+    if (!this._timer) {
+      this._timer = setTimeout(() => {
+        this._timer = null;
+        this._lastRun = performance.now();
+        const f = this._pending;
+        this._pending = null;
+        if (f && this._built) this._guard(() => fn(f));
+      }, ms - (now - this._lastRun));
+    }
+  }
+
   disconnectedCallback() {
+    clearTimeout(this._timer);
     for (const u of this._unsubs) u();
     this._unsubs = [];
     if (this._ro) this._ro.disconnect();

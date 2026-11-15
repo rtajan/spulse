@@ -29,9 +29,11 @@ export class CanvasWidget extends Widget {
   resized() {}
 
   onData(frame) {
-    this.frame = frame;
-    this.newFrame(frame);
-    this.requestRender();
+    this.throttled(frame, f => {
+      this.frame = f;
+      this.newFrame(f);
+      this.requestRender();
+    });
   }
 
   newFrame(frame) {}
@@ -54,3 +56,9 @@ export class CanvasWidget extends Widget {
 }
 
 export const SIGNAL_SOURCES = ["vector", "complex_vector"];
+
+/** Refresh period of a signal widget, in ms; the settings panel shows it as a slider on a log scale (0: every frame). */
+export const REFRESH_PROP = {
+  type: "integer", minimum: 0, maximum: 5000, default: 0, "x-scale": "log", "x-logMin": 20,
+  description: "Période de rafraîchissement, en ms : au plus un affichage par période (0 : à chaque trame reçue). Le serveur n'envoie pas plus souvent.",
+};

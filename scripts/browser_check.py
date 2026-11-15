@@ -107,6 +107,10 @@ async def run(args):
             print(text)
             if args.eval:
                 r = await call("Runtime.evaluate", expression=args.eval, returnByValue=True, awaitPromise=True)
+                if "exceptionDetails" in r:   # the expression threw: say what and where, instead of printing an empty object
+                    d = r["exceptionDetails"]
+                    print("eval error:", (d.get("exception") or {}).get("description") or d.get("text"), file=sys.stderr)
+                    errors.append("eval threw")
                 print("eval:", json.dumps(r["result"].get("value", r["result"]), ensure_ascii=False))
             if args.screenshot:
                 shot = await call("Page.captureScreenshot", format="png")

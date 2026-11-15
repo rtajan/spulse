@@ -126,6 +126,13 @@ Ils se lient à une source `vector` ou `complex_vector`, c'est-à-dire à un [ta
 - **Taille de trame** : un tap garde `max_elmts` éléments (deux par échantillon complexe). Pour une FFT de `nfft` points, déclarer au moins `2 * nfft` éléments.
 - **Décimation** : un tap ne copie qu'une trame sur `every` et n'en envoie qu'`fps` par seconde ; les widgets montrent la dernière trame reçue, pas tout le flux. `iq-time` indique quand il affiche le min et le max de chaque colonne de pixels.
 - **Thème** : les couleurs viennent des variables CSS de la page (clair et sombre).
+
+### Période de rafraîchissement
+
+Chaque widget de signal a une propriété `refresh` (millisecondes ; 0 : à chaque trame reçue). Dans le panneau d'engrenage elle se règle avec un **curseur à échelle logarithmique** (de 20 ms à 5 s, 0 à l'extrême gauche) relié à un champ numérique. Le widget n'affiche alors qu'une trame par période, la plus récente. La page demande aussi au serveur de ne pas envoyer plus souvent (opération `rate` du [protocole](protocole.md)) : un affichage lent ou distant consomme moins de réseau. Si plusieurs widgets lisent la même source, le serveur envoie au rythme du plus rapide, et chaque widget garde sa propre période.
+
+**La période n'influence pas le débit de la séquence** : le thread de la séquence copie une trame sur `every` quand le tap est observé, quelle que soit la période ; seuls l'envoi et le dessin en dépendent. Mesure : [taps.md](taps.md#coût-pour-la-séquence).
+
 - Essayer : `.venv/bin/python examples/signals.py --layout examples/layouts/signal.json` ([signals.py](../../examples/signals.py)).
 
 ## Contrôle de séquence

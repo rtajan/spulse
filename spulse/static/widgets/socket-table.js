@@ -1,5 +1,6 @@
 import { Widget, registerWidget } from "../sdk/widget.js";
 import { COMPLEX_VECTOR } from "../sdk/frames.js";
+import { REFRESH_PROP } from "./canvas-base.js";
 
 const CSS = `
 .sp-table{width:100%;border-collapse:collapse;font:11px ui-monospace,Menlo,monospace}
@@ -18,7 +19,8 @@ export class SocketTable extends Widget {
     props: { type: "object", properties: {
       rows: { type: "integer", minimum: 1, maximum: 1000, default: 32, description: "Lignes affichées." },
       offset: { type: "integer", minimum: 0, default: 0, description: "Premier élément affiché." },
-      digits: { type: "integer", minimum: 1, maximum: 9, default: 5, description: "Chiffres significatifs." } } },
+      digits: { type: "integer", minimum: 1, maximum: 9, default: 5, description: "Chiffres significatifs." },
+      refresh: REFRESH_PROP } },
     size: { w: 4, h: 8, minW: 2, minH: 3 },
   };
 
@@ -36,7 +38,7 @@ export class SocketTable extends Widget {
     this.body.append(this.info, this.table);
   }
 
-  onData(frame) { this.frame = frame; this.requestRender(); }
+  onData(frame) { this.throttled(frame, f => { this.frame = f; this.requestRender(); }); }
 
   render() {
     const f = this.frame;

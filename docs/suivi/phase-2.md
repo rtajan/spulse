@@ -152,6 +152,15 @@ Outil : [browser_check.py](../../scripts/browser_check.py) accepte `--actions` (
 
 **Leçon** : les tests d'interface doivent aussi passer par de vrais événements souris, pas seulement `dispatchEvent`.
 
+## Ajouts demandés : période de rafraîchissement, zoom et déplacement, mode debug
+
+**Période de rafraîchissement (curseur)** — demandé par l'utilisateur.
+- Propriété `refresh` (ms) sur `iq-time`, `constellation`, `periodogram`, `waterfall` et `socket-table`. Le widget n'affiche qu'une trame par période (la plus récente) ; la connexion demande en plus au serveur de ne pas envoyer plus souvent : opération `rate` du protocole (limite **par client et par source**, la dernière valeur attend son tour, jamais une valeur périmée) ; avec plusieurs widgets sur la même source, le serveur suit le plus rapide.
+- Panneau d'engrenage : tout nombre borné reçoit un curseur à côté de son champ ; `refresh` a un curseur **logarithmique** de 20 ms à 5 s, 0 à l'extrême gauche (`x-scale` et `x-logMin` dans le schéma du manifeste).
+- Tests : `rate` (2 tests du serveur : environ 5 valeurs reçues sur 100 publiées avec une période de 0,2 s, et la dernière est la plus récente), correspondance curseur et valeur (8 contrôles JS), navigateur : un périodogramme à 1000 ms se dessine environ une fois par seconde et le serveur est sollicité à 1 trame par seconde ; un widget lent ne ralentit pas un rapide sur la même source ; le curseur et le champ restent synchronisés et déplacent la période demandée au serveur.
+
+**La période n'influence pas le débit** — demandé par l'utilisateur ; interprété comme le débit de la séquence. Mesuré ([scripts/measure_refresh.py](../../scripts/measure_refresh.py)) : sans observateur 8 263 trames/s ; observé sans limite 8 061 (−2,4 %) ; observé avec une période de 5 s 8 087 (−2,1 %) : **0,3 % d'écart entre rapide et lent, dans le bruit** ; le coût d'environ 2 % est celui d'observer. À noter : des creux de 15 à 18 % sur un tour sur cinq environ, seulement pendant une observation (voir [taps.md](../guide/taps.md#coût-pour-la-séquence)). Cause non établie.
+
 ## Comment vérifier l'avancée (état à la fin de l'étape 3)
 
 1. **Tests** : `.venv/bin/python -m pytest` : tout passe (environ 2 minutes).

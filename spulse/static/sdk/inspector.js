@@ -4,7 +4,8 @@
  * remembered: reloading the page brings the layout back.
  */
 import { manifestRoles } from "./logic.js";
-import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource } from "./inspector-logic.js";
+import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource,
+  hasSlider, sliderPosition, sliderValue, SLIDER_STEPS } from "./inspector-logic.js";
 
 const CSS = `
 .sp-inspector{position:fixed;top:0;right:0;bottom:0;width:min(340px,100vw);box-sizing:border-box;overflow:auto;z-index:20;
@@ -23,6 +24,9 @@ const CSS = `
 .sp-inspector input[type=text],.sp-inspector input[type=number],.sp-inspector select,.sp-inspector textarea{width:100%;box-sizing:border-box;
   font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--sp-line);background:var(--sp-panel-2);color:var(--sp-text)}
 .sp-inspector textarea{font:11px ui-monospace,Menlo,monospace;min-height:56px;resize:vertical}
+.sp-inspector .slider{display:flex;align-items:center;gap:8px}
+.sp-inspector .slider input[type=range]{flex:1;min-width:0;accent-color:var(--sp-accent);margin:0}
+.sp-inspector .slider input[type=number]{width:84px;flex:none}
 .sp-inspector input.bad,.sp-inspector select.bad,.sp-inspector textarea.bad{border-color:var(--sp-bad)}
 .sp-inspector button{font:inherit;padding:5px 12px;border-radius:8px;border:1px solid var(--sp-line);background:var(--sp-panel-2);color:var(--sp-text);cursor:pointer}
 .sp-inspector button:hover{border-color:var(--sp-accent)}
@@ -95,18 +99,30 @@ export function createInspector({ sources, onChange, onClose = () => {} }) {
       input.value = value === undefined ? "" : value;
     }
     const err = h("div", { class: "err" });
+    // a number with both bounds also has a slider, in step with its field
+    let slider = null;
+    if (hasSlider(field)) {
+      slider = h("input", { type: "range", min: 0, max: SLIDER_STEPS, step: 1, "aria-label": `${field.label} (slider)` });
+      slider.value = sliderPosition(field, value ?? field.default);
+    }
     const commit = () => {
       const raw = field.kind === "boolean" ? input.checked : input.value;
       const r = readField(field, raw);
       input.classList.toggle("bad", !!r.error);
       err.textContent = r.error || "";
       if (r.error) return;  // keep what works; the field says what is wrong
+      if (slider) slider.value = sliderPosition(field, r.unset ? field.default : r.value);
       apply(withProp(current, field.key, r.unset ? undefined : r.value));
     };
     const soon = debounced(commit);
     input.addEventListener("input", () => (field.kind === "select" || field.kind === "boolean" ? commit() : soon()));
     input.addEventListener("change", () => soon.now());
-    row.append(input, err);
+    if (slider) {
+      slider.addEventListener("input", () => { input.value = sliderValue(field, +slider.value); commit(); });
+      const wrap = h("div", { class: "slider" });
+      wrap.append(slider, input);
+      row.append(wrap, err);
+    } else row.append(input, err);
     if (field.description) row.appendChild(h("div", { class: "desc" }, field.description));
     return row;
   }
