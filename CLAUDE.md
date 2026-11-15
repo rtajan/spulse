@@ -32,5 +32,5 @@ Code d'origine (dans un autre dépôt, à ne pas modifier) : `/Users/rtajan/work
 
 ## À vérifier avant de s'appuyer dessus
 
-- L'API de hook de StreamPU (pre/post sur une tâche) et son accès depuis Python.
+- ~~L'API de hook de StreamPU~~ : vérifiée le 15 novembre 2026, il n'existe pas de hook pre/post ; seul un module Python inséré dans le flux fonctionne (limites : GIL, pas d'ajout à chaud). Voir `docs/suivi/phase-2.md`.
 - Les règles de StreamPU pour découper un pipeline en étages et cloner les modules.

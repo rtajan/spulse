@@ -74,7 +74,9 @@ Layout produit par l'éditeur (ou écrit à la main) :
   {"type": "periodogram", "x": 3, "y": 10, "w": 9, "h": 6, "source": "tap:iq_raw", "props": {"nfft": 1024, "avg": 8}}]}
 ```
 
-**Les taps.** Un tap observe une socket par un hook `post` de la tâche, comme dans AFF3CT-Visio : la copie se fait sur le thread qui vient d'exécuter la tâche, sans modifier le graphe. Il s'installe après la construction de l'exécution, donc à la volée depuis l'interface (clic sur une socket du graphe, puis « observer »). Ordre de grandeur mesuré par AFF3CT-Analyzers : environ 0,2 µs par exécution pour une copie de 4 Kio. Un « collector » (module inséré dans le flux) reste possible quand l'observation doit apparaître dans le graphe. L'API de hook de StreamPU et son accès depuis Python sont à vérifier.
+**Les taps.** Un tap observe une socket par un hook `post` de la tâche, comme dans AFF3CT-Visio : la copie se fait sur le thread qui vient d'exécuter la tâche, sans modifier le graphe. Il s'installe après la construction de l'exécution, donc à la volée depuis l'interface (clic sur une socket du graphe, puis « observer »). Ordre de grandeur mesuré par AFF3CT-Analyzers : environ 0,2 µs par exécution pour une copie de 4 Kio. Un « collector » (module inséré dans le flux) reste possible quand l'observation doit apparaître dans le graphe.
+
+**Vérification faite le 15 novembre 2026 (StreamPU 1.0.3.post14, [suivi phase 2](suivi/phase-2.md)) : StreamPU n'expose aucun hook pre/post sur une tâche, ni en Python ni dans les en-têtes C++.** Seul le collector fonctionne aujourd'hui, en Python pur : un `Stateless` avec un codelet Python, branché sur une socket. Il coûte environ 0,2 µs par trame s'il ne fait rien et 2 µs s'il copie 8 Kio, mais il prend le GIL à chaque trame, ce qui le rend sensible aux autres threads Python. Il ne peut pas être ajouté à une séquence déjà construite. Un vrai hook C++ (proposé aux mainteneurs) lèverait ces limites.
 
 ## Modes d'exécution et points d'observation
 
@@ -255,7 +257,7 @@ Ces décisions sont à trancher avant la phase 0 ; le reste du plan n'en dépend
 - [x] Écrire le format de layout JSON et le manifeste de widget (JSON Schema) (phase 1 étape 1, [layout](guide/layout.md), [widgets](guide/widgets.md))
 - [ ] Prendre contact avec les mainteneurs de StreamPU
 - [ ] Prendre contact avec les auteurs d'AFF3CT-Analyzers
-- [ ] Vérifier l'API de hook de StreamPU et son accès depuis Python
+- [x] Vérifier l'API de hook de StreamPU et son accès depuis Python (pas de hook ; collector Python seul, voir ci-dessus)
 
 ## Sources
 
