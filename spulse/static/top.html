@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sequence tasks</title>
+<style>html,body{margin:0;min-height:100%;background:#f6f7f9}@media (prefers-color-scheme:dark){html,body{background:#0f1217}}</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="spulse.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  SPUlse.mountTop(document.getElementById("app"), {
+    server: location.origin,
+    theme: params.get("theme") || "auto",
+    mode: params.get("mode"),  // "compact" or "detail"; default: last choice
+    aggregate: params.get("agg"),  // groups: "sum" or "mean" durations; default: last choice
+  });
+</script>
+</body>
+</html>

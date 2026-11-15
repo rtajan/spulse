@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sequence monitor</title>
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--line:#e2e5ea;--text:#1b1f24;--muted:#69717d;--accent:#2f6fde}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f1217;--panel:#171b22;--line:#2a313c;--text:#e6e9ee;--muted:#8a94a3;--accent:#6aa0ff}}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:860px;margin:0 auto;padding:32px 16px}
+  h1{font-size:22px;margin:0 0 4px}
+  p{color:var(--muted);margin:0 0 20px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:28px}
+  a.card{display:block;padding:16px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:inherit;text-decoration:none}
+  a.card:hover{border-color:var(--accent)}
+  a.card b{display:block;font-size:15px;margin-bottom:4px}
+  a.card span{color:var(--muted);font-size:13px}
+  h2{font-size:15px;margin:0 0 8px}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto;font:12px/1.5 ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<main>
+  <h1>Sequence monitor</h1>
+  <p>StreamPU task statistics, continuously refreshed.</p>
+  <div class="cards">
+    <a class="card" href="graph"><b>Graph</b><span>Tasks and the data flow between them, colored by share of compute time.</span></a>
+    <a class="card" href="top"><b>Tasks (top)</b><span>Calls, avg/min/max durations and share of time of each task.</span></a>
+  </div>
+  <h2>Embed in another page</h2>
+  <pre id="snippet"></pre>
+  <h2>API JSON</h2>
+  <pre id="api"></pre>
+</main>
+<script>
+  const o = location.origin;
+  document.getElementById("snippet").textContent =
+`<script src="${o}/spulse.js"><\/script>
+<div id="graph" style="height:600px"></div>
+<div id="top"></div>
+<script>
+  SPUlse.mountGraph(document.getElementById("graph"));
+  SPUlse.mountTop(document.getElementById("top"));
+<\/script>
+
+<!-- or simply -->
+<iframe src="${o}/graph" style="width:100%;height:600px;border:0"></iframe>`;
+  document.getElementById("api").textContent =
+`GET ${o}/api/graph    tasks, links and raw dot
+GET ${o}/api/stats    latest sample (n_calls, avg/min/max_duration…)
+GET ${o}/api/history  latest samples
+GET ${o}/api/controls tunable parameters (sliders of the graph page)
+POST ${o}/api/controls {"name": ..., "value": ...}`;
+</script>
+</body>
+</html>

@@ -1,0 +1,455 @@
+import json
+import math
+import os
+import tempfile
+import threading
+import time
+import uuid
+from collections import deque
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from .dot_parser import parse_sequence_dot
+from .sources import SourceRegistry
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+class SequenceMonitor:
+    """Sample the task statistics of a StreamPU sequence and serve them over HTTP.
+
+    A background thread reads ``n_calls``, ``avg_duration``, ``min_duration``,
+    ``max_duration`` and ``total_duration`` of every task each ``period`` seconds.
+    A second thread serves:
+
+    - ``/graph``          the sequence graph,
+    - ``/top``            an htop-like view of the tasks,
+    - ``/api/graph``      the task-level graph as JSON (plus the raw dot),
+    - ``/api/stats``      the latest sample as JSON,
+    - ``/api/controls``   the controls (GET) and their update (POST ``{"name": ..., "value": ...}``),
+    - ``/api/info``       protocol version and WebSocket port,
+    - ``/api/sources``    the typed sources (see ``docs/guide/sources.md``),
+    - ``/spulse.js`` a script other pages can include to embed both views.
+
+    The same data is pushed over a WebSocket (``ws_port``, ``port + 1`` by default) to
+    the clients that subscribed to a source; pages fall back on HTTP polling if the
+    WebSocket is unavailable (``ws_port=False`` disables it, or the ``websockets``
+    package is missing).
+
+    Tasks must have ``stats = True`` for durations to be measured.
+
+    ``avg_duration``, the shares of time and the call rates are measured over the last
+    ``window`` seconds (one ``period`` by default), so they follow what the sequence is
+    doing now. They come from the differences of the cumulative counters of the tasks,
+    which are never reset: ``n_calls`` and the final ``show_stats`` stay exact. Only
+    ``min_duration`` / ``max_duration`` are since the start (``avg_duration_total`` is
+    the average since the start).
+
+    Modules listed in ``isolate`` form their own part: their share of time is computed
+    apart from the rest of the sequence. By default, modules exposing a ``fifo_level``
+    (a threaded ``Radio_USRP``) are isolated and the level of their FIFO is sampled.
+
+    Event rates (detected frames, frames with a correct CRC...) declared with ``add_rate``
+    are shown on both pages, measured over the same window.
+
+    Parameters of the running sequence can be tuned from the graph page: every control
+    declared with ``add_control`` is drawn as a slider.
+    """
+
+    def __init__(self, sequence, period=1.0, host="127.0.0.1", port=8050, history=120, isolate=None, window=None,
+                 ws_port=None):
+        self.sequence = sequence
+        self.period = period
+        self.host = host
+        self.port = port
+        self.window = period if window is None else window
+        self.ws_port = port + 1 if ws_port is None else ws_port
+        self.sources = SourceRegistry()
+        self._hub = None
+
+        self.tasks = list(sequence.get_tasks_per_threads()[0])
+        self._split_parts(isolate)
+        self.dot = self._export_dot()
+        self.graph = parse_sequence_dot(self.dot)
+        self._add_socket_types()
+        # Changes when the monitored process restarts: pages then reload the graph.
+        self.graph["id"] = uuid.uuid4().hex
+        self.sources.add("graph", "graph")
+        self.sources.add("task_stats", "task_stats", period=period)
+        self.sources.publish("graph", {**self.graph, "dot": self.dot, "period": period})
+        self._controls = {}
+        self._controls_lock = threading.Lock()
+        self._rates = []  # (name, label, counter) declared with add_rate
+
+        self._lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._history = deque(maxlen=history)
+        self._snapshot = None
+        self._raw = deque()  # (time, n_calls, total_duration) of the samples of the window
+        self._last_avg = {}  # latest windowed average of each task
+        self._t0 = None
+        self._sampler = threading.Thread(target=self._sample_loop, name="SequenceMonitor-sampler", daemon=True)
+        self._server = None
+        self._server_thread = None
+
+    @property
+    def url(self):
+        return f"http://{self.host}:{self.port}"
+
+    def add_control(self, name, value, min, max, step=1, label=None, unit="", on_change=None,
+                    live=True, hint=""):
+        """Declare a parameter the graph page can change with a slider.
+
+        ``on_change(value)`` is called from the HTTP thread with the new value, clamped to
+        ``[min, max]`` and aligned on ``step``. With ``live=False`` the page only sends the
+        value once the slider is released (for changes that are costly to apply); ``hint``
+        is shown next to the slider.
+        """
+        ctrl = {"name": name, "label": label or name, "unit": unit, "min": min, "max": max,
+                "step": step, "live": bool(live), "hint": hint}
+        ctrl["value"] = self._fit(ctrl, value)
+        with self._controls_lock:
+            self._controls[name] = (ctrl, on_change)
+        sid = f"control:{name}"
+        if not self.sources.has(sid):
+            self.sources.add(sid, "control", **{k: v for k, v in ctrl.items() if k != "value"})
+        self.sources.publish(sid, ctrl["value"])
+        return self
+
+    def add_rate(self, name, source, label=None):
+        """Show how many events per second ``source`` counts, e.g. detected frames.
+
+        ``source`` is a task (its ``n_calls`` is the counter) or a callable returning a
+        cumulative count. Declare the rates before ``start``.
+        """
+        # tasks are callable too: look for their counter first
+        counter = (lambda: source.n_calls) if hasattr(source, "n_calls") else source
+        self._rates.append((name, label or name, counter))
+        self.sources.add(f"scalar:{name}", "scalar", label=label or name, unit="/s")
+        return self
+
+    @staticmethod
+    def _fit(ctrl, value):
+        value = float(value)
+        if not math.isfinite(value):
+            raise ValueError("not a finite number")
+        lo, hi, step = ctrl["min"], ctrl["max"], ctrl["step"]
+        value = min(max(value, lo), hi)
+        if step:
+            value = min(lo + round((value - lo) / step) * step, hi)
+        if all(float(v).is_integer() for v in (lo, step or 1)):
+            return int(round(value))
+        return round(value, 9)
+
+    def controls(self):
+        with self._controls_lock:
+            return [dict(ctrl) for ctrl, _ in self._controls.values()]
+
+    def control_values(self):
+        with self._controls_lock:
+            return {name: ctrl["value"] for name, (ctrl, _) in self._controls.items()}
+
+    def set_control(self, name, value):
+        """Change a control (``KeyError`` if unknown) and return the value actually applied."""
+        with self._controls_lock:
+            ctrl, on_change = self._controls[name]
+            value = self._fit(ctrl, value)
+            if value != ctrl["value"]:
+                if on_change is not None:
+                    on_change(value)
+                ctrl["value"] = value
+                self.sources.publish(f"control:{name}", value)
+            return value
+
+    def _split_parts(self, isolate):
+        """Part 0 is the processing; every isolated module gets a part of its own."""
+        self.parts = [{"name": "Processing", "module": None}]
+        self._part_of = []
+        for tsk in self.tasks:
+            mdl = tsk.module
+            if isolate is None:
+                isolated = hasattr(mdl, "fifo_level")
+            else:
+                isolated = any(mdl is m for m in isolate)
+            part = 0
+            if isolated:
+                part = next((i for i, p in enumerate(self.parts) if p["module"] is mdl), None)
+                if part is None:
+                    part = len(self.parts)
+                    self.parts.append({"name": mdl.name, "module": mdl})
+            self._part_of.append(part)
+
+    def _add_socket_types(self):
+        """The dot has no socket types: read them from the tasks (graph ids index ``self.tasks``).
+
+        Also sums the size of the output sockets (all frames): only they own a buffer,
+        input and forward sockets point to the output they are bound to.
+        """
+        mem = 0
+        for t in self.graph["tasks"]:
+            if t["id"] >= len(self.tasks):
+                continue
+            by_name = {s.name: s for s in self.tasks[t["id"]].sockets}
+            for s in t["sockets"]:
+                sckt = by_name.get(s["name"])
+                if sckt is None:
+                    continue
+                n_frames = max(1, sckt.task.module.n_frames)
+                s.update({
+                    "dtype": sckt.dtype.name,
+                    "elmts": sckt.n_elmts // n_frames,  # per frame
+                    "bytes": sckt.n_elmts * sckt.dtype.size // n_frames,
+                    "n_frames": n_frames,
+                })
+                if s["dir"] == "out":
+                    mem += sckt.n_elmts * sckt.dtype.size
+        self.graph["socket_bytes"] = mem
+
+    def _export_dot(self):
+        fd, path = tempfile.mkstemp(suffix=".dot")
+        os.close(fd)
+        try:
+            self.sequence.export_dot(path)
+            return Path(path).read_text()
+        finally:
+            os.unlink(path)
+
+    def sample(self):
+        """Read the current statistics of every task (called by the sampler thread)."""
+        now = time.time()
+        n_calls = [tsk.n_calls for tsk in self.tasks]
+        # avg_duration divides by n_calls in integer nanoseconds: never read durations
+        # before the first call (SIGFPE on x86).
+        total = [tsk.total_duration if n else 0.0 for tsk, n in zip(self.tasks, n_calls)]
+
+        # Oldest sample of the window: the statistics are computed on what happened since.
+        counts = [counter() for _, _, counter in self._rates]
+        self._raw.append((now, n_calls, total, counts))
+        while len(self._raw) > 2 and now - self._raw[1][0] >= self.window:
+            self._raw.popleft()
+        t_ref, n_ref, total_ref, counts_ref = self._raw[0]
+        dt = now - t_ref
+
+        rates = []
+        for (name, label, _), count, ref in zip(self._rates, counts, counts_ref):
+            d_count = count - ref
+            if d_count < 0:  # the counter was reset meanwhile
+                d_count = count
+            rates.append({"name": name, "label": label, "total": count,
+                          "per_sec": d_count / dt if dt > 0 else 0.0})
+
+        tasks = []
+        for i, tsk in enumerate(self.tasks):
+            d_calls = n_calls[i] - n_ref[i]
+            d_total = total[i] - total_ref[i]
+            if dt <= 0 or d_calls < 0 or d_total < 0:  # first sample, or the task was reset meanwhile
+                d_calls, d_total = n_calls[i], total[i]
+            if d_calls > 0:
+                self._last_avg[i] = d_total / d_calls
+            tasks.append({
+                "id": i,
+                "n_calls": n_calls[i],
+                "calls_per_sec": d_calls / dt if dt > 0 else 0.0,
+                # a task not called during the window keeps its latest average
+                "avg_duration": self._last_avg.get(i, 0.0),
+                "avg_duration_total": tsk.avg_duration if n_calls[i] else 0.0,
+                "min_duration": tsk.min_duration if n_calls[i] else 0.0,
+                "max_duration": tsk.max_duration if n_calls[i] else 0.0,
+                "total_duration": total[i],
+                "window_duration": d_total,
+                "part": self._part_of[i],
+            })
+        totals = [0.0] * len(self.parts)      # since the start
+        w_totals = [0.0] * len(self.parts)    # over the window
+        for t in tasks:
+            totals[t["part"]] += t["total_duration"]
+            w_totals[t["part"]] += t["window_duration"]
+        for t in tasks:
+            w_total = w_totals[t["part"]]
+            t["share"] = t["window_duration"] / w_total if w_total else 0.0
+        all_total = sum(w_totals)
+        parts = []
+        for p, total, w_total in zip(self.parts, totals, w_totals):
+            mdl = p["module"]
+            fifo = None
+            if mdl is not None and hasattr(mdl, "fifo_level"):
+                fifo = {"level": mdl.fifo_level, "capacity": mdl.fifo_capacity}
+            parts.append({
+                "name": p["name"],
+                "isolated": mdl is not None,
+                "total_duration": total,
+                "thread_share": w_total / all_total if all_total else 0.0,
+                "fifo": fifo,
+            })
+        return {
+            "time": now,
+            "uptime": now - self._t0,
+            "period": self.period,
+            "window": dt,  # seconds the averages, shares and rates are measured on
+            "graph_id": self.graph["id"],
+            "running": not self.sequence.is_done(),
+            "total_duration": totals[0],  # processing only, isolated parts excluded
+            "parts": parts,
+            "rates": rates,
+            "tasks": tasks,
+        }
+
+    def _sample_loop(self):
+        while not self._stop_event.is_set():
+            snap = self.sample()
+            with self._lock:
+                self._snapshot = snap
+                self._history.append({"time": snap["time"],
+                                      "rates": [r["per_sec"] for r in snap["rates"]],
+                                      "avg_duration": [t["avg_duration"] for t in snap["tasks"]],
+                                      "calls_per_sec": [t["calls_per_sec"] for t in snap["tasks"]]})
+            self.sources.publish("task_stats", {**snap, "controls": self.controls()})
+            for r in snap["rates"]:
+                self.sources.publish(f"scalar:{r['name']}", r["per_sec"])
+            self._stop_event.wait(self.period)
+
+    def snapshot(self):
+        with self._lock:
+            return self._snapshot
+
+    def history(self):
+        with self._lock:
+            return list(self._history)
+
+    def start(self):
+        self._t0 = time.time()
+        self._sampler.start()
+        self._server = ThreadingHTTPServer((self.host, self.port), _make_handler(self))
+        self._server.daemon_threads = True
+        self._server_thread = threading.Thread(target=self._server.serve_forever,
+                                               name="SequenceMonitor-http", daemon=True)
+        self._server_thread.start()
+        self._start_ws()
+        print(f"Sequence monitor: {self.url}/graph  {self.url}/top")
+        return self
+
+    def _start_ws(self):
+        if self.ws_port is False:
+            self.ws_port = None
+            return
+        try:
+            from .ws import WebSocketHub
+        except ImportError:
+            self.ws_port = None
+            print("spulse: package 'websockets' not installed, pages poll over HTTP")
+            return
+        try:
+            self._hub = WebSocketHub(self.sources, self.host, self.ws_port, on_set=self._ws_set,
+                                     hello=lambda: {"graph_id": self.graph["id"]}).start()
+        except OSError as e:
+            self.ws_port = None
+            print(f"spulse: WebSocket unavailable ({e}), pages poll over HTTP")
+
+    def _ws_set(self, source, value):
+        kind, _, name = str(source).partition(":")
+        if kind != "control":
+            raise KeyError(source)
+        if isinstance(value, bool):
+            raise ValueError("not a number")
+        return self.set_control(name, value)
+
+    def stop(self):
+        self._stop_event.set()
+        if self._hub is not None:
+            self._hub.stop()
+        if self._server is not None:
+            self._server.shutdown()
+            self._server.server_close()
+        if self._sampler.is_alive():
+            self._sampler.join()
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, *exc):
+        self.stop()
+
+
+def _make_handler(monitor):
+    pages = {"/": "index.html", "/graph": "graph.html", "/top": "top.html"}
+
+    class Handler(SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
+
+        def log_message(self, *args):
+            pass
+
+        def guess_type(self, path):
+            # Pages embedding spulse.js may not declare a charset themselves.
+            ctype = super().guess_type(path)
+            return ctype + "; charset=utf-8" if ctype.startswith(("text/", "application/javascript")) else ctype
+
+        def end_headers(self):
+            # Allow any page (another site, a dashboard...) to fetch the API and embed the views.
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
+        def _json(self, payload, code=200):
+            body = json.dumps(payload).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def translate_path(self, path):
+            page = pages.get(urlparse(path).path)
+            return super().translate_path("/" + page if page else path)
+
+        def do_GET(self):
+            path = urlparse(self.path).path
+            if path == "/api/graph":
+                return self._json({**monitor.graph, "dot": monitor.dot, "period": monitor.period})
+            if path == "/api/info":
+                return self._json({"protocol": 1, "ws_port": monitor.ws_port})
+            if path == "/api/sources":
+                return self._json(monitor.sources.describe())
+            if path == "/api/stats":
+                snap = monitor.snapshot()
+                # controls are read now, not at sampling time: every page follows the sliders
+                return self._json(snap and {**snap, "controls": monitor.controls()})
+            if path == "/api/controls":
+                return self._json(monitor.controls())
+            if path == "/api/history":
+                return self._json(monitor.history())
+            return super().do_GET()
+
+        def do_OPTIONS(self):  # CORS preflight of the POST below
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def do_POST(self):
+            if urlparse(self.path).path != "/api/controls":
+                return self._json({"error": "not found"}, 404)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if not 0 < length <= 4096:
+                    raise ValueError("missing or oversized body")
+                req = json.loads(self.rfile.read(length))
+                name, value = req["name"], req["value"]
+                if isinstance(value, bool):
+                    raise ValueError("not a number")
+            except (ValueError, KeyError, TypeError) as e:
+                return self._json({"error": f"bad request: {e}"}, 400)
+            try:
+                monitor.set_control(name, value)
+            except KeyError:
+                return self._json({"error": f"unknown control: {name}"}, 404)
+            except (ValueError, TypeError) as e:
+                return self._json({"error": f"bad value: {e}"}, 400)
+            except Exception as e:  # raised by on_change
+                return self._json({"error": str(e)}, 500)
+            return self._json(monitor.controls())
+
+    return Handler

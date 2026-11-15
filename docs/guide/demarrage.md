@@ -1,0 +1,57 @@
+# Démarrage
+
+## Installer
+
+Depuis la racine du dépôt, dans un environnement virtuel :
+```
+python3.13 -m venv .venv
+.venv/bin/pip install -e ".[dev]"     # spulse, websockets, pytest
+```
+StreamPU n'est pas sur PyPI : il doit être installé dans le même environnement, ou rendu visible avec `STREAMPU_SITE=<site-packages d'un environnement qui l'a> scripts/setup-env.sh` (crée aussi `.venv`).
+Dépendance : `websockets` (installée avec le paquet). Sans elle, le Monitor fonctionne en HTTP seul. StreamPU doit être installé dans le même environnement.
+
+## Lancer le Monitor
+
+```python
+import spulse
+
+# seq : une spu.Sequence ; stats = True sur les tâches pour mesurer les durées
+for ltsk in seq.get_tasks_per_threads():
+    for tsk in ltsk:
+        tsk.stats = True
+        tsk.reset()
+
+monitor = spulse.SequenceMonitor(seq, period=1.0, port=8050)
+monitor.start()
+# ... exécuter la séquence ...
+monitor.stop()
+```
+`SequenceMonitor` s'utilise aussi comme gestionnaire de contexte (`with`). Exemple complet : [examples/monitor_streampu.py](../../examples/monitor_streampu.py) (StreamPU seul) ; `.venv/bin/python examples/monitor_streampu.py`.
+
+Ouvrir ensuite `http://127.0.0.1:8050/` : page d'accueil, `/graph` (graphe des tâches) et `/top` (tableau de type htop).
+
+## Paramètres de `SequenceMonitor`
+
+| Paramètre | Défaut | Rôle |
+| --- | --- | --- |
+| `period` | 1.0 | secondes entre deux échantillons |
+| `window` | `period` | fenêtre (s) des moyennes, parts de temps et débits |
+| `host`, `port` | 127.0.0.1, 8050 | adresse du serveur HTTP |
+| `ws_port` | `port + 1` | port du WebSocket ; `False` le désactive |
+| `history` | 120 | nombre d'échantillons gardés |
+| `isolate` | auto | modules comptés à part (par défaut ceux qui ont `fifo_level`) |
+
+## Contrôles et débits
+
+```python
+monitor.add_control("gain", 40, 0, 60, unit="dB", on_change=set_gain)   # curseur dans la page graphe
+monitor.add_rate("crc_ok", sink.send, label="CRC OK")                    # événements par seconde
+```
+Les deux se déclarent avant `start()` pour les débits. `on_change(valeur)` est appelé depuis le thread HTTP ; la valeur est bornée à `[min, max]` et alignée sur `step`.
+
+## Transport
+Les pages graphe et top reçoivent les statistiques par WebSocket. Si le port WebSocket est indisponible (occupé, `websockets` absent, pare-feu), elles interrogent `/api/stats` chaque période, comme avant, et se reconnectent toutes les 3 s. À distance, ouvrir aussi le port WebSocket. Voir le [protocole](protocole.md).
+
+## Remarques
+- Les durées moyennes, parts de temps et débits sont mesurés sur la fenêtre ; `min`/`max` sont depuis le démarrage.
+- Les compteurs des tâches ne sont jamais remis à zéro par le Monitor.
