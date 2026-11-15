@@ -6,9 +6,9 @@ Le plan complet (architecture, sources, widgets, modes Debug/Fast, plugins, feui
 
 ## Phase en cours
 
-Phase 1 : moteur de rendu et widgets P1. Layout JSON écrit à la main, API publique de widget (classe de base, manifeste), widgets graphe, top, contrôles, KPI, jauge et contrôle de séquence. Critère de passage : le dashboard ADSB est décrit en layout JSON. Suivi : `docs/suivi/phase-1.md`.
+Phase 2 : taps et widgets signal (P2). Taps par hook sur les tâches, ajoutés depuis le graphe, trames binaires ; périodogramme, waterfall, constellation, IQ temporel, tableau de socket. Critère de passage : validé sur 2 séquences non ADSB, surcoût du tap négligeable. Première action : vérifier l'API de hook de StreamPU depuis Python (voir « À vérifier »). Suivi : `docs/suivi/phase-2.md`.
 
-Phase 0 (extraction et socle) terminée le 15 novembre 2026 : le Monitor est porté dans `spulse/`, avec sources typées et WebSocket (`docs/suivi/phase-0.md`).
+Phases terminées : phase 0 (extraction et socle, 15 novembre 2026, `docs/suivi/phase-0.md`) ; phase 1 (moteur de rendu et widgets P1, 15 novembre 2026, `docs/suivi/phase-1.md`). Reste à confirmer sur la vraie radio USRP : le dashboard ADSB (`docs/guide/adsb.md`).
 
 Code d'origine (dans un autre dépôt, à ne pas modifier) : `/Users/rtajan/workspace/adsb/adsb/monitor/`
 - `monitor.py` : `SequenceMonitor` (échantillonnage des stats, contrôles, rates, serveur HTTP)

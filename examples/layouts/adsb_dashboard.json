@@ -4,15 +4,16 @@
   "title": "ADSB",
   "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
   "widgets": [
-    {"id": "run", "type": "sequence-control", "x": 0, "y": 0, "w": 3, "h": 2},
-    {"id": "k_detected", "type": "kpi", "x": 3, "y": 0, "w": 3, "h": 2, "title": "Trames détectées",
-     "source": "scalar:detected", "props": {"unit": "/s"}},
-    {"id": "k_crc", "type": "kpi", "x": 6, "y": 0, "w": 3, "h": 2, "title": "CRC OK",
-     "source": "scalar:crc_ok", "props": {"unit": "/s"}},
+    {"id": "detected", "type": "kpi", "x": 0, "y": 0, "w": 3, "h": 2, "source": "scalar:detected",
+     "props": {"unit": "/s", "digits": 1}},
+    {"id": "crc_ok", "type": "kpi", "x": 3, "y": 0, "w": 3, "h": 2, "source": "scalar:crc_ok",
+     "props": {"unit": "/s", "digits": 1}},
+    {"id": "fifo", "type": "gauge", "x": 6, "y": 0, "w": 3, "h": 2, "source": "scalar:fifo.radio_usrp",
+     "props": {"warn": 40, "alarm": 56}},
     {"id": "gain", "type": "slider", "x": 0, "y": 2, "w": 4, "h": 2, "source": "control:gain"},
     {"id": "threshold", "type": "slider", "x": 4, "y": 2, "w": 4, "h": 2, "source": "control:threshold"},
     {"id": "f", "type": "slider", "x": 8, "y": 2, "w": 4, "h": 2, "source": "control:F"},
-    {"id": "graph", "type": "graph", "x": 0, "y": 4, "w": 7, "h": 12},
-    {"id": "top", "type": "top", "x": 7, "y": 4, "w": 5, "h": 12}
+    {"id": "graph", "type": "graph", "x": 0, "y": 4, "w": 7, "h": 14},
+    {"id": "top", "type": "top", "x": 7, "y": 4, "w": 5, "h": 14}
   ]
 }

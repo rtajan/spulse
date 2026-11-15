@@ -1,6 +1,6 @@
 # Suivi — Phase 1 : moteur de rendu et widgets P1
 
-Critère de passage : le dashboard ADSB est décrit en layout JSON.
+**Phase terminée le 15 novembre 2026.** Critère de passage : le dashboard ADSB est décrit en layout JSON (atteint sur la chaîne ADSB sans radio, validé par l'utilisateur ; l'essai avec la vraie radio USRP reste à faire).
 
 | Étape | Statut | Résumé |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Critère de passage : le dashboard ADSB est décrit en layout JSON.
 | 3 · Graphe et top en widgets | Terminée (15 nov. 2026) | ports de `mountGraph` / `mountTop` sur l'API publique |
 | 4 · Contrôles, KPI, jauge | Terminée (15 nov. 2026) | slider, champ, toggle, select, bouton ; tuile + sparkline ; jauge |
 | 5 · Contrôle de séquence | Terminée (15 nov. 2026) | start/stop/pause, reset des stats |
-| 6 · Dashboard ADSB en layout JSON | À faire | critère de passage |
+| 6 · Dashboard ADSB en layout JSON | Terminée, validée par l'utilisateur (15 nov. 2026) | critère de passage atteint |
 
 Le découpage sera confirmé au début de chaque étape.
 
@@ -173,3 +173,33 @@ Pas de visuel à cette étape : ce sont des formats et leur validation.
 3. **Essayer** : ⏸ (« Frames » tombe à 0, l'état passe à Paused, le bouton devient ▶), ▶, ↺ (le compteur « Frames processed » du top repart de zéro), ■ puis ✓ rouge (état Stopped, boutons grisés). Ctrl+C dans le terminal pour quitter.
 4. **Deux onglets** : le bouton Pause d'un onglet met aussi l'autre à jour.
 5. **Dans votre script** : ajouter `run = monitor.add_run_control()` avant `start()` et remplacer la boucle par `while run.gate(): ...`.
+
+## Étape 6 · Dashboard ADSB en layout JSON (critère de passage)
+
+Critère : le dashboard ADSB est décrit en layout JSON.
+
+**Livrables**
+- [examples/layouts/adsb_dashboard.json](../../examples/layouts/adsb_dashboard.json) : 8 widgets (2 KPI, 1 jauge, 3 curseurs, graphe, top), sans code propre à l'ADSB.
+- [examples/adsb_dashboard_demo.py](../../examples/adsb_dashboard_demo.py) : ce layout sur la vraie chaîne de synchronisation ADSB, avec les mêmes déclarations que `app/adsb_radio.py` ; la radio est simulée.
+- [tests/test_adsb_dashboard.py](../../tests/test_adsb_dashboard.py) : test de bout en bout dans Chrome avec le Python de l'environnement ADSB.
+- Guide : [adsb.md](../guide/adsb.md) (correspondance widgets et sources, essai sans radio, usage avec la radio, limite).
+
+**Vérifié**
+- Dans Chrome (capture examinée) : les 8 widgets s'affichent, sans erreur ; graphe de 17 boîtes (44 tâches) et top de 17 lignes, identiques à `/graph` (17) et `/top` (17) pour la même chaîne ; KPI et jauge reçoivent des valeurs ; le curseur « Detection threshold » change le contrôle côté serveur (0,30 puis 0,55).
+- Régression ADSB (11 contrôles) et 31 tests : voir ci-dessous.
+
+**Non vérifié**
+- **La vraie radio USRP** : aucun matériel ici. Le layout n'a tourné qu'avec la radio simulée. Restent à confirmer avec `app/adsb_radio.py` : l'identifiant `scalar:fifo.radio_usrp` (déduit du nom de module vu dans `adsb_radio.dot`) et les seuils de la jauge (calés sur 64 trames).
+- Que `frame_sync.threshold` change bien le comportement (le curseur appelle le même `setattr` que `adsb_radio.py`, mais l'effet n'a pas été mesuré).
+- Le curseur « F » (redémarrage du récepteur) : simulé.
+
+**Écart avec la carte du plan** : le contrôle de séquence n'est pas dans ce dashboard (`adsb_radio.py` exécute la séquence par `SequenceRunner`, sans `gate()`) ; voir [adsb.md](../guide/adsb.md#limite--pas-de-contrôle-de-séquence-dans-ce-dashboard).
+
+## Comment vérifier l'avancée (état à la fin de l'étape 6, fin de la phase 1)
+
+1. **Tests** : `.venv/bin/python -m pytest` : 31 OK (environ 1 minute).
+2. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.
+3. **Voir le dashboard** : `PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py`, puis `http://127.0.0.1:8050/dashboard`. En haut : deux KPI avec leur courbe, la jauge de FIFO ; au milieu : trois curseurs ; en dessous : le graphe de la chaîne et le top.
+4. **Comparer** avec `http://127.0.0.1:8050/graph` et `/top` : mêmes boîtes, mêmes lignes.
+5. **Lire le layout** : [adsb_dashboard.json](../../examples/layouts/adsb_dashboard.json) : tout le dashboard tient dans ce fichier.
+6. **Avec la radio** : appliquer les deux changements de [adsb.md](../guide/adsb.md#l-utiliser-avec-la-vraie-radio) et ouvrir `/dashboard`. C'est la seule vérification qui manque pour clore le critère sur le vrai matériel.
