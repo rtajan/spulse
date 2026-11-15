@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spulse/schemas/manifest.schema.json",
+  "title": "Manifeste de widget SPUlse",
+  "description": "Déclaré par chaque widget (`static manifest`) : sources acceptées et propriétés.",
+  "type": "object",
+  "required": ["type", "label"],
+  "additionalProperties": false,
+  "properties": {
+    "type": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Nom unique, aussi nom du Web Component (`spulse-<type>`)."},
+    "label": {"type": "string", "description": "Nom affiché dans la palette."},
+    "description": {"type": "string"},
+    "apiVersion": {"type": "integer", "minimum": 1, "default": 1, "description": "Version de l'API de widget visée."},
+    "accepts": {
+      "type": "array",
+      "items": {"enum": ["graph", "task_stats", "scalar", "control", "vector", "complex_vector", "records"]},
+      "minItems": 1,
+      "description": "Raccourci pour un widget à une seule source : équivaut à `sources: {\"source\": {\"accepts\": [...]}}`."
+    },
+    "sources": {
+      "type": "object",
+      "description": "Rôles de source du widget.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["accepts"],
+        "additionalProperties": false,
+        "properties": {
+          "accepts": {
+            "type": "array",
+            "items": {"enum": ["graph", "task_stats", "scalar", "control", "vector", "complex_vector", "records"]},
+            "minItems": 1
+          },
+          "required": {"type": "boolean", "default": true},
+          "label": {"type": "string"}
+        }
+      }
+    },
+    "props": {"type": "object", "description": "JSON Schema (type object) des propriétés ; l'inspecteur de l'éditeur en est généré."},
+    "size": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "w": {"type": "integer", "minimum": 1}, "h": {"type": "integer", "minimum": 1},
+        "minW": {"type": "integer", "minimum": 1}, "minH": {"type": "integer", "minimum": 1}
+      },
+      "description": "Taille par défaut et minimale, en cases de grille."
+    }
+  },
+  "not": {"required": ["accepts", "sources"]}
+}

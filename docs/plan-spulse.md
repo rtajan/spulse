@@ -175,7 +175,7 @@ import { Widget } from "/spulse/sdk.js";
 export default class MaJauge extends Widget {
   static manifest = {
     type: "ma-jauge", label: "Ma jauge",
-    accepts: ["scalar"],                       // sources compatibles
+    accepts: ["scalar"],                       // sources compatibles (ou `sources: {rôle: {accepts}}` pour plusieurs entrées)
     props: { type: "object", properties: {     // JSON Schema → inspecteur
       max: { type: "number", default: 100 } } }
   };
@@ -252,7 +252,7 @@ Ces décisions sont à trancher avant la phase 0 ; le reste du plan n'en dépend
 - [ ] Choisir deux séquences de validation non ADSB (ex. une chaîne AFF3CT, un pipeline multi-étages, `example/monitor_toy.py`)
 - [x] Extraire `adsb/monitor` dans le nouveau paquet, sans changer le comportement (phase 0, terminée le 15 novembre 2026)
 - [ ] Définir le protocole : messages WebSocket JSON (fait, [protocole](guide/protocole.md)) et format des trames binaires (à faire avec les taps, phase 2)
-- [ ] Écrire le format de layout JSON et le manifeste de widget (JSON Schema)
+- [x] Écrire le format de layout JSON et le manifeste de widget (JSON Schema) (phase 1 étape 1, [layout](guide/layout.md), [widgets](guide/widgets.md))
 - [ ] Prendre contact avec les mainteneurs de StreamPU
 - [ ] Prendre contact avec les auteurs d'AFF3CT-Analyzers
 - [ ] Vérifier l'API de hook de StreamPU et son accès depuis Python
