@@ -5,7 +5,7 @@ Critère de passage : validé sur 2 séquences non ADSB, surcoût du tap néglig
 | Étape | Statut | Résumé |
 | --- | --- | --- |
 | 1 · API de hook de StreamPU depuis Python | Terminée (15 nov. 2026) | pas de hook ; collector Python déclaré d'avance retenu |
-| 2 · Taps et source `vector` / `complex_vector` | À faire | `spulse.tap(...)` avant la construction, anneau sans verrou, décimation dans le codelet, protocole des trames binaires |
+| 2 · Taps et source `vector` / `complex_vector` | Terminée (15 nov. 2026) | `spulse.tap(...)` avant la construction, anneau sans verrou, décimation dans le codelet, protocole des trames binaires |
 | 3 · Widgets signal | À faire | IQ temporel, tableau de socket, constellation, périodogramme, waterfall |
 | 4 · Activer un tap depuis le graphe | À faire | clic sur une socket qui a un tap déclaré, puis « observer » (activation à chaud) |
 | 5 · Validation sur 2 séquences non ADSB, mesure du surcoût | À faire | critère de passage |
@@ -49,9 +49,38 @@ Version de StreamPU examinée : `1.0.3.post14+g408afb689` (celle de l'environnem
 - L'effet d'un tap sur une radio USRP en temps réel.
 - La substitution d'un hook C++ : pas de code StreamPU modifié ici.
 
-## Comment vérifier l'avancée (état à la fin de l'étape 1)
 
-Pas de visuel à cette étape : c'est une vérification et une décision.
-1. **Lire** la section « Étape 1 » ci-dessus et la mise à jour du [plan](../plan-spulse.md#modes-dexécution-et-points-dobservation) (section « Les taps »).
-2. **Rejouer les mesures** : `.venv/bin/python scripts/tap_prototype.py base` puis `tap_noop` puis `tap_copy` (quelques secondes chacun) ; relever les « µs par trame ». Les valeurs dépendent de votre machine ; l'ordre de grandeur attendu est +0,2 µs (tap vide) et +2 µs (tap qui copie 8 Kio) par rapport à `base`.
-3. **Constater l'absence de hook** : `grep -rni "hook\|callback" /Users/rtajan/workspace/adsb/env/lib/python3.13/site-packages/streampu/include/streampu/Runtime` ne renvoie rien de pertinent (seulement `register_timer`).
+## Étape 2 · Taps et sources `vector` / `complex_vector`
+
+**Livrables**
+- [spulse/tap.py](../../spulse/tap.py) : `spulse.tap(socket, nom, every, max_elmts, complex, fps)` (module Python inséré dans le flux), `TapBuffer` (anneau de 4 trames sans verrou, une trame déchirée est écartée), `TapPump` (publie au plus `fps` trames par seconde).
+- [spulse/frames.py](../../spulse/frames.py) et [sdk/frames.js](../../spulse/static/sdk/frames.js) : format binaire des trames (en-tête de 32 octets, identifiant, charge `float32` alignée), encodeur et décodeur.
+- Transport : messages binaires WebSocket ; repli HTTP en `application/octet-stream` ; le registre de sources sait combien de clients regardent chaque source (`on_demand`) : un tap ne copie que s'il y a au moins un abonné (ou une page qui interroge en HTTP depuis moins de 5 s).
+- Monitor : `monitor.add_tap(tap)`, `GET /api/taps`.
+- `source-view` affiche une trame (taille, extrêmes, premières valeurs).
+- Exemple : taps `z` (vector) et `z_iq` (complex_vector) dans [monitor_streampu.py](../../examples/monitor_streampu.py) ; layout [taps.json](../../examples/layouts/taps.json).
+- Tests : [test_tap.py](../../tests/test_tap.py) (6 : format des trames, anneau, dont un essai où un écrivain remplit chaque trame d'une valeur unique et le lecteur ne doit jamais voir deux valeurs), [test_tap_sequence.py](../../tests/test_tap_sequence.py) (tap dans une vraie séquence : décimation, trames paires, I/Q), 2 de plus dans [test_ws.py](../../tests/test_ws.py) (binaire, demande), 1 test JS Python vers JavaScript, 2 tests navigateur (WebSocket et HTTP).
+- Guide : [taps.md](../guide/taps.md), [protocole.md](../guide/protocole.md) (trames binaires), [sources.md](../guide/sources.md), [api-http.md](../guide/api-http.md).
+
+**Vérifié**
+- Dans Chrome avec la séquence StreamPU : avant l'ouverture de la page, les taps comptent les trames mais ne copient rien (`captured` = 0) ; page ouverte, ils copient et publient (67 trames en quelques secondes, à 20 par seconde au plus) ; page fermée, ils s'arrêtent et `captured` ne bouge plus. Même comportement en repli HTTP, avec arrêt 5 s après la dernière requête (tests).
+- Le widget affiche « 512 elements » pour le vector et « 256 complex samples » pour le complex_vector, sans erreur de console.
+- Une trame encodée en Python est décodée à l'identique en JavaScript.
+- Le tap apparaît dans le graphe (« Tap z », tâche `observe`) ; sa durée moyenne affichée était d'environ 0,7 µs avec une copie toutes les 10 trames.
+- Données : sur `y = x + x`, toutes les valeurs reçues sont paires ; la décimation `every=4` copie 10 trames sur 40.
+
+**Non vérifié**
+- Le surcoût sur une séquence réelle face à un cahier des charges : c'est le critère de l'étape 5.
+- Sockets à plusieurs trames (refusées avec un message), pipelines multi-threads, tap sur la radio USRP.
+- Beaucoup de clients abonnés au même tap, ou de gros `max_elmts` (le débit réseau n'a pas été mesuré).
+- Les widgets de signal : ils arrivent à l'étape 3.
+
+**Limites connues** : le tap doit exister avant la construction de la séquence (pas d'ajout à chaud) ; il prend le GIL à chaque trame (voir l'étape 1).
+
+## Comment vérifier l'avancée (état à la fin de l'étape 2)
+
+1. **Tests** : `.venv/bin/python -m pytest` : tout passe (environ 1 minute 30).
+2. **Voir** : `.venv/bin/python examples/monitor_streampu.py --layout examples/layouts/taps.json`. Avant d'ouvrir la page : `curl http://127.0.0.1:8050/api/taps` montre `"enabled": false` et `"captured": 0`.
+3. **Ouvrir** `http://127.0.0.1:8050/dashboard` : deux cadres avec « 512 elements, frame #… » et « 256 complex samples, frame #… » qui changent, et dans le graphe deux tâches `Tap z` et `Tap z_iq`. Page ouverte, `/api/taps` montre `"enabled": true` et `captured` qui monte. Fermez l'onglet : en quelques secondes `enabled` redevient `false` et `captured` se fige.
+4. **Repli HTTP** : relancer avec `--no-ws` ; la page marche pareil, et le tap s'arrête environ 5 s après la fermeture.
+5. **Coût** : dans le graphe, la durée de `Tap z` (quelques centaines de nanosecondes), à comparer à la tâche voisine. Les mesures de l'étape 1 se rejouent avec `.venv/bin/python scripts/tap_prototype.py tap_copy`.

@@ -4,6 +4,8 @@
  * subscribing late gets the latest value at once.
  */
 
+import { decodeFrame } from "./frames.js";
+
 async function getJSON(url) {
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) throw new Error(r.status + " " + r.statusText);
@@ -50,6 +52,7 @@ export class Connection {
     try { ws = new WebSocket((u.protocol === "https:" ? "wss://" : "ws://") + u.hostname + ":" + this._port); }
     catch (e) { this._startPoll(); return; }
     this._ws = ws;
+    ws.binaryType = "arraybuffer";
     ws.onmessage = ev => this._message(ev);
     ws.onclose = () => {
       this._ws = null;
@@ -62,6 +65,10 @@ export class Connection {
   }
 
   _message(ev) {
+    if (typeof ev.data !== "string") {  // a frame of a vector source
+      try { const f = decodeFrame(ev.data); this._deliver(f.id, f.seq, f); } catch (e) { console.error(e); }
+      return;
+    }
     let m;
     try { m = JSON.parse(ev.data); } catch (e) { return; }
     if (m.op === "hello") {
@@ -94,8 +101,15 @@ export class Connection {
     const tick = async () => {
       for (const id of this._subs.keys()) {
         try {
-          const r = await getJSON(this.server + "/api/source?id=" + encodeURIComponent(id));
-          if (r.seq > 0) this._deliver(id, r.seq, r.data);
+          const res = await fetch(this.server + "/api/source?id=" + encodeURIComponent(id), { cache: "no-store" });
+          if (!res.ok) throw new Error(res.status + " " + res.statusText);
+          if ((res.headers.get("content-type") || "").startsWith("application/octet-stream")) {
+            const f = decodeFrame(await res.arrayBuffer());
+            this._deliver(id, f.seq, f);
+          } else {
+            const r = await res.json();
+            if (r.seq > 0) this._deliver(id, r.seq, r.data);
+          }
         } catch (e) { /* the server may be restarting */ }
       }
       if (this._pollTimer) this._pollTimer = setTimeout(tick, 1000);

@@ -1,0 +1,11 @@
+{
+  "$schema": "../../spulse/schemas/layout.schema.json",
+  "version": 1,
+  "title": "Taps",
+  "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
+  "widgets": [
+    {"id": "z", "type": "source-view", "title": "tap:z (vector)", "x": 0, "y": 0, "w": 6, "h": 4, "source": "tap:z"},
+    {"id": "z_iq", "type": "source-view", "title": "tap:z_iq (complex_vector)", "x": 6, "y": 0, "w": 6, "h": 4, "source": "tap:z_iq"},
+    {"id": "graph", "type": "graph", "x": 0, "y": 4, "w": 12, "h": 10}
+  ]
+}

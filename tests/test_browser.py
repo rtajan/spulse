@@ -178,3 +178,50 @@ def test_sequence_control_pauses_resets_and_stops(monitor_url):
     assert out == {"initial": "Running", "paused": "Paused", "pausedLabel": "Resume", "frozen": True, "resumed": "Running", "moving": True,
                    "reset": True, "confirm": "Confirm stop (final)", "stopped": "Stopped", "final": True,
                    "disabled": True, "errors": []}
+
+
+TAPS = ROOT / "examples" / "layouts" / "taps.json"
+TAP_CHECK = """
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  await wait(1200);
+  const text = [...document.querySelectorAll('spulse-source-view')].map(e => e.textContent);
+  return {
+    vector: text.some(t => t.includes('512 elements')),
+    complex: text.some(t => t.includes('256 complex samples')),
+    watching: (await (await fetch('/api/taps')).json()).map(t => [t.name, t.enabled]),
+    status: __spulse.conn.status,
+    errors: [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent),
+  };
+})()
+"""
+
+
+def taps_state(url):
+    return {t["name"]: t for t in json.loads(urllib.request.urlopen(url + "/api/taps", timeout=5).read())}
+
+
+@pytest.mark.parametrize("monitor_url", [["--layout", str(TAPS)]], indirect=True)
+def test_taps_copy_only_while_a_page_watches(monitor_url):
+    before = taps_state(monitor_url)
+    assert before["z"]["captured"] == 0 and not before["z"]["enabled"]      # nobody watches: nothing is copied
+    r, out = check_page(monitor_url, TAP_CHECK)
+    assert r.returncode == 0, r.stderr
+    assert out["vector"] and out["complex"] and out["errors"] == [] and out["status"] == "ws"
+    assert out["watching"] == [["z", True], ["z_iq", True]]                # the page subscribed: they copy
+    time.sleep(1.5)
+    after = taps_state(monitor_url)
+    assert after["z"]["captured"] > 0 and after["z"]["published"] > 0
+    assert not after["z"]["enabled"] and not after["z_iq"]["enabled"]       # the page is gone: they stop
+    captured = after["z"]["captured"]
+    time.sleep(1)
+    assert taps_state(monitor_url)["z"]["captured"] == captured
+
+
+@pytest.mark.parametrize("monitor_url", [["--layout", str(TAPS), "--no-ws"]], indirect=True)
+def test_taps_over_http_polling(monitor_url):
+    r, out = check_page(monitor_url, TAP_CHECK)
+    assert r.returncode == 0, r.stderr
+    assert out["vector"] and out["complex"] and out["errors"] == [] and out["status"] == "http"
+    time.sleep(7)  # a poll that stopped no longer counts as watching after 5 s
+    assert not taps_state(monitor_url)["z"]["enabled"]

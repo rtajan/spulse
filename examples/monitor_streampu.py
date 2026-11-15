@@ -29,6 +29,10 @@ z = spu.cast(y, spu.float32)
 w = spu.mul(z, z)
 sink.send(spu.cast(w, spu.int32), auto_exec=False)
 
+# Taps copy a socket for the pages (see docs/guide/taps.md). They must exist before the Sequence is built.
+tap_z = spulse.tap(z, "z", every=10, max_elmts=512)                    # the float32 socket as a vector
+tap_iq = spulse.tap(z, "z_iq", every=10, max_elmts=512, complex=True)  # the same socket as interleaved I and Q
+
 seq = spu.Sequence(spu._context_manager._opened_contexts[0]._firsts, 1)
 for ltsk in seq.get_tasks_per_threads():
     for tsk in ltsk:
@@ -60,6 +64,7 @@ monitor.add_control("enabled", 1, 0, 1, label="Compute", hint="off: keep looping
 monitor.add_control("batch", 1000, 1000, 4000, step=1000, label="Batch size", unit="frames", live=False,
                     on_change=lambda v: state.__setitem__("batch", v))
 monitor.add_control("burst", 0, 0, 1, label="Burst", momentary=True, on_change=lambda v: burst.set())
+monitor.add_tap(tap_z).add_tap(tap_iq)
 monitor.add_rate("frames", sink.send, label="Frames")
 monitor.add_scalar("duty", lambda: 100 * state["busy"] / state["wall"], label="Duty cycle", unit="%", min=0, max=100)
 run_control = monitor.add_run_control()

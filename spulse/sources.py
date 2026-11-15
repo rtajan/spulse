@@ -1,13 +1,13 @@
 """Typed sources: the only thing a widget subscribes to.
 
-A source has an id (``"task_stats"``, ``"control:gain"``, ``"scalar:crc_ok"``), a type
+A source has an id (``"task_stats"``, ``"control:gain"``, ``"scalar:crc_ok"``, ``"tap:iq"``), a type
 (see ``TYPES``), metadata describing it, and a latest value. Sources are state: a slow
 subscriber only needs the latest value, so values may be coalesced on the way out.
 """
 
 import threading
 
-TYPES = ("graph", "task_stats", "scalar", "control")
+TYPES = ("graph", "task_stats", "scalar", "control", "vector", "complex_vector")
 
 
 class Source:
@@ -32,6 +32,7 @@ class SourceRegistry:
         self._lock = threading.Lock()
         self._sources = {}
         self._listeners = []
+        self._demand_handlers = []
 
     def add(self, id, type, **meta):
         with self._lock:
@@ -67,6 +68,20 @@ class SourceRegistry:
             listeners = list(self._listeners)
         for fn in listeners:
             fn(id, seq, value)
+
+    def on_demand(self, fn):
+        """Call ``fn(id, n)`` when the number of subscribers of a source changes (from the transport's thread).
+
+        Lets a producer work only while someone watches (taps).
+        """
+        with self._lock:
+            self._demand_handlers.append(fn)
+
+    def set_demand(self, id, n):
+        with self._lock:
+            handlers = list(self._demand_handlers)
+        for fn in handlers:
+            fn(id, n)
 
     def listen(self, fn):
         """Call ``fn(id, seq, value)`` on every publication, from the publishing thread.

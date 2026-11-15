@@ -14,6 +14,7 @@ from .dot_parser import parse_sequence_dot
 from .layout import check_layout, load_layout
 from .runcontrol import PAUSED, RUNNING, STOPPED, RunControl
 from .sources import SourceRegistry
+from .tap import TapPump
 
 STATIC_DIR = Path(__file__).parent / "static"
 DEFAULT_LAYOUT = Path(__file__).parent / "layouts" / "default.json"
@@ -98,6 +99,11 @@ class SequenceMonitor:
         self._rates = []  # (name, label, counter) declared with add_rate
         self._scalars = []  # (name, read) declared with add_scalar
         self.run_control = None
+        self._taps = {}   # source id -> Tap
+        self._tap_pump = None
+        self._http_demand = {}  # source id -> time of the last HTTP poll
+        self._ws_demand = {}    # source id -> number of WebSocket subscribers
+        self.sources.on_demand(self._on_demand)
         self._declare_fifo_scalars()
 
         self._lock = threading.Lock()
@@ -148,6 +154,30 @@ class SequenceMonitor:
         self._rates.append((name, label or name, counter))
         self.sources.add(f"scalar:{name}", "scalar", label=label or name, unit="/s")
         return self
+
+    def add_tap(self, tap):
+        """Publish a tap (``spulse.Tap``, created before the sequence was built) as a ``vector`` or
+        ``complex_vector`` source ``tap:<name>``. It copies frames only while a page subscribes
+        to it. Declare it before ``start``."""
+        self.sources.add(tap.id, tap.type, **tap.describe())
+        self._taps[tap.id] = tap
+        return self
+
+    def taps(self):
+        """State of the taps: name, whether they copy, frames seen and copied, frames published."""
+        return [{"name": t.name, "enabled": t.enabled, "calls": t.calls, "captured": t.captured, "published": t.seq,
+                 **t.describe()} for t in self._taps.values()]
+
+    def _on_demand(self, source_id, n):
+        self._ws_demand[source_id] = n
+        self._refresh_tap(source_id)
+
+    def _refresh_tap(self, source_id):
+        """A tap copies while a WebSocket client subscribes to it or a page polled it in the last 5 s."""
+        tap = self._taps.get(source_id)
+        if tap is not None:
+            tap.enabled = (self._ws_demand.get(source_id, 0) > 0
+                           or time.monotonic() - self._http_demand.get(source_id, -1e9) < 5.0)
 
     def add_run_control(self):
         """Let the pages start, pause and stop the sequence and reset its statistics.
@@ -413,7 +443,10 @@ class SequenceMonitor:
                                                name="SequenceMonitor-http", daemon=True)
         self._server_thread.start()
         self._start_ws()
-        print(f"Sequence monitor: {self.url}/graph  {self.url}/top")
+        if self._taps:
+            self._tap_pump = TapPump(self.sources, list(self._taps.values()), refresh=self._refresh_tap)
+            self._tap_pump.start()
+        print(f"Sequence monitor: {self.url}/dashboard  {self.url}/graph  {self.url}/top")
         return self
 
     def _start_ws(self):
@@ -443,6 +476,8 @@ class SequenceMonitor:
 
     def stop(self):
         self._stop_event.set()
+        if self._tap_pump is not None:
+            self._tap_pump.stop()
         if self._hub is not None:
             self._hub.stop()
         if self._server is not None:
@@ -506,7 +541,20 @@ def _make_handler(monitor):
                 if not monitor.sources.has(sid):
                     return self._json({"error": f"unknown source: {sid}"}, 404)
                 last = monitor.sources.latest(sid)
+                if sid in monitor._taps:  # polling counts as watching for a few seconds
+                    monitor._http_demand[sid] = time.monotonic()
+                    monitor._refresh_tap(sid)
+                if last and isinstance(last[1], (bytes, bytearray)):  # a frame: same bytes as on the WebSocket
+                    body = bytes(last[1])
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("X-Spulse-Seq", str(last[0]))
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    return self.wfile.write(body)
                 return self._json({"id": sid, "seq": last[0] if last else 0, "data": last[1] if last else None})
+            if path == "/api/taps":
+                return self._json(monitor.taps())
             if path == "/api/info":
                 return self._json({"protocol": 1, "ws_port": monitor.ws_port})
             if path == "/api/sources":

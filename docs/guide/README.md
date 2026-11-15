@@ -8,9 +8,10 @@ Documentation utilisateur, alimentée à chaque étape du projet. Pour l'archite
 | [Le dashboard ADSB](adsb.md) | l'exemple complet : layout, sources, essai sans radio, usage avec la radio |
 | [Format de layout](layout.md) | décrire une page en JSON |
 | [Widgets et manifeste](widgets.md) | ce que déclare un widget |
+| [Taps](taps.md) | copier une socket pour l'afficher |
 | [Sources typées](sources.md) | le modèle de données : graph, task_stats, control, scalar |
 | [Protocole WebSocket](protocole.md) | messages et trames |
 | [API HTTP](api-http.md) | endpoints du serveur |
 | [Intégrer les vues](integration.md) | `SPUlse.mountGraph` / `mountTop` dans une autre page |
 
-État : phase 1, étape 6. Le moteur de rendu lit un layout et affiche des widgets sur `/dashboard` ; les widgets intégrés sont `graph`, `top`, les contrôles (`slider`, `field`, `toggle`, `select`, `button`), les grandeurs (`kpi`, `gauge`), le contrôle de séquence (`sequence-control`) et `source-view`. Le Monitor publie ses données comme des sources typées, servies en WebSocket.
+État : phase 2, étape 2 (taps). Le moteur de rendu lit un layout et affiche des widgets sur `/dashboard` ; les widgets intégrés sont `graph`, `top`, les contrôles (`slider`, `field`, `toggle`, `select`, `button`), les grandeurs (`kpi`, `gauge`), le contrôle de séquence (`sequence-control`) et `source-view`. Le Monitor publie ses données comme des sources typées, servies en WebSocket.

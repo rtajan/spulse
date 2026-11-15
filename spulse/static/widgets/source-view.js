@@ -1,4 +1,5 @@
 import { Widget, registerWidget } from "../sdk/widget.js";
+import { describeFrame } from "../sdk/frames.js";
 
 /** Shows the latest value of any source as JSON: to look at what a source publishes. */
 export class SourceView extends Widget {
@@ -25,7 +26,9 @@ export class SourceView extends Widget {
   render() {
     const role = this.bindings.source;
     if (!role) { this.pre.textContent = "(no source)"; return; }
-    let text = this.value === undefined ? "(waiting for a value)" : JSON.stringify(this.value, null, 1);
+    let text = this.value === undefined ? "(waiting for a value)"
+      : this.value.data instanceof Float32Array ? describeFrame(this.value)  // a frame of a vector source
+      : JSON.stringify(this.value, null, 1);
     if (text.length > this.props.maxChars) text = text.slice(0, this.props.maxChars) + "\n…";
     this.pre.textContent = this.bindings.source + "\n" + text;
   }

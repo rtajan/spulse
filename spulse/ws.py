@@ -92,6 +92,12 @@ class WebSocketHub:
         finally:
             writer.cancel()
             self._clients.pop(ws, None)
+            self._demand(client.subs)
+
+    def _demand(self, ids):
+        """Tell the registry how many clients watch each of ``ids`` (producers may sleep at zero)."""
+        for i in ids:
+            self.registry.set_demand(i, sum(1 for c in self._clients.values() if i in c.subs))
 
     async def _request(self, client, text):
         try:
@@ -115,6 +121,7 @@ class WebSocketHub:
                         client.push(i, *last)
                 else:
                     client.subs.discard(i)
+            self._demand(ids)
             return client.reply({"op": "ack", "id": rid, "ok": True})
         if op == "set":
             if self._on_set is None:
@@ -157,6 +164,9 @@ class _Client:
                 for text in replies:
                     await self.ws.send(text)
                 for id, (seq, value) in latest.items():
-                    await self.ws.send(json.dumps({"op": "data", "source": id, "seq": seq, "data": value}))
+                    if isinstance(value, (bytes, bytearray)):  # a frame of a vector source: sent as is, binary
+                        await self.ws.send(bytes(value))
+                    else:
+                        await self.ws.send(json.dumps({"op": "data", "source": id, "seq": seq, "data": value}))
         except Exception:
             pass  # connection closed: the handler cleans up

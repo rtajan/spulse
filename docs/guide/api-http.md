@@ -9,8 +9,9 @@ Serveur du `SequenceMonitor`. CORS ouvert (`*`), pas de cache.
 | GET | `/api/graph` | graphe des tâches (`tasks`, `edges`, `subsequences`, `socket_bytes`, `id`, `dot`, `period`) |
 | GET | `/dashboard` | la page décrite par le [layout](layout.md) |
 | GET | `/api/layout` | le layout affiché par `/dashboard` |
-| GET | `/api/source?id=<source>` | `{id, seq, data}` : dernière valeur d'une source (404 si inconnue ; `seq` 0 et `data` null avant la première) |
+| GET | `/api/source?id=<source>` | `{id, seq, data}` : dernière valeur d'une source (404 si inconnue ; `seq` 0 et `data` null avant la première) ; pour un tap, la trame binaire (`application/octet-stream`, en-tête `X-Spulse-Seq`) |
 | GET | `/spulse/...` | modules du SDK (`/spulse/sdk/engine.js`, `/spulse/sdk/widget.js`) et widgets |
+| GET | `/api/taps` | état des [taps](taps.md) : `enabled`, `calls`, `captured`, `published` |
 | GET | `/api/info` | `{"protocol": 1, "ws_port": <port ou null>}` |
 | GET | `/api/sources` | description des [sources typées](sources.md) |
 | GET | `/api/stats` | dernier échantillon + `controls` (`null` avant le premier échantillon) |

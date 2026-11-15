@@ -1,6 +1,7 @@
 import asyncio
 import json
 import socket
+import time
 
 import pytest
 
@@ -93,3 +94,42 @@ def test_set_and_errors(env):
         await ws.send("garbage")
         assert (await recv(ws))["error"] == "bad request"
     env.run(c)
+
+
+def test_binary_frames_and_demand(env):
+    """A vector source publishes bytes: they reach the client as one binary message, unchanged.
+    The registry is told when the number of subscribers changes."""
+    import numpy as np
+    from spulse import frames
+
+    env.reg.add("tap:v", "vector")
+    demand = []
+    env.reg.on_demand(lambda sid, n: demand.append((sid, n)))
+    msg = frames.encode("tap:v", frames.VECTOR, 1, 5, 1.0, np.arange(6, dtype=np.float32))
+
+    async def c(ws):
+        await recv(ws)
+        await ws.send(json.dumps({"op": "subscribe", "sources": ["tap:v"], "id": 1}))
+        await recv(ws)
+        env.reg.publish("tap:v", msg)
+        got = await asyncio.wait_for(ws.recv(), 3)
+        assert isinstance(got, bytes) and got == msg
+        await ws.send(json.dumps({"op": "unsubscribe", "sources": ["tap:v"], "id": 2}))
+        await recv(ws)
+    env.run(c)
+    time.sleep(0.2)
+    assert demand[0] == ("tap:v", 1) and demand[-1] == ("tap:v", 0)
+
+
+def test_demand_drops_to_zero_when_a_client_leaves(env):
+    env.reg.add("tap:w", "vector")
+    demand = []
+    env.reg.on_demand(lambda sid, n: demand.append((sid, n)))
+
+    async def c(ws):
+        await recv(ws)
+        await ws.send(json.dumps({"op": "subscribe", "sources": ["tap:w"], "id": 1}))
+        await recv(ws)
+    env.run(c)  # the connection closes without unsubscribing
+    time.sleep(0.3)
+    assert demand[-1] == ("tap:w", 0)

@@ -27,9 +27,30 @@ Les messages texte sont du JSON, un objet par trame, avec un champ `op`.
 
 `id` est facultatif et renvoyé tel quel dans la réponse, pour associer requête et réponse. Une valeur booléenne est refusée pour un contrôle.
 
-## Trames binaires (réservées)
+## Trames binaires
 
-Elles transporteront les `vector` / `complex_vector` de la phase 2 (`Float32Array`). Le format sera défini avec les taps ; le client ne doit pas en envoyer (elles sont ignorées).
+Les sources de type `vector` et `complex_vector` (les [taps](taps.md)) envoient chaque trame dans **un message binaire** WebSocket. Il n'y a pas d'enveloppe JSON : l'en-tête de la trame porte l'identifiant de la source. Little-endian :
+
+| Offset | Taille | Champ |
+| --- | --- | --- |
+| 0 | 4 | `SPV1` (magic) |
+| 4 | 1 | type : 1 `vector`, 2 `complex_vector` |
+| 5 | 1 | drapeaux (0) |
+| 6 | 2 | longueur de l'identifiant de source, en octets |
+| 8 | 4 | `seq` : trames publiées par le tap |
+| 12 | 4 | `n` : éléments (vector) ou échantillons complexes (complex_vector) |
+| 16 | 8 | `frame` : indice de la trame dans le flux de la socket |
+| 24 | 8 | `time` : heure de capture, secondes Unix, flottant 64 bits |
+| 32 | L | identifiant de source, UTF-8, complété par des zéros jusqu'à un multiple de 8 |
+| 32+L (aligné) | 4 m | charge utile `float32` : m = n (vector) ou 2 n (complex_vector, I puis Q entrelacés) |
+
+L'en-tête fait un multiple de 8 octets : la charge utile est alignée pour un `Float32Array`. Les valeurs sont toujours en `float32` (les entiers sont convertis). Le format est défini dans [spulse/frames.py](../../spulse/frames.py) (Python) et [spulse/static/sdk/frames.js](../../spulse/static/sdk/frames.js) (`decodeFrame`) ; un test envoie une trame de l'un à l'autre.
+
+Comme pour les autres sources, un client lent ne reçoit que la dernière trame. À l'abonnement, la dernière trame connue est envoyée. Le client n'envoie jamais de trame binaire (elles sont ignorées).
+
+**Demande** : le serveur sait combien de clients sont abonnés à chaque source ; un tap ne copie que lorsqu'il y en a au moins un.
+
+**Repli HTTP** : `GET /api/source?id=tap:<nom>` renvoie la dernière trame en `application/octet-stream`, avec le même format, et l'en-tête `X-Spulse-Seq`.
 
 ## Exemple
 
