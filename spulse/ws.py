@@ -11,6 +11,11 @@ import threading
 
 PROTOCOL = 1
 
+try:
+    from websockets.exceptions import ConnectionClosed
+except ImportError:  # the hub cannot start without websockets: see monitor._start_ws
+    ConnectionClosed = Exception
+
 
 class WebSocketHub:
     def __init__(self, registry, host, port, on_set=None, hello=None):
@@ -77,10 +82,13 @@ class WebSocketHub:
         try:
             await ws.send(json.dumps({"op": "hello", "protocol": PROTOCOL,
                                       "sources": self.registry.describe(), **self._hello()}))
-            async for msg in ws:
-                if isinstance(msg, bytes):
-                    continue  # binary frames are server to client only
-                await self._request(client, msg)
+            try:
+                async for msg in ws:
+                    if isinstance(msg, bytes):
+                        continue  # binary frames are server to client only
+                    await self._request(client, msg)
+            except ConnectionClosed:
+                pass  # the client left without a close frame (closed tab, network)
         finally:
             writer.cancel()
             self._clients.pop(ws, None)

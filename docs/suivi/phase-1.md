@@ -5,7 +5,7 @@ Critère de passage : le dashboard ADSB est décrit en layout JSON.
 | Étape | Statut | Résumé |
 | --- | --- | --- |
 | 1 · Format de layout et manifeste de widget | Terminée (15 nov. 2026) | schémas JSON, validation Python, exemples, guide |
-| 2 · Classe de base `Widget` et moteur de rendu | À faire | lit un layout, place les widgets, abonne aux sources |
+| 2 · Classe de base `Widget` et moteur de rendu | Terminée (15 nov. 2026) | lit un layout, place les widgets, abonne aux sources |
 | 3 · Graphe et top en widgets | À faire | ports de `mountGraph` / `mountTop` sur l'API publique |
 | 4 · Contrôles, KPI, jauge | À faire | slider, champ, toggle, select, bouton ; tuile + sparkline ; jauge |
 | 5 · Contrôle de séquence | À faire | start/stop/pause, reset des stats |
@@ -38,3 +38,35 @@ Pas de visuel à cette étape : ce sont des formats et leur validation.
 2. **Lire** : [docs/guide/layout.md](../guide/layout.md) puis [docs/guide/widgets.md](../guide/widgets.md), et ouvrir [examples/layouts/adsb_dashboard.json](../../examples/layouts/adsb_dashboard.json). Dans VS Code, l'autocomplétion du `$schema` doit proposer les champs.
 3. **Valider à la main** : `.venv/bin/python -c "import spulse; print(len(spulse.load_layout('examples/layouts/adsb_dashboard.json')['widgets']), 'widgets')"` affiche `8 widgets`.
 4. **Casser un layout** : dans une copie, mettre deux widgets au même endroit ; `load_layout` doit lever une `ValueError` qui dit lequel chevauche lequel.
+
+## Étape 2 · Classe de base `Widget` et moteur de rendu
+
+**Livrables**
+- SDK dans [spulse/static/sdk/](../../spulse/static/sdk/) : `logic.js` (manifestes, liaison des sources, propriétés ; sans DOM), `connection.js` (une connexion WebSocket partagée, repli HTTP, valeurs en cache, `set`), `widget.js` (classe `Widget`, `registerWidget`), `engine.js` (`mount` : lit le layout, place les widgets sur la grille CSS, lie les sources, isole les erreurs).
+- Premier widget intégré : [source-view](../../spulse/static/widgets/source-view.js) (valeur brute d'une source), écrit avec l'API publique.
+- Page [/dashboard](../../spulse/static/dashboard.html), layout par défaut [spulse/layouts/default.json](../../spulse/layouts/default.json).
+- Serveur : paramètre `layout=` de `SequenceMonitor` (chemin ou dict, validé), `GET /api/layout`, `GET /api/source?id=`, préfixe `/spulse/` pour les modules.
+- Correctif : le serveur WebSocket loguait une exception quand un client partait sans trame de fermeture (onglet fermé) ; ignoré proprement.
+- Outils : [scripts/browser_check.py](../../scripts/browser_check.py) (ouvre une page dans Chrome sans fenêtre, affiche le texte, les erreurs de console, une capture) ; options `--layout`, `--port`, `--no-ws` de [examples/monitor_streampu.py](../../examples/monitor_streampu.py).
+- Tests : [tests/js/logic_test.mjs](../../tests/js/logic_test.mjs) via [tests/test_js.py](../../tests/test_js.py) (25 contrôles de la logique JS, exécutés par JavaScriptCore), [tests/test_browser.py](../../tests/test_browser.py) (séquence réelle + Chrome : WebSocket puis repli HTTP).
+- Guide : [widgets.md](../guide/widgets.md) (écrire un widget), [layout.md](../guide/layout.md) (afficher un layout), [api-http.md](../guide/api-http.md).
+
+**Vérifié**
+- 18 tests passent, dont les deux de bout en bout dans Chrome : page affichée, valeurs reçues, aucune erreur de console, statut `ws` puis `http` quand le WebSocket est désactivé.
+- Layout volontairement faux (type inconnu, source inconnue, propriété inconnue ou hors bornes, source omise ambiguë) : chaque erreur s'affiche dans le cadre du widget, le widget valide reste affiché (capture examinée).
+- Régression ADSB : 11 contrôles sur 11 toujours OK ; `/graph` et `/top` s'affichent dans Chrome avec les stats en WebSocket (rattrape le point « rendu navigateur » de la phase 0).
+
+**Non vérifié**
+- Thème sombre du tableau de bord (variables définies, pas de capture examinée).
+- Reconnexion après redémarrage du serveur (code écrit : rechargement de la page si l'identifiant du graphe change ; non testé).
+- Un widget qui lève une exception dans `render` (le code l'attrape ; pas de test).
+- Safari et Firefox (seul Chrome est utilisé).
+
+## Comment vérifier l'avancée (état à la fin de l'étape 2)
+
+1. **Tests** : `.venv/bin/python -m pytest` : 18 OK (les 2 tests de navigateur demandent Chrome dans `/Applications`, sinon ils sont ignorés).
+2. **Voir la page** : `.venv/bin/python examples/monitor_streampu.py`, puis ouvrir `http://127.0.0.1:8050/dashboard`. Deux cadres, `task_stats` et `graph`, avec le JSON qui se met à jour chaque seconde.
+3. **Voir les erreurs** : écrire un layout avec un type inconnu (`"type": "nope"`), une source inexistante, une propriété fausse (`"props": {"maxChars": 5}`) ; `.venv/bin/python examples/monitor_streampu.py --layout mon_layout.json`. Chaque cadre fautif affiche son message en rouge, les autres restent affichés.
+4. **Voir le repli** : `.venv/bin/python examples/monitor_streampu.py --no-ws` ; la page marche pareil. Dans la console du navigateur : `__spulse.conn.status` vaut `"http"` (ou `"ws"` avec le WebSocket).
+5. **Contrôle automatique sans ouvrir de navigateur** : `.venv/bin/python scripts/browser_check.py http://127.0.0.1:8050/dashboard --screenshot /tmp/page.png` (serveur lancé) : affiche le texte de la page et la capture.
+6. **Régression ADSB** : `/Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py` : 11 OK.

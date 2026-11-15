@@ -87,7 +87,7 @@ Critère de passage de la phase : le Monitor ADSB tourne sur le nouveau socle sa
 - `dot_parser.py` identique à l'original ; `monitor.py` ne diffère que par les sources, le WebSocket et les endpoints `/api/info` et `/api/sources`.
 
 **Non vérifié**
-- **Le rendu dans un navigateur** : c'est ce qui reste pour clore la phase (voir plus bas). Les contrôles ci-dessus prouvent que le code servi est le même, pas que l'affichage l'est.
+- **Le rendu dans un navigateur** (rattrapé le 15 nov. 2026, phase 1 étape 2 : `/graph` et `/top` rendus par Chrome avec stats poussées en WebSocket, sans erreur de console) : c'était ce qui restait pour clore la phase (voir plus bas). Les contrôles ci-dessus prouvent que le code servi est le même, pas que l'affichage l'est.
 - `add_control` et `add_rate` avec l'ADSB complet (`app/adsb_radio.py`, qui demande une radio USRP) : couverts seulement par les toys.
 
 ## Comment vérifier l'avancée (état à la fin de l'étape 3)

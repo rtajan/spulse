@@ -47,7 +47,15 @@ Les identifiants de source sont ceux de [sources.md](sources.md) : `task_stats`,
 - **Source incompatible** : une source dont le type n'est pas dans `accepts` du manifeste est refusée à l'affichage, dans le cadre du widget, sans casser la page.
 - Un `props` inconnu du schéma du widget est signalé, pas ignoré.
 
-Les deux dernières règles, et la résolution des sources omises, sont appliquées par le moteur de rendu (phase 1, étape 2). Ce qui est déjà vérifié en Python : structure, grille, chevauchements, identifiants uniques.
+Ces règles sont appliquées par le moteur de rendu : le message d'erreur s'affiche dans le cadre du widget fautif, les autres widgets restent affichés. La structure, la grille, les chevauchements et les identifiants sont aussi contrôlés côté Python au démarrage (`SequenceMonitor` refuse un layout invalide).
+
+## Afficher un layout
+
+```python
+monitor = spulse.SequenceMonitor(seq, layout="mon_layout.json")   # chemin ou dict ; défaut : layout du paquet
+monitor.start()
+```
+puis ouvrir `http://127.0.0.1:8050/dashboard`. Le layout est servi par `GET /api/layout`. `?theme=light` ou `?theme=dark` force le thème. Pour un widget fautif, l'erreur s'affiche dans son cadre en rouge ; si le serveur redémarre, la page se recharge seule.
 
 ## Vérifier un layout
 

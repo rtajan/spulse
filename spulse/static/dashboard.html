@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPUlse</title>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+  import { mount } from "/spulse/sdk/engine.js";
+  const params = new URLSearchParams(location.search);
+  mount(document.getElementById("app"), { theme: params.get("theme") })
+    .then(h => { window.__spulse = h; })
+    .catch(e => { document.getElementById("app").textContent = "SPUlse: " + e.message; });
+</script>
+</body>
+</html>

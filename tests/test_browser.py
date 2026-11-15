@@ -1,0 +1,65 @@
+"""End to end: a real sequence, the Monitor, and the /dashboard page rendered by Chrome."""
+import importlib.util
+import json
+import os
+import random
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+
+pytestmark = [
+    pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed"),
+    pytest.mark.skipif(not Path(CHROME).exists(), reason="Chrome not found (CHROME=...)"),
+    pytest.mark.skipif(importlib.util.find_spec("websockets") is None, reason="websockets not installed"),
+]
+
+
+@pytest.fixture
+def monitor_url(tmp_path, request):
+    port = random.randint(20000, 40000)
+    extra = getattr(request, "param", [])
+    proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "monitor_streampu.py"), "--port", str(port), *extra],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    url = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(60):
+            try:
+                urllib.request.urlopen(url + "/api/info", timeout=1)
+                break
+            except OSError:
+                assert proc.poll() is None, proc.stderr.read().decode()
+                time.sleep(0.3)
+        time.sleep(1.5)  # a first sample
+        yield url
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def check_page(url, expression):
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "browser_check.py"), url + "/dashboard", "--wait", "3",
+                        "--eval", expression], capture_output=True, text=True, timeout=60)
+    value = json.loads(next(l for l in r.stdout.splitlines() if l.startswith("eval:"))[len("eval:"):])
+    return r, value
+
+
+def test_dashboard_over_websocket(monitor_url):
+    r, value = check_page(monitor_url, "[__spulse.conn.status, document.querySelectorAll('.sp-err:not([hidden])').length,"
+                          " document.body.innerText.includes('n_calls')]")
+    assert r.returncode == 0, r.stderr  # no console error
+    assert value == ["ws", 0, True]
+
+
+@pytest.mark.parametrize("monitor_url", [["--no-ws"]], indirect=True)
+def test_dashboard_falls_back_on_http(monitor_url):
+    r, value = check_page(monitor_url, "[__spulse.conn.status, document.querySelectorAll('.sp-err:not([hidden])').length,"
+                          " document.body.innerText.includes('n_calls')]")
+    assert r.returncode == 0, r.stderr
+    assert value == ["http", 0, True]

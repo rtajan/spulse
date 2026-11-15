@@ -1,0 +1,57 @@
+// Run with JavaScriptCore (jsc -m) by tests/test_js.py; prints one "ok"/"FAIL" line per check.
+import { manifestRoles, checkManifest, resolveSources, applyProps, gridPlacement } from "../../spulse/static/sdk/logic.js";
+
+let failed = 0;
+function check(name, cond) { print((cond ? "ok   " : "FAIL ") + name); if (!cond) failed++; }
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+const SOURCES = [
+  { id: "graph", type: "graph" }, { id: "task_stats", type: "task_stats" },
+  { id: "scalar:a", type: "scalar" }, { id: "scalar:b", type: "scalar" }, { id: "control:g", type: "control" },
+];
+const kpi = { type: "kpi", label: "KPI", accepts: ["scalar"] };
+const graph = { type: "graph", label: "G", sources: { graph: { accepts: ["graph"] }, stats: { accepts: ["task_stats"], required: false } } };
+
+check("roles: accepts -> role source", eq(manifestRoles(kpi), { source: { accepts: ["scalar"], required: true, label: "source" } }));
+check("roles: sources keep required false", manifestRoles(graph).stats.required === false);
+check("roles: none", eq(manifestRoles({ type: "x", label: "x" }), {}));
+
+check("manifest ok", checkManifest(kpi).length === 0);
+check("manifest: bad type name", checkManifest({ type: "Bad Name", label: "x" }).length > 0);
+check("manifest: future apiVersion", checkManifest({ ...kpi, apiVersion: 2 }).length > 0);
+check("manifest: accepts + sources", checkManifest({ ...kpi, sources: {} }).length > 0);
+check("manifest: unknown source type", checkManifest({ ...kpi, accepts: ["nope"] }).length > 0);
+
+let r = resolveSources({ source: "scalar:a" }, kpi, SOURCES);
+check("resolve: explicit", eq(r, { bindings: { source: "scalar:a" }, errors: [] }));
+r = resolveSources({}, kpi, SOURCES);
+check("resolve: ambiguous omitted source is an error", r.errors.length === 1 && r.errors[0].includes("several") && eq(r.bindings, {}));
+r = resolveSources({}, graph, SOURCES);
+check("resolve: unique omitted sources are taken", eq(r, { bindings: { graph: "graph", stats: "task_stats" }, errors: [] }));
+r = resolveSources({ source: "control:g" }, kpi, SOURCES);
+check("resolve: incompatible type", r.errors.length === 1 && r.errors[0].includes("control") && eq(r.bindings, {}));
+r = resolveSources({ source: "scalar:zzz" }, kpi, SOURCES);
+check("resolve: unknown source", r.errors[0].includes("unknown source"));
+r = resolveSources({ sources: { nope: "graph" } }, graph, SOURCES);
+check("resolve: unknown role", r.errors.some(e => e.includes("unknown source role")));
+r = resolveSources({}, kpi, SOURCES.filter(s => s.type !== "scalar"));
+check("resolve: no candidate", r.errors[0].includes("no source of type scalar"));
+r = resolveSources({}, graph, SOURCES.filter(s => s.type !== "task_stats"));
+check("resolve: optional role may stay unbound", eq(r, { bindings: { graph: "graph" }, errors: [] }));
+
+const schema = { type: "object", properties: {
+  unit: { type: "string", default: "" }, digits: { type: "integer", minimum: 0, maximum: 6, default: 1 },
+  mode: { type: "string", enum: ["a", "b"] }, on: { type: "boolean" } } };
+check("props: defaults", eq(applyProps(schema, {}).props, { unit: "", digits: 1 }));
+check("props: kept", eq(applyProps(schema, { digits: 3, mode: "a" }).props, { unit: "", digits: 3, mode: "a" }));
+check("props: unknown", applyProps(schema, { x: 1 }).errors.length === 1);
+check("props: type", applyProps(schema, { digits: 1.5 }).errors.length === 1);
+check("props: min and max", applyProps(schema, { digits: -1 }).errors.length === 1 && applyProps(schema, { digits: 9 }).errors.length === 1);
+check("props: enum", applyProps(schema, { mode: "c" }).errors.length === 1);
+check("props: wrong value falls back on the default", applyProps(schema, { digits: 9 }).props.digits === undefined);
+check("props: no schema", applyProps(undefined, {}).errors.length === 0);
+
+check("grid placement", eq(gridPlacement({ x: 2, y: 0, w: 3, h: 4 }), { gridColumn: "3 / span 3", gridRow: "1 / span 4" }));
+
+if (failed) throw new Error(failed + " check(s) failed");
+print("all passed");

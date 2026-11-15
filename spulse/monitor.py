@@ -8,12 +8,14 @@ import uuid
 from collections import deque
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from .dot_parser import parse_sequence_dot
+from .layout import check_layout, load_layout
 from .sources import SourceRegistry
 
 STATIC_DIR = Path(__file__).parent / "static"
+DEFAULT_LAYOUT = Path(__file__).parent / "layouts" / "default.json"
 
 
 class SequenceMonitor:
@@ -28,6 +30,9 @@ class SequenceMonitor:
     - ``/api/graph``      the task-level graph as JSON (plus the raw dot),
     - ``/api/stats``      the latest sample as JSON,
     - ``/api/controls``   the controls (GET) and their update (POST ``{"name": ..., "value": ...}``),
+    - ``/dashboard``      the page described by the layout (see ``docs/guide/layout.md``),
+    - ``/api/layout``     the layout,
+    - ``/api/source``     the latest value of a source (``?id=``),
     - ``/api/info``       protocol version and WebSocket port,
     - ``/api/sources``    the typed sources (see ``docs/guide/sources.md``),
     - ``/spulse.js`` a script other pages can include to embed both views.
@@ -58,7 +63,7 @@ class SequenceMonitor:
     """
 
     def __init__(self, sequence, period=1.0, host="127.0.0.1", port=8050, history=120, isolate=None, window=None,
-                 ws_port=None):
+                 ws_port=None, layout=None):
         self.sequence = sequence
         self.period = period
         self.host = host
@@ -66,6 +71,15 @@ class SequenceMonitor:
         self.window = period if window is None else window
         self.ws_port = port + 1 if ws_port is None else ws_port
         self.sources = SourceRegistry()
+        if layout is None:
+            layout = load_layout(DEFAULT_LAYOUT)
+        elif not isinstance(layout, dict):
+            layout = load_layout(layout)
+        else:
+            errors = check_layout(layout)
+            if errors:
+                raise ValueError("layout: " + "; ".join(errors))
+        self.layout = layout
         self._hub = None
 
         self.tasks = list(sequence.get_tasks_per_threads()[0])
@@ -372,7 +386,7 @@ class SequenceMonitor:
 
 
 def _make_handler(monitor):
-    pages = {"/": "index.html", "/graph": "graph.html", "/top": "top.html"}
+    pages = {"/": "index.html", "/graph": "graph.html", "/top": "top.html", "/dashboard": "dashboard.html"}
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
@@ -404,12 +418,22 @@ def _make_handler(monitor):
 
         def translate_path(self, path):
             page = pages.get(urlparse(path).path)
+            if page is None and path.startswith("/spulse/"):  # modules: /spulse/sdk/engine.js
+                path = path[len("/spulse"):]
             return super().translate_path("/" + page if page else path)
 
         def do_GET(self):
             path = urlparse(self.path).path
             if path == "/api/graph":
                 return self._json({**monitor.graph, "dot": monitor.dot, "period": monitor.period})
+            if path == "/api/layout":
+                return self._json(monitor.layout)
+            if path == "/api/source":
+                sid = parse_qs(urlparse(self.path).query).get("id", [""])[0]
+                if not monitor.sources.has(sid):
+                    return self._json({"error": f"unknown source: {sid}"}, 404)
+                last = monitor.sources.latest(sid)
+                return self._json({"id": sid, "seq": last[0] if last else 0, "data": last[1] if last else None})
             if path == "/api/info":
                 return self._json({"protocol": 1, "ws_port": monitor.ws_port})
             if path == "/api/sources":

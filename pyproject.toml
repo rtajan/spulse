@@ -13,7 +13,7 @@ dependencies = ["websockets>=13"]
 include = ["spulse*"]
 
 [tool.setuptools.package-data]
-spulse = ["static/*", "static/vendor/*", "schemas/*"]
+spulse = ["static/*", "static/vendor/*", "static/sdk/*", "static/widgets/*", "schemas/*", "layouts/*"]
 
 [project.optional-dependencies]
 dev = ["pytest", "jsonschema"]

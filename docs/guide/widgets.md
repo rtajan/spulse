@@ -1,6 +1,6 @@
 # Widgets et manifeste
 
-Un widget est un Web Component qui hérite de la classe de base du SDK (étape 2 de la phase 1) et déclare un **manifeste** : les sources qu'il accepte et le schéma de ses propriétés. Les widgets intégrés utilisent la même API que les plugins. Schéma du manifeste : [spulse/schemas/manifest.schema.json](../../spulse/schemas/manifest.schema.json).
+Un widget est un Web Component qui hérite de la classe de base du SDK ([spulse/static/sdk/widget.js](../../spulse/static/sdk/widget.js)) et déclare un **manifeste** : les sources qu'il accepte et le schéma de ses propriétés. Les widgets intégrés utilisent la même API que les plugins. Schéma du manifeste : [spulse/schemas/manifest.schema.json](../../spulse/schemas/manifest.schema.json).
 
 ```js
 static manifest = {
@@ -44,3 +44,35 @@ Dans le layout : `"sources": {"graph": "graph", "stats": "task_stats"}`, ou rien
 ## Écart avec le plan
 
 Le plan donnait `accepts` seul. `sources` (rôles nommés) le complète pour les widgets à plusieurs entrées, comme le graphe qui lit la topologie et les statistiques. `accepts` reste valable comme raccourci.
+
+## Écrire un widget
+
+```js
+import { Widget, registerWidget } from "/spulse/sdk/widget.js";
+
+class MaJauge extends Widget {
+  static manifest = { type: "ma-jauge", label: "Ma jauge", accepts: ["scalar"],
+    props: { type: "object", properties: { max: { type: "number", default: 100 } } } };
+
+  onMount() { /* créer le DOM dans this.body */ }
+  onData(value, role, sourceId) { this.value = value; this.requestRender(); }
+  render() { this.body.textContent = `${this.value} / ${this.props.max}`; }
+}
+registerWidget(MaJauge);
+```
+Exemple complet et réel : [spulse/static/widgets/source-view.js](../../spulse/static/widgets/source-view.js).
+
+**Ce que la classe de base fait** : cadre (titre, corps, zone d'erreur), abonnement aux sources liées, thème clair/sombre par variables CSS (`--sp-bg`, `--sp-panel`, `--sp-line`, `--sp-text`, `--sp-muted`, `--sp-accent`, `--sp-bad`), rendu au prochain `requestAnimationFrame` (plusieurs `requestRender` n'en font qu'un), redimensionnement, erreurs isolées.
+
+| À implémenter (tous facultatifs) | Appelé |
+| --- | --- |
+| `onMount()` | une fois, le cadre construit ; le DOM va dans `this.body` |
+| `onData(value, role, sourceId)` | à chaque nouvelle valeur d'une source liée ; `this.values[role]` garde la dernière |
+| `render()` | après `requestRender()` |
+| `onResize(largeur, hauteur)` | quand le corps change de taille |
+
+Disponibles dans le widget : `this.props` (propriétés validées, défauts remplis), `this.bindings` (`{rôle: identifiant de source}`), `this.title`, `this.showError(message)`, `this.setControl(rôle, valeur)` (change un contrôle ; promesse de la valeur appliquée).
+
+**Erreurs** : une exception dans `onData`, `render`, `onMount` ou `onResize` s'affiche dans le cadre du widget, et la page continue. Un widget d'une `apiVersion` non gérée est refusé à l'enregistrement.
+
+**Widgets intégrés** : `source-view` (valeur brute d'une source, pour voir ce qu'elle publie). Le graphe, le top, les contrôles, la tuile KPI et la jauge arrivent aux étapes suivantes de la phase 1.
