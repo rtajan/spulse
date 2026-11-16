@@ -30,7 +30,7 @@ args = parser.parse_args()
 
 # --- synchronization chain (the one of example/monitor_synchro.py) -----------------------------
 frame_us = 120
-F = 20
+F = 8
 F2 = F // 2
 frame_spls = frame_us * F
 frame_sync = adsb._cpp.Frame_Synchronizer_ADSB_float32(F, 0.3)
