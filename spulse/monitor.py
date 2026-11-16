@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import socket
 import tempfile
 import threading
 import time
@@ -40,10 +41,10 @@ class SequenceMonitor:
     - ``/api/sources``    the typed sources (see ``docs/guide/sources.md``),
     - ``/spulse.js`` a script other pages can include to embed both views.
 
-    The same data is pushed over a WebSocket (``ws_port``, ``port + 1`` by default) to
-    the clients that subscribed to a source; pages fall back on HTTP polling if the
-    WebSocket is unavailable (``ws_port=False`` disables it, or the ``websockets``
-    package is missing).
+    The same data is pushed over a WebSocket to the clients that subscribed to a source. It shares the
+    HTTP port by default (one port to open, one SSH tunnel); ``ws_port=<port>`` puts it on a port of its
+    own, ``ws_port=False`` disables it. Pages fall back on HTTP polling if the WebSocket is unavailable
+    (or the ``websockets`` package is missing).
 
     With ``stats=True`` (the default) the monitor sets ``stats = True`` on every task whose statistics were off
     (and resets it), so durations are measured without a loop in the script.
@@ -86,7 +87,8 @@ class SequenceMonitor:
         self.host = host
         self.port = port
         self.window = period if window is None else window
-        self.ws_port = port + 1 if ws_port is None else ws_port
+        self._ws_shared = ws_port is None  # the WebSocket on the HTTP port (see _Server)
+        self.ws_port = port if ws_port is None else ws_port
         self.sources = SourceRegistry()
         self._layout = None        # None: generated from the sources (see the layout property)
         self._layout_path = None   # file the layout comes from, or would be saved to
@@ -597,7 +599,8 @@ class SequenceMonitor:
     def start(self):
         self._t0 = time.time()
         self._sampler.start()
-        self._server = ThreadingHTTPServer((self.host, self.port), _make_handler(self))
+        self._server = _Server((self.host, self.port), _make_handler(self))
+        self._server.monitor = self
         self._server.daemon_threads = True
         self._server_thread = threading.Thread(target=self._server.serve_forever,
                                                name="SequenceMonitor-http", daemon=True)
@@ -628,11 +631,19 @@ class SequenceMonitor:
             print("spulse: package 'websockets' not installed, pages poll over HTTP", flush=True)
             return
         try:
-            self._hub = WebSocketHub(self.sources, self.host, self.ws_port, on_set=self._ws_set,
+            self._hub = WebSocketHub(self.sources, self.host, None if self._ws_shared else self.ws_port, on_set=self._ws_set,
                                      hello=lambda: {"graph_id": self.graph["id"]}).start()
-        except OSError as e:
+        except Exception as e:  # port in use, websockets missing or too old...
+            where = "on the HTTP port" if self._ws_shared else f"on port {self.ws_port}"
             self.ws_port = None
-            print(f"spulse: WebSocket unavailable on port {self.ws_port} ({e}), pages poll over HTTP", flush=True)
+            print(f"spulse: WebSocket unavailable {where} ({e}), pages poll over HTTP", flush=True)
+            return
+        if self._ws_shared and not self._hub.can_adopt:  # a websockets release this hub does not know
+            self._hub.stop()
+            self._hub = None
+            self.ws_port = None
+            print("spulse: this version of websockets cannot share the HTTP port: give ws_port=<port>; pages poll over HTTP",
+                  flush=True)
 
     def _ws_set(self, source, value):
         kind, _, name = str(source).partition(":")
@@ -659,6 +670,46 @@ class SequenceMonitor:
 
     def __exit__(self, *exc):
         self.stop()
+
+
+def _websocket_request(sock, wait=2.0):
+    """Whether the connection asks for a WebSocket: its first bytes are peeked, not read, so that the HTTP
+    handler or the WebSocket hub reads the request whole."""
+    deadline = time.monotonic() + wait
+    data = b""
+    try:
+        sock.settimeout(wait)
+        while True:
+            data = sock.recv(4096, socket.MSG_PEEK)
+            if not data or b"\r\n\r\n" in data or len(data) >= 4096 or time.monotonic() > deadline:
+                break
+            time.sleep(0.005)   # headers still on their way
+    except OSError:
+        return False
+    finally:
+        try:
+            sock.settimeout(None)
+        except OSError:
+            pass
+    head = data.split(b"\r\n\r\n", 1)[0].lower().replace(b"upgrade:websocket", b"upgrade: websocket")
+    return head.startswith(b"get ") and b"\r\nupgrade: websocket" in head
+
+
+class _Server(ThreadingHTTPServer):
+    """The HTTP server of the monitor; with a shared port, it hands WebSocket connections to the hub."""
+    daemon_threads = True
+    monitor = None
+
+    def process_request_thread(self, request, client_address):
+        m = self.monitor
+        hub = m._hub if m is not None and m._ws_shared else None
+        if hub is not None and hub.can_adopt and _websocket_request(request):
+            try:
+                hub.adopt(request)
+                return            # the hub owns the socket now: do not close it
+            except Exception as e:
+                print(f"spulse: WebSocket connection refused ({e})", flush=True)
+        super().process_request_thread(request, client_address)
 
 
 def _make_handler(monitor):
@@ -730,7 +781,9 @@ def _make_handler(monitor):
             if path == "/api/taps":
                 return self._json(monitor.taps())
             if path == "/api/info":
-                return self._json({"protocol": 1, "ws_port": monitor.ws_port})
+                # ws_same_port: the page opens the WebSocket on the address it was loaded from (works behind a tunnel)
+                return self._json({"protocol": 1, "ws_port": monitor.ws_port,
+                                   "ws_same_port": bool(monitor._ws_shared and monitor.ws_port)})
             if path == "/api/sources":
                 return self._json(monitor.sources.describe())
             if path == "/api/stats":

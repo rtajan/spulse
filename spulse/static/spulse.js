@@ -269,12 +269,12 @@
     let stopped = false, stopPoll = null, ws = null, retry = null;
     const startPoll = () => { if (!stopPoll) stopPoll = poller(server + "/api/stats", period, onData, onError); };
     async function connect() {
-      let port = null;
-      try { port = (await fetchJSON(server + "/api/info")).ws_port; } catch (e) { /* older server */ }
+      let port = null, same = false;
+      try { const info = await fetchJSON(server + "/api/info"); port = info.ws_port; same = !!info.ws_same_port; } catch (e) { /* older server */ }
       if (stopped) return;
       if (!port || !global.WebSocket) { startPoll(); return; }
       const u = new URL(server);
-      try { ws = new WebSocket((u.protocol === "https:" ? "wss://" : "ws://") + u.hostname + ":" + port); }
+      try { ws = new WebSocket((u.protocol === "https:" ? "wss://" : "ws://") + (same ? u.host + "/ws" : u.hostname + ":" + port)); }
       catch (e) { startPoll(); return; }
       ws.onopen = () => {
         if (stopPoll) { stopPoll(); stopPoll = null; }

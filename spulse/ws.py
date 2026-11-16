@@ -3,6 +3,9 @@
 The server runs an asyncio loop in its own thread. Sources are published from other
 threads: ``_on_publish`` hands the value to the loop, which keeps only the latest value
 per source and per client, so a slow client never delays the sampler or the others.
+
+Shared port: with ``port=None`` the hub listens on no public port. The HTTP server hands it the
+connections that ask for a WebSocket (``adopt``), so pages, API and WebSocket share one port.
 """
 
 import asyncio
@@ -32,6 +35,7 @@ class WebSocketHub:
         self._error = None
         self._clients = {}  # websocket -> _Client
         self._stop = None
+        self._factory = None  # protocol factory of the websockets server, to adopt connections
 
     def start(self):
         self._thread = threading.Thread(target=self._run, name="SPUlse-ws", daemon=True)
@@ -59,11 +63,44 @@ class WebSocketHub:
 
     async def _main(self):
         from websockets.asyncio.server import serve
-        self._loop = asyncio.get_running_loop()
+        loop = self._loop = asyncio.get_running_loop()
         self._stop = asyncio.Event()
-        async with serve(self._handler, self.host, self.port, max_size=65536):
+        # Shared port: listen on an unused loopback port only to get a websockets server, whose protocol factory
+        # then serves the sockets the HTTP server hands over. websockets passes that factory to
+        # loop.create_server, which is the only place to see it without private APIs.
+        host, port = (self.host, self.port) if self.port is not None else ("127.0.0.1", 0)
+        create_server = loop.create_server
+
+        def capture(factory, *args, **kwargs):
+            self._factory = factory
+            return create_server(factory, *args, **kwargs)
+
+        loop.create_server = capture
+        try:
+            server = await serve(self._handler, host, port, max_size=65536)  # websockets 13 to 17
+        finally:
+            del loop.create_server
+        try:
             self._ready.set()
             await self._stop.wait()
+        finally:
+            server.close()
+            await server.wait_closed()
+
+    @property
+    def can_adopt(self):
+        return self._factory is not None and self._loop is not None
+
+    def adopt(self, sock, timeout=5.0):
+        """Serve ``sock``, a connection accepted by another server whose first bytes (not read: peeked) are a
+        WebSocket handshake. From any thread; the hub owns the socket afterwards."""
+        if not self.can_adopt:
+            raise RuntimeError("this WebSocket hub cannot adopt connections")
+        asyncio.run_coroutine_threadsafe(self._adopt(sock), self._loop).result(timeout)
+
+    async def _adopt(self, sock):
+        sock.setblocking(False)
+        await self._loop.connect_accepted_socket(self._factory, sock)
 
     def _on_publish(self, id, seq, value):
         loop = self._loop

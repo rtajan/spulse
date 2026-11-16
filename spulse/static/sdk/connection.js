@@ -37,6 +37,7 @@ export class Connection {
     try {
       const info = await getJSON(this.server + "/api/info");
       this._port = info.ws_port;
+      this._samePort = !!info.ws_same_port;   // the WebSocket shares the HTTP port: use the address of the server as given
     } catch (e) { this._port = null; }
     this._connect();
     return this;
@@ -51,7 +52,8 @@ export class Connection {
     if (!this._port || !window.WebSocket) { this._startPoll(); return; }
     const u = new URL(this.server);
     let ws;
-    try { ws = new WebSocket((u.protocol === "https:" ? "wss://" : "ws://") + u.hostname + ":" + this._port); }
+    const where = this._samePort ? u.host + "/ws" : u.hostname + ":" + this._port;   // u.host: through a tunnel or a proxy too
+    try { ws = new WebSocket((u.protocol === "https:" ? "wss://" : "ws://") + where); }
     catch (e) { this._startPoll(); return; }
     this._ws = ws;
     ws.binaryType = "arraybuffer";
