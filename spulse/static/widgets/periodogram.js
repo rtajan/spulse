@@ -7,13 +7,13 @@ import { SIGNAL_SOURCES } from "./canvas-base.js";
 /** Power spectrum of the latest frames, averaged: FFT computed in the browser. */
 export class Periodogram extends SpectrumWidget {
   static manifest = {
-    type: "periodogram", label: "Périodogramme", apiVersion: 1,
-    description: "Spectre de puissance en dB de la trame (FFT dans le navigateur), moyenné sur plusieurs trames.",
+    type: "periodogram", label: "Periodogram", apiVersion: 1,
+    description: "Power spectrum of the frame in dB (FFT in the browser), averaged over several frames.",
     accepts: SIGNAL_SOURCES,
     props: { type: "object", properties: {
       ...SPECTRUM_PROPS,
       avg: { type: "integer", minimum: 0, maximum: 10000, default: 200, "x-scale": "log", "x-logMin": 20,
-        description: "Constante de temps de la moyenne exponentielle, en ms (0 : pas de moyenne). Indépendante de la période de rafraîchissement : un rafraîchissement plus lent ne change pas le lissage." } } },
+        description: "Time constant of the exponential average, in ms (0: no averaging). Independent of the refresh period: a slower refresh does not change the smoothing." } } },
     size: { w: 6, h: 6, minW: 3, minH: 3 },
   };
 

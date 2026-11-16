@@ -1,20 +1,20 @@
-# Guide SPUlse
+# SPUlse guide
 
-Documentation utilisateur, alimentée à chaque étape du projet. Pour l'architecture et la feuille de route, voir le [plan](../plan-spulse.md) ; pour l'avancement, [docs/suivi/](../suivi/phase-0.md).
+User documentation, fed at each step of the project. For the architecture and the roadmap, see the [plan](../plan-spulse.md); for progress, [docs/progress/](../progress/phase-0.md).
 
-| Page | Contenu |
+| Page | Content |
 | --- | --- |
-| [Démarrage](demarrage.md) | installer, lancer le Monitor sur une séquence |
-| [Le dashboard ADSB](adsb.md) | l'exemple complet : layout, sources, essai sans radio, usage avec la radio |
-| [Format de layout](layout.md) | décrire une page en JSON |
-| [Widgets et manifeste](widgets.md) | ce que déclare un widget |
-| [Mode debug](debug.md) | exécution pas à pas, position dans le graphe, sockets de la tâche courante |
-| [Taps](taps.md) | copier une socket pour l'afficher |
-| [Sources typées](sources.md) | le modèle de données : graph, task_stats, control, scalar |
-| [Protocole WebSocket](protocole.md) | messages et trames |
-| [API HTTP](api-http.md) | endpoints du serveur |
-| [Intégrer les vues](integration.md) | `SPUlse.mountGraph` / `mountTop` dans une autre page |
-| [Accès à distance](acces-distant.md) | un seul port pour les pages et le WebSocket, tunnel SSH |
-| [La commande `spulse`](commande.md) | `spulse demo`, `spulse check` |
+| [Getting started](getting-started.md) | install, run the Monitor on a sequence |
+| [The ADSB dashboard](adsb.md) | the complete example: layout, sources, trial without a radio, use with the radio |
+| [Layout format](layout.md) | describe a page in JSON |
+| [Widgets and manifest](widgets.md) | what a widget declares |
+| [Debug mode](debug.md) | step-by-step execution, position in the graph, sockets of the current task |
+| [Taps](taps.md) | copy a socket to display it |
+| [Typed sources](sources.md) | the data model: graph, task_stats, control, scalar |
+| [WebSocket protocol](protocol.md) | messages and frames |
+| [HTTP API](api-http.md) | server endpoints |
+| [Embed the views](integration.md) | `SPUlse.mountGraph` / `mountTop` in another page |
+| [Remote access](remote-access.md) | a single port for pages and WebSocket, SSH tunnel |
+| [The `spulse` command](command.md) | `spulse demo`, `spulse check` |
 
-État : phase 2, étape 4, et [usage fluide](../suivi/usage-fluide.md) : `SPUlse` (séquence, page et boucle en quelques lignes), page générée sans layout, enregistrement depuis la page, rechargement à chaud, pas à pas au clavier, sondes partout (`probes="all"`) et épinglage. Le moteur de rendu lit un layout et affiche des widgets sur `/` ; les widgets intégrés sont `graph`, `top`, les contrôles (`slider`, `field`, `toggle`, `select`, `button`), les grandeurs (`kpi`, `gauge`), le contrôle de séquence (`sequence-control`), les widgets de signal (`iq-time`, `constellation`, `periodogram`, `waterfall`, `socket-table`) et `source-view`. Le Monitor publie ses données comme des sources typées, servies en WebSocket.
+Status: phase 2, step 4, and [smooth usage](../progress/smooth-usage.md): `SPUlse` (sequence, page and loop in a few lines), page generated without a layout, saving from the page, hot reload, keyboard stepping, probes everywhere (`probes="all"`) and pinning. The rendering engine reads a layout and displays widgets on `/`; the built-in widgets are `graph`, `top`, the controls (`slider`, `field`, `toggle`, `select`, `button`), the quantities (`kpi`, `gauge`), the sequence control (`sequence-control`), the signal widgets (`iq-time`, `constellation`, `periodogram`, `waterfall`, `socket-table`) and `source-view`. The Monitor publishes its data as typed sources, served over WebSocket.

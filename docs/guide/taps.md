@@ -1,87 +1,87 @@
-# Taps : observer une socket
+# Taps: observing a socket
 
-Un tap copie une socket de la séquence pour que des widgets l'affichent. Il apparaît comme une source `tap:<nom>` de type `vector` ou `complex_vector`. Implémentation : [spulse/tap.py](../../spulse/tap.py).
+A tap copies a socket of the sequence so that widgets can display it. It appears as a `tap:<name>` source of type `vector` or `complex_vector`. Implementation: [spulse/tap.py](../../spulse/tap.py).
 
-## Déclarer un tap
+## Declaring a tap
 
 ```python
 import spulse
 
-y = radio.receive()[4]                      # une socket de sortie
-tap = spulse.tap(y, "iq_raw", every=10, max_elmts=4096, complex=True, fps=20)   # AVANT la construction de la séquence
-seq = spu.Sequence(...)                     # puis la séquence
-monitor = spulse.SequenceMonitor(seq)       # publie les taps de la séquence : rien d'autre à faire
+y = radio.receive()[4]                      # an output socket
+tap = spulse.tap(y, "iq_raw", every=10, max_elmts=4096, complex=True, fps=20)   # BEFORE the sequence is built
+seq = spu.Sequence(...)                     # then the sequence
+monitor = spulse.SequenceMonitor(seq)       # publishes the sequence's taps: nothing else to do
 ```
 
-| Paramètre | Défaut | Rôle |
+| Parameter | Default | Role |
 | --- | --- | --- |
-| `socket` | – | socket de sortie d'une tâche (un module à `n_frames == 1`) |
-| `name` | – | lettres, chiffres, `_`, `.` et `-` ; la source s'appelle `tap:<name>` |
-| `every` | 1 | une trame copiée sur `every` |
-| `max_elmts` | 4096 | éléments gardés par trame (pour un complexe : deux par échantillon, I puis Q) |
-| `complex` | `False` | la socket est lue comme des complexes entrelacés (I, Q, I, Q…) : source `complex_vector` |
-| `fps` | 20 | trames envoyées aux pages par seconde, au plus |
+| `socket` | – | output socket of a task (a module with `n_frames == 1`) |
+| `name` | – | letters, digits, `_`, `.` and `-`; the source is called `tap:<name>` |
+| `every` | 1 | one frame copied out of `every` |
+| `max_elmts` | 4096 | elements kept per frame (for a complex: two per sample, I then Q) |
+| `complex` | `False` | the socket is read as interleaved complex values (I, Q, I, Q…): `complex_vector` source |
+| `fps` | 20 | frames sent to the pages per second, at most |
 
-`spulse.tap` est `spulse.Tap`. Le Monitor publie lui-même les taps posés sur les tâches de sa séquence ; `monitor.add_tap(tap)` reste possible (sans effet pour un tap déjà publié).
+`spulse.tap` is `spulse.Tap`. The Monitor itself publishes the taps placed on its sequence's tasks; `monitor.add_tap(tap)` remains possible (no effect for a tap that is already published).
 
-## Ce qu'il faut savoir
+## What to know
 
-- **Déclaré avant la séquence.** StreamPU n'a pas de hook sur les tâches ; le tap est une petite tâche (`Tap <nom>`, tâche `observe`) insérée dans la séquence, qui n'accepte plus de tâche une fois construite. Il apparaît dans le graphe et dans le top, et ses durées sont mesurées comme les autres. Détails et mesures : [suivi de la phase 2](../suivi/phase-2.md).
-- **Il ne copie que si quelqu'un regarde.** Tant qu'aucun client n'est abonné à `tap:<nom>`, le tap ne fait que compter les trames (environ 0,2 µs par trame). Il copie dès qu'une page s'abonne, et s'arrête quand la dernière se déconnecte. Pour une page qui interroge en HTTP (sans WebSocket), un tap reste actif 5 s après la dernière requête.
-- **Il s'exécute sur le thread de la séquence**, juste après la tâche qui produit la socket : les données lues sont cohérentes, et aucun autre thread ne lit jamais le buffer d'une socket. Le tampon vers le thread d'envoi est un anneau de 4 trames sans verrou ; une trame déchirée est écartée, jamais envoyée.
-- **Coût** : environ 2 µs par trame copiée pour 8 Kio, plus 0,2 µs par trame vue. Le codelet Python prend le GIL à chaque trame : un autre thread Python qui calcule en continu ralentit la séquence. Mesurez dans vos conditions : le top montre la durée moyenne de la tâche `observe`.
-- **Données** : toujours envoyées en `float32` ; les entiers sont convertis (exact jusqu'à 2²⁴).
-- **Limites** : `n_frames == 1` ; pas de tap sur une séquence en pipeline multi-threads (phase 4).
+- **Declared before the sequence.** StreamPU has no hook on tasks; the tap is a small task (`Tap <name>`, task `observe`) inserted in the sequence, which accepts no new task once built. It appears in the graph and in the top, and its durations are measured like the others. Details and measurements: [phase 2 progress](../progress/phase-2.md).
+- **It only copies if someone is watching.** As long as no client is subscribed to `tap:<name>`, the tap only counts frames (about 0.2 µs per frame). It copies as soon as a page subscribes, and stops when the last one disconnects. For a page that polls over HTTP (without WebSocket), a tap stays active for 5 s after the last request.
+- **It runs on the sequence thread**, right after the task that produces the socket: the data read is consistent, and no other thread ever reads a socket's buffer. The buffer towards the sending thread is a lock-free ring of 4 frames; a torn frame is discarded, never sent.
+- **Cost**: about 2 µs per copied frame for 8 KiB, plus 0.2 µs per frame seen. The Python codelet takes the GIL on every frame: another Python thread that computes continuously slows the sequence. Measure in your conditions: the top shows the average duration of the `observe` task.
+- **Data**: always sent as `float32`; integers are converted (exact up to 2²⁴).
+- **Limits**: `n_frames == 1`; no tap on a multi-threaded pipelined sequence (phase 4).
 
-## Les taps dans le graphe : des sondes
+## Taps in the graph: probes
 
-*Essai en cours, à évaluer.* Dans le widget `graph`, un tap n'est pas dessiné comme une boîte : c'est une **sonde**, un petit rond accroché par un fil court au **point de sortie de la socket qu'il observe**, sur le lien qui part de la tâche (à droite en disposition horizontale, en dessous en disposition verticale). Si aucun lien visible ne part de cette socket, la sonde est au milieu du côté de sortie ; plusieurs sondes sur la même socket sont étalées le long du côté.
+*Trial in progress, to be evaluated.* In the `graph` widget, a tap is not drawn as a box: it is a **probe**, a small circle attached by a short wire to the **output point of the socket it observes**, on the link that leaves the task (on the right in horizontal layout, below in vertical layout). If no visible link leaves that socket, the probe is in the middle of the output side; several probes on the same socket are spread along the side.
 
-- **Observer** : cliquer sur la sonde (ou Entrée quand elle a le focus) ouvre un **panneau fixe à droite du graphe** (la colonne apparaît avec le premier panneau et disparaît avec le dernier ; le graphe se recale sur la place restante). Le panneau montre le signal avec un widget de signal ; son menu change de vue : temps (par défaut), constellation, spectre, waterfall, tableau (un `vector` réel n'a pas la constellation). Plusieurs sondes ouvertes ouvrent **un onglet chacune** dans la colonne : la dernière ouverte est affichée, on passe de l'une à l'autre en cliquant l'onglet ou avec ← → (Début, Fin) quand un onglet a le focus ; la croix d'un onglet le ferme. **Un seul panneau est affiché à la fois et seul son tap copie** : une sonde dont l'onglet n'est pas affiché reste ouverte (son point reste allumé dans le graphe) mais ne copie plus tant qu'on n'y revient pas. La propriété `panels` du graphe (engrenage) vaut `tabs` par défaut ; `stack` empile tous les panneaux dans la colonne, qui défile si besoin. × ou Échap (dans le panneau) ou un second clic sur la sonde le ferme.
-- **Réglages du panneau** : l'engrenage du widget d'un panneau (en haut à droite de la vue) ouvre le même panneau de réglages que sur la page : `nfft`, `fs`, `window`, `avg` (constante de temps, en ms, de la moyenne glissante du périodogramme ; 0 = pas de lissage ; indépendante de `refresh`), bornes en dB, `refresh`, titre, source. Les changements s'appliquent tout de suite ; « Reset this widget » revient aux valeurs par défaut. Changer de vue garde les réglages que la nouvelle vue connaît.
-- **Largeur de la colonne** : glisser la poignée entre le graphe et la colonne, ou la prendre au clavier (Tab) et utiliser ← → (Maj : pas plus grand) ; un double-clic revient à la largeur par défaut. La largeur est gardée par le navigateur.
-- **La sonde s'allume** (rond plein, anneau qui pulse) tant qu'un panneau l'observe. Observer, c'est s'abonner : le tap ne copie que pendant ce temps (voir plus haut), et s'arrête à la fermeture.
-- **Infobulle** au survol : nom, type, socket observée, « une trame sur N », au plus `fps` par seconde, et le coût mesuré du tap par trame (ou « idle : nobody observes it »).
-- La tâche du tap (« Tap <nom> », `observe`) n'est plus une boîte du graphe, mais elle reste dans le **top** : c'est là que se lit son coût.
-- Seul le widget `graph` dessine des sondes : les pages `/graph` et `/top` d'origine gardent leurs boîtes.
-- Exemple : `.venv/bin/python examples/signals.py --layout examples/layouts/probes.json`.
+- **Observing**: clicking the probe (or Enter when it has focus) opens a **fixed panel to the right of the graph** (the column appears with the first panel and disappears with the last; the graph readjusts to the remaining space). The panel shows the signal with a signal widget; its menu changes the view: time (default), constellation, spectrum, waterfall, table (a real `vector` has no constellation). Several open probes open **one tab each** in the column: the last one opened is displayed, and you switch between them by clicking the tab or with ← → (Home, End) when a tab has focus; a tab's cross closes it. **Only one panel is displayed at a time and only its tap copies**: a probe whose tab is not displayed stays open (its dot stays lit in the graph) but no longer copies until you go back to it. The graph's `panels` property (gear) is `tabs` by default; `stack` stacks all the panels in the column, which scrolls if needed. × or Esc (in the panel) or a second click on the probe closes it.
+- **Panel settings**: the gear of a panel's widget (top right of the view) opens the same settings panel as on the page: `nfft`, `fs`, `window`, `avg` (time constant, in ms, of the periodogram's sliding average; 0 = no smoothing; independent of `refresh`), dB bounds, `refresh`, title, source. Changes apply immediately; "Reset this widget" goes back to the defaults. Changing view keeps the settings that the new view knows.
+- **Column width**: drag the handle between the graph and the column, or take it with the keyboard (Tab) and use ← → (Shift: bigger step); a double-click goes back to the default width. The width is kept by the browser.
+- **The probe lights up** (filled circle, pulsing ring) while a panel observes it. Observing means subscribing: the tap only copies during that time (see above), and stops when closed.
+- **Tooltip** on hover: name, type, observed socket, "one frame out of N", at most `fps` per second, and the measured cost of the tap per frame (or "idle: nobody observes it").
+- The tap's task ("Tap <name>", `observe`) is no longer a box of the graph, but it stays in the **top**: that is where its cost can be read.
+- Only the `graph` widget draws probes: the original `/graph` and `/top` pages keep their boxes.
+- Example: `.venv/bin/python examples/signals.py --layout examples/layouts/probes.json`.
 
-Côté Python, rien à faire : le Monitor renseigne le graphe (`probes` dans `/api/graph` : tâche et socket observées, tâche du tap).
+On the Python side, nothing to do: the Monitor fills in the graph (`probes` in `/api/graph`: observed task and socket, tap task).
 
-## Des sondes partout : `probes="all"`
+## Probes everywhere: `probes="all"`
 
 ```python
-pulse = spulse.SPUlse(probes="all")   # avant la construction de la séquence : SPUlse la construit
+pulse = spulse.SPUlse(probes="all")   # before the sequence is built: SPUlse builds it
 pulse.run(n=100)
 ```
-SPUlse pose une **sonde inactive sur chaque socket de sortie** atteignable depuis les tâches de départ : on n'a plus à prévoir ce qu'on observera, chaque socket du graphe s'ouvre d'un clic. Les sondes automatiques sont plus discrètes dans le graphe (plus petites, pâles) jusqu'à ce qu'on les survole ou les observe.
+SPUlse places an **inactive probe on every output socket** reachable from the starting tasks: there is no need to plan in advance what will be observed, every socket of the graph opens with a click. Automatic probes are more discreet in the graph (smaller, paler) until they are hovered or observed.
 
-- **Coût** : une sonde inactive ne fait que compter les trames (un codelet Python par trame, avec le GIL). Le graphe affiche en permanence le total, « N probes · +x / frame » : la somme des durées moyennes des tâches de sonde, ce que les sondes coûtent à la séquence. Mesure à refaire sur votre chaîne : `scripts/measure_probes.py` (voir plus bas).
-- **Pas de sonde** sur : les sockets déjà observées par un tap déclaré (le tap suffit, avec sa lecture I/Q éventuelle), les modules à `n_frames != 1`, les `Switcher` (flot de contrôle), les taps eux-mêmes, et les tâches reliées seulement par un lien de contrôle (`Task.bind`), que le parcours des données ne voit pas.
-- **Noms** : `<module>.<tâche>.<socket>` (caractères hors `[A-Za-z0-9_.-]` remplacés par `_`), donc sources `tap:<module>.<tâche>.<socket>`.
-- **Lecture** : une sonde automatique est un `vector` (valeurs réelles). Pour lire une socket en I/Q (constellation), déclarer un tap avec `complex=True`, ou passer par l'inspecteur du mode debug, qui sait lire des paires I/Q.
-- `probes="all"` demande que SPUlse construise la séquence (pas de `SPUlse(sequence)`). Fonction sous-jacente : `spulse.probe_all(firsts)`.
+- **Cost**: an inactive probe only counts frames (one Python codelet per frame, with the GIL). The graph permanently shows the total, "N probes · +x / frame": the sum of the average durations of the probe tasks, i.e. what the probes cost the sequence. Measure again on your chain: `scripts/measure_probes.py` (see below).
+- **No probe** on: sockets already observed by a declared tap (the tap is enough, with its possible I/Q reading), modules with `n_frames != 1`, `Switcher`s (control flow), the taps themselves, and tasks linked only by a control link (`Task.bind`), which the data traversal does not see.
+- **Names**: `<module>.<task>.<socket>` (characters outside `[A-Za-z0-9_.-]` replaced by `_`), hence sources `tap:<module>.<task>.<socket>`.
+- **Reading**: an automatic probe is a `vector` (real values). To read a socket as I/Q (constellation), declare a tap with `complex=True`, or use the debug-mode inspector, which can read I/Q pairs.
+- `probes="all"` requires SPUlse to build the sequence (no `SPUlse(sequence)`). Underlying function: `spulse.probe_all(firsts)`.
 
-## Épingler une sonde dans la page
+## Pinning a probe in the page
 
-Le bouton **Pin** d'un panneau de sonde ajoute à la page un widget qui montre cette sonde avec la vue choisie (temps, spectre, waterfall…) et les réglages du panneau (`nfft`, `fs`, `avg`…), en bas de la page. **Save layout** (engrenage d'un widget) le garde ; la ligne d'état signale les changements non enregistrés par un point (« layout page.json • »).
+The **Pin** button of a probe panel adds to the page a widget that shows this probe with the chosen view (time, spectrum, waterfall…) and the panel's settings (`nfft`, `fs`, `avg`…), at the bottom of the page. **Save layout** (a widget's gear) keeps it; the status line flags unsaved changes with a dot ("layout page.json •").
 
-## Coût pour la séquence
+## Cost for the sequence
 
-Mesuré avec [scripts/measure_refresh.py](../../scripts/measure_refresh.py) : `examples/signals.py --fast` (deux sources Python, deux taps, la boucle tourne à pleine vitesse), débit lu sur le compteur d'appels d'une tâche, cinq tours en alternance.
+Measured with [scripts/measure_refresh.py](../../scripts/measure_refresh.py): `examples/signals.py --fast` (two Python sources, two taps, the loop runs at full speed), throughput read from a task's call counter, five rounds in alternation.
 
-| Situation | Trames par seconde de la séquence |
+| Situation | Sequence frames per second |
 | --- | --- |
-| personne n'observe | 8 263 (à environ 2 % près) |
-| un client observe les deux taps, sans limite de période | 8 061 (−2,4 %) ; un tour à 6 715 |
-| un client observe les deux, avec une période de 5 s | 8 087 (−2,1 %) |
+| nobody observes | 8,263 (within about 2 %) |
+| a client observes both taps, no period limit | 8,061 (−2.4 %); one round at 6,715 |
+| a client observes both, with a 5 s period | 8,087 (−2.1 %) |
 
-- **La période de rafraîchissement n'a pas d'effet mesurable sur le débit** : 8 061 contre 8 087, soit 0,3 % d'écart, dans le bruit. Le coût d'environ 2 % est celui d'*observer* (les taps copient) ; il est le même quelle que soit la période.
-- **Creux occasionnels** : un tour sur cinq environ, le débit baisse de 15 à 18 % pendant une observation, en rapide comme en lent ; aucun creux en l'absence d'observateur (8 tours). Cause non établie (le GIL pris par les threads d'envoi est la piste). C'est à regarder à l'étape de mesure du surcoût.
-- Mesure faite sur une machine, un jour ; à refaire sur la vôtre.
+- **The refresh period has no measurable effect on throughput**: 8,061 against 8,087, a 0.3 % difference, within noise. The cost of about 2 % is that of *observing* (the taps copy); it is the same whatever the period.
+- **Occasional dips**: about one round in five, throughput drops by 15 to 18 % during an observation, in fast as in slow; no dip when nobody observes (8 rounds). Cause not established (the GIL taken by the sending threads is the lead). To be looked at in the overhead measurement step.
+- Measured on one machine, one day; redo it on yours.
 
-## Voir ce qui se passe
+## Seeing what happens
 
-- `GET /api/taps` : pour chaque tap, `enabled`, `calls` (trames vues), `captured` (copiées), `published` (envoyées aux pages).
-- Le widget `source-view` lié à `tap:<nom>` affiche la taille, les extrêmes et les premières valeurs de la dernière trame. Les widgets de signal (IQ, constellation, périodogramme, waterfall, tableau) arrivent à l'étape suivante.
-- Exemple : `.venv/bin/python examples/monitor_streampu.py --layout examples/layouts/taps.json`, puis `http://127.0.0.1:8050/dashboard`.
+- `GET /api/taps`: for each tap, `enabled`, `calls` (frames seen), `captured` (copied), `published` (sent to the pages).
+- The `source-view` widget bound to `tap:<name>` shows the size, extremes and first values of the last frame. The signal widgets (IQ, constellation, periodogram, waterfall, table) arrive in the next step.
+- Example: `.venv/bin/python examples/monitor_streampu.py --layout examples/layouts/taps.json`, then `http://127.0.0.1:8050/dashboard`.

@@ -66,10 +66,10 @@ export class SequenceView extends Widget {
 }
 
 export const SEQUENCE_SOURCES = {
-  graph: { accepts: ["graph"], label: "Topologie" },
-  stats: { accepts: ["task_stats"], label: "Statistiques" },
+  graph: { accepts: ["graph"], label: "Topology" },
+  stats: { accepts: ["task_stats"], label: "Statistics" },
 };
 export const VIEW_PROPS = {
-  mode: { type: "string", enum: ["compact", "detail"], description: "Affichage initial (sinon le dernier choix de l'utilisateur)." },
-  aggregate: { type: "string", enum: ["sum", "mean"], description: "Durées des groupes : somme ou moyenne." },
+  mode: { type: "string", enum: ["compact", "detail"], description: "Initial display (otherwise the user's last choice)." },
+  aggregate: { type: "string", enum: ["sum", "mean"], description: "Group durations: sum or mean." },
 };

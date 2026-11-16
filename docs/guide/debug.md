@@ -1,114 +1,114 @@
-# Mode debug : exécution pas à pas
+# Debug mode: step-by-step execution
 
-## Déboguer en quelques lignes
+## Debugging in a few lines
 
 ```python
 import spulse
-...              # les modules StreamPU du script, reliés comme d'habitude
+...              # the script's StreamPU modules, linked as usual
 spulse.debug()
 ```
 
-C'est tout : SPUlse construit la séquence, pose **une sonde sur chaque socket**, ouvre la page de debug et **démarre en pause** (▶ pour lancer). La page, générée, a la barre de lecture et de pas à pas, le graphe, l'explorateur de sockets (tableaux, graphiques, forme et complexe à décrire), le top et les points d'arrêt ; « Save layout » en fait un `<script>.layout.json` que le prochain lancement reprend. Exemple : [examples/debug_quickstart.py](../../examples/debug_quickstart.py) (une douzaine de lignes, dont la séquence).
+That is all: SPUlse builds the sequence, places **a probe on every socket**, opens the debug page and **starts paused** (▶ to launch). The generated page has the play and step bar, the graph, the socket explorer (tables, plots, shape and complex interpretation to describe), the top and the breakpoints; "Save layout" turns it into a `<script>.layout.json` that the next launch picks up. Example: [examples/debug_quickstart.py](../../examples/debug_quickstart.py) (a dozen lines, sequence included).
 
-- **Pas fait pour le temps réel** : les sondes, le pas à pas et les points d'arrêt ralentissent la séquence (voir les coûts plus bas). Pour mesurer ou pour la radio, utiliser `SPUlse(...).run()` sans sondes.
-- **Les sondes** sont incluses par défaut. L'engrenage du graphe a une option **probes** : `all` (toutes), `declared` (seulement les taps que le script a déclarés) ou `none` : elle les *cache* dans le graphe, mais elles tournent toujours (leur coût reste affiché dans la pastille « N probes · +x / frame »). Pour ne pas les poser du tout : `spulse.debug(probes=False)`.
-- **Les tâches des sondes ne sont pas des pas** : en pas à pas, la tâche d'une sonde s'exécute avec la tâche qu'elle observe ; la position nomme la tâche observée, jamais « Tap … ».
-- **Réglages** : `spulse.debug(paused=False)` (démarrer en marche), `n=` et `sleep=` (trames par lot, 1 et 5 ms par défaut), et les options de `SPUlse` (`port=`, `layout=`, `firsts=`, `n_threads=`). Le port aussi par la variable d'environnement `SPULSE_PORT`. Avec une séquence déjà construite (`spulse.debug(seq)`), il n'y a pas de sondes : SPUlse ne peut pas ajouter de tâche à une séquence construite.
+- **Not made for real time**: the probes, stepping and breakpoints slow the sequence down (see the costs below). To measure or for the radio, use `SPUlse(...).run()` without probes.
+- **The probes** are included by default. The graph's gear has a **probes** option: `all` (all of them), `declared` (only the taps the script declared) or `none`: it *hides* them in the graph, but they still run (their cost stays displayed in the "N probes · +x / frame" badge). To not place them at all: `spulse.debug(probes=False)`.
+- **Probe tasks are not steps**: when stepping, a probe's task runs with the task it observes; the position names the observed task, never "Tap …".
+- **Settings**: `spulse.debug(paused=False)` (start running), `n=` and `sleep=` (frames per batch, 1 and 5 ms by default), and the `SPUlse` options (`port=`, `layout=`, `firsts=`, `n_threads=`). The port can also be set with the `SPULSE_PORT` environment variable. With an already built sequence (`spulse.debug(seq)`), there are no probes: SPUlse cannot add a task to a built sequence.
 
 
-Le mode debug fait avancer la séquence **une tâche, une trame ou N trames à la fois**, montre où l'on en est dans le graphe et affiche les données de la tâche qui vient de s'exécuter. Conception et mesures : [proposition](../propositions/mode-debug-pas-a-pas.md).
+Debug mode advances the sequence **one task, one frame or N frames at a time**, shows where you are in the graph and displays the data of the task that has just run. Design and measurements: [proposal](../proposals/step-by-step-debug-mode.md).
 
-## Dans votre script
+## In your script
 
-**Avec `SPUlse`** (`pulse.run(...)`, voir [démarrage](demarrage.md)) : rien à faire, SPUlse possède la boucle.
+**With `SPUlse`** (`pulse.run(...)`, see [getting started](getting-started.md)): nothing to do, SPUlse owns the loop.
 
-**Avec votre propre boucle**, elle appelle `run.exec(seq, n)` à la place de `seq.exec_n_times(n)` :
+**With your own loop**, it calls `run.exec(seq, n)` instead of `seq.exec_n_times(n)`:
 
 ```python
-run = monitor.add_run_control()      # avant monitor.start()
-while run.gate():                    # pause, arrêt, remise à zéro, et les demandes de pas
-    run.exec(seq, 1000)              # en marche : exec_n_times(1000) ; en pause : le pas demandé par la page
+run = monitor.add_run_control()      # before monitor.start()
+while run.gate():                    # pause, stop, reset, and the step requests
+    run.exec(seq, 1000)              # running: exec_n_times(1000); paused: the step requested by the page
 ```
-`add_run_control(debug=False)` désactive le pas à pas. Sans `run.exec` dans la boucle, la pause et l'arrêt marchent comme avant, mais le pas à pas est refusé avec un message (« the loop does not call run.exec »).
+`add_run_control(debug=False)` disables stepping. Without `run.exec` in the loop, pause and stop work as before, but stepping is refused with a message ("the loop does not call run.exec").
 
-## Dans la page
+## In the page
 
-Layout d'exemple : [examples/layouts/debug.json](../../examples/layouts/debug.json) ; essai : `.venv/bin/python examples/signals.py --layout examples/layouts/debug.json`.
+Example layout: [examples/layouts/debug.json](../../examples/layouts/debug.json); trial: `.venv/bin/python examples/signals.py --layout examples/layouts/debug.json`.
 
-1. **Mettre en pause** (⏸). Les boutons de pas ne s'activent qu'en pause.
-2. **Avancer** avec les boutons à droite de la barre de lecture (widget `sequence-control`) :
+1. **Pause** (⏸). The step buttons are only enabled while paused.
+2. **Advance** with the buttons to the right of the play bar (`sequence-control` widget):
 
-   | Bouton | Effet |
+   | Button | Effect |
    | --- | --- |
-   | ⏭ **tâche suivante** | exécute une seule tâche, dans l'ordre de la séquence ; à la fin d'une trame, le pas suivant passe à la trame d'après |
-   | ⏩ **reste de la trame** | exécute les tâches jusqu'à la fin de la trame (depuis une frontière : une trame entière) |
-   | **×N** | termine la trame en cours par des pas, puis exécute N trames à pleine vitesse (N dans le champ à côté), et se remet en pause |
-   | ▶ | reprend la marche normale (la trame en cours est terminée d'abord) |
+   | ⏭ **next task** | runs a single task, in the sequence's order; at the end of a frame, the next step goes to the next frame |
+   | ⏩ **rest of the frame** | runs the tasks until the end of the frame (from a boundary: a whole frame) |
+   | **×N** | finishes the current frame with steps, then runs N frames at full speed (N in the field next to it), and pauses again |
+   | ▶ | resumes normal running (the current frame is finished first) |
 
-   Au clavier : **Espace** met en pause ou reprend, **→** exécute la tâche suivante, **Maj+→** le reste de la trame, **N** lance N trames ; **?** affiche l'aide (aussi le bouton « ? » de la barre). Les raccourcis sont ignorés pendant la saisie dans un champ.
-3. **Lire la position** : le texte de la barre donne « frame n · next *tâche* · ran *tâche* », et le graphe marque la tâche qui s'est exécutée en dernier (contour plein, « ran ») et celle qui s'exécutera au prochain pas (pointillés, « next »). Un tap n'est pas une boîte du graphe : sa marque va sur la tâche qu'il observe.
-4. **Voir les données** avec le widget `debug-inspector` : **cliquer sur une tâche du graphe** (en pause) l'affiche dans l'inspecteur ; ou choisir la tâche dans sa liste (par défaut celle qui vient de s'exécuter) et l'une de ses sockets (entrées et sorties), les lire comme des valeurs ou comme des paires I/Q entrelacées, et choisir l'affichage (tableau, signal temporel, spectre, waterfall, constellation). Pendant la marche normale les marques disparaissent et les boutons de pas se grisent.
+   With the keyboard: **Space** pauses or resumes, **→** runs the next task, **Shift+→** the rest of the frame, **N** launches N frames; **?** shows the help (also the "?" button of the bar). Shortcuts are ignored while typing in a field.
+3. **Read the position**: the bar's text gives "frame n · next *task* · ran *task*", and the graph marks the task that ran last (solid outline, "ran") and the one that will run at the next step (dashed, "next"). A tap is not a box of the graph: its mark goes on the task it observes.
+4. **See the data** with the `debug-inspector` widget: **clicking a task in the graph** (while paused) shows it in the inspector; or choose the task in its list (by default the one that has just run) and one of its sockets (inputs and outputs), read them as values or as interleaved I/Q pairs, and choose the display (table, time signal, spectrum, waterfall, constellation). During normal running the marks disappear and the step buttons are greyed out.
 
-## Démarrer en pause
+## Starting paused
 
-Pour ne perdre aucune trame pendant que la page s'ouvre, `SPUlse` **démarre la séquence en pause** quand la page s'ouvre toute seule (une personne devant un terminal) : le terminal affiche « paused at start, press play on the page », et la séquence ne tourne qu'après ▶. Sous un test, SSH ou un service (pas de page ouverte automatiquement), elle tourne dès le début. On force le choix avec `SPUlse(..., paused=True)` ou `paused=False` ; avec `SequenceMonitor`, `add_run_control(paused=True)`.
+To lose no frame while the page opens, `SPUlse` **starts the sequence paused** when the page opens by itself (a person in front of a terminal): the terminal prints "paused at start, press play on the page", and the sequence only runs after ▶. Under a test, SSH or a service (no page opened automatically), it runs from the start. Force the choice with `SPUlse(..., paused=True)` or `paused=False`; with `SequenceMonitor`, `add_run_control(paused=True)`.
 
-## Explorer les données comme dans MATLAB ou Spyder : `socket-explorer`
+## Exploring data like in MATLAB or Spyder: `socket-explorer`
 
-Une socket n'a pas de description : StreamPU ne connaît que sa taille et son type. Le widget `socket-explorer` liste **toutes les sockets de la séquence** (comme l'espace de travail de MATLAB : tâche, socket, direction, type, taille, comment elles sont lues, min et max des sorties à chaque pas) et montre les valeurs de celle qu'on choisit dans un **tableau défilant** (indices de ligne et de colonne fixes, 65 536 valeurs au plus, seules les cellules visibles sont dessinées). La liste ne montre par défaut que les **sorties et les sockets « forward »**, sans les sockets `status` (le code de retour de chaque tâche) ni celles des tâches de tap et de sonde ajoutées par SPUlse. Les propriétés `showInputs`, `showStatus` et `showTaps` du widget (engrenage, ou dans le layout) les ajoutent ; elles sont fausses par défaut. Le tableau est **en haut** et la liste des sockets **dessous** ; sans description, les valeurs sont **en ligne** (une ligne, N colonnes, comme un vecteur ligne de MATLAB). Layout d'exemple : [explorer.json](../../examples/layouts/explorer.json) ; essai : `.venv/bin/python examples/signals.py --layout examples/layouts/explorer.json`, pause, un pas, clic sur « Tone source / out ».
+A socket has no description: StreamPU only knows its size and type. The `socket-explorer` widget lists **all the sockets of the sequence** (like MATLAB's workspace: task, socket, direction, type, size, how they are read, min and max of the outputs at each step) and shows the values of the chosen one in a **scrolling table** (fixed row and column indices, at most 65,536 values, only the visible cells are drawn). By default the list only shows the **outputs and the "forward" sockets**, without the `status` sockets (each task's return code) nor those of the tap and probe tasks added by SPUlse. The widget's `showInputs`, `showStatus` and `showTaps` properties (gear, or in the layout) add them; they are false by default. The table is **at the top** and the list of sockets **below**; without a description, the values are **in a row** (one row, N columns, like a MATLAB row vector). Example layout: [explorer.json](../../examples/layouts/explorer.json); trial: `.venv/bin/python examples/signals.py --layout examples/layouts/explorer.json`, pause, one step, click on "Tone source / out".
 
-L'utilisateur dit comment lire la socket, dans la barre au-dessus du tableau :
-- **Complex (I, Q interleaved)** : les valeurs sont des paires I, Q à la suite ; 2N valeurs font N complexes (un nombre impair ignore la dernière valeur, avec une note). **Show** choisit l'affichage : `re + im·j`, module, phase (rad), partie réelle ou imaginaire.
-- **Shape** : `32x32`, `4x256`, `4,256`... ; `?x8` déduit un des deux nombres ; vide : une ligne ; un seul nombre (`16`) : une ligne de 16. Une forme qui ne tombe pas juste n'est pas appliquée : un message dit « shape 30x30 needs 900 complex values, the socket has 1024 » et les données restent visibles en ligne.
-- **Fill by** : remplir ligne par ligne (C, par défaut) ou colonne par colonne comme le `reshape` de MATLAB.
-- **Plot** : un graphique (temps, spectre, waterfall, constellation) sous le tableau, sur les valeurs ou, si la socket est complexe, sur les paires I/Q.
+The user says how to read the socket, in the bar above the table:
+- **Complex (I, Q interleaved)**: the values are I, Q pairs one after the other; 2N values make N complex numbers (an odd count ignores the last value, with a note). **Show** chooses the display: `re + im·j`, magnitude, phase (rad), real or imaginary part.
+- **Shape**: `32x32`, `4x256`, `4,256`...; `?x8` deduces one of the two numbers; empty: one row; a single number (`16`): one row of 16. A shape that does not fit is not applied: a message says "shape 30x30 needs 900 complex values, the socket has 1024" and the data stays visible in a row.
+- **Fill by**: fill row by row (C, the default) or column by column like MATLAB's `reshape`.
+- **Plot**: a plot (time, spectrum, waterfall, constellation) under the table, on the values or, if the socket is complex, on the I/Q pairs.
 
-**Sélectionner et copier** : glisser sur le tableau sélectionne un rectangle de cellules ; clic sur un numéro de ligne ou de colonne sélectionne la ligne ou la colonne, sur le coin en haut à gauche tout le tableau ; Maj + clic ou Maj + flèches étend la sélection ; Échap l'efface. **Ctrl ou Cmd + C**, ou le bouton « Copy selection » (« Copy all » quand rien n'est sélectionné), copie les valeurs avec leur précision de `float32` (0.1 reste `0.1`) dans le format choisi par « Copy as » : liste Python (`[1, 2, 3]`, liste de listes pour un rectangle ; `1+2j` pour un complexe ; `float('nan')`), tableau NumPy (`np.array([...])`), MATLAB (`[1 2 3; 4 5 6]`, `1+2i`) ou texte à tabulations qui se colle dans un tableur. Une ligne ou une colonne seule donne une liste plate. La ligne d'information dit ce qui est sélectionné et copié. Avec « Show » sur module, phase, partie réelle ou imaginaire, ce sont ces valeurs réelles qui sont copiées.
+**Selecting and copying**: dragging over the table selects a rectangle of cells; a click on a row or column number selects the row or column, on the top-left corner the whole table; Shift + click or Shift + arrows extends the selection; Esc clears it. **Ctrl or Cmd + C**, or the "Copy selection" button ("Copy all" when nothing is selected), copies the values with their `float32` precision (0.1 stays `0.1`) in the format chosen by "Copy as": Python list (`[1, 2, 3]`, list of lists for a rectangle; `1+2j` for a complex; `float('nan')`), NumPy array (`np.array([...])`), MATLAB (`[1 2 3; 4 5 6]`, `1+2i`) or tab-separated text that pastes into a spreadsheet. A single row or column gives a flat list. The info line says what is selected and copied. With "Show" on magnitude, phase, real or imaginary part, it is those real values that are copied.
 
-**Histogramme** : le widget `histogram` ([widgets.md](widgets.md)) est dans le menu « Plot » de l'explorateur, dans le menu des panneaux de sonde et dans l'inspecteur de sockets ; il montre la répartition des valeurs de la socket (le module pour une socket complexe, ou la partie de votre choix avec `of`).
+**Histogram**: the `histogram` widget ([widgets.md](widgets.md)) is in the explorer's "Plot" menu, in the probe panels' menu and in the socket inspector; it shows the distribution of the socket's values (the magnitude for a complex socket, or the part of your choice with `of`).
 
-La ligne d'information donne la forme, le type, la trame, min, max, moyenne et écart type (du module pour un complexe), et le nombre de NaN ou Inf. Survoler une cellule en donne la valeur exacte. La description est gardée **par socket** dans la propriété `describe` du widget (clé « numéro de tâche:nom de socket ») ; la ligne d'état de la page signale le changement et **Save layout** l'écrit dans le layout.
+The info line gives the shape, type, frame, min, max, mean and standard deviation (of the magnitude for a complex), and the number of NaN or Inf. Hovering a cell gives its exact value. The description is kept **per socket** in the widget's `describe` property (key "task number:socket name"); the page's status line flags the change and **Save layout** writes it to the layout.
 
-**Limites** : les valeurs passent en `float32` (un entier au-delà de 2²⁴ perd des chiffres) ; seule la socket choisie est copiée, pas toutes à la fois ; la socket doit avoir un buffer (les entrées lisent celui de la sortie liée) ; au plus 65 536 valeurs (les suivantes sont signalées « first N of M »).
+**Limits**: values go through `float32` (an integer beyond 2²⁴ loses digits); only the chosen socket is copied, not all at once; the socket must have a buffer (inputs read the linked output's); at most 65,536 values (the following ones are flagged "first N of M").
 
-## Points d'arrêt
+## Breakpoints
 
-Arrêter la séquence en marche **juste après** ou **juste avant** une tâche, toujours ou **quand une condition sur ses données est vraie**. Il faut `add_run_control()` et une boucle qui passe par `run.gate()` et `run.exec`, comme pour le pas à pas. Layout d'exemple : [breakpoints.json](../../examples/layouts/breakpoints.json).
+Stop the running sequence **right after** or **right before** a task, always or **when a condition on its data is true**. This needs `add_run_control()` and a loop that goes through `run.gate()` and `run.exec`, as for stepping. Example layout: [breakpoints.json](../../examples/layouts/breakpoints.json).
 
-- **Poser** : **clic droit sur une tâche du graphe** : un menu propose « Break before » et « Break after », avec un champ pour une condition (vide : à chaque fois ; Entrée : après), et liste les points d'arrêt de la tâche, chacun avec sa croix ; Échap le ferme. Raccourcis : **Alt + clic** pour s'arrêter après elle, **Alt + Maj + clic** pour s'arrêter avant elle (un point rouge apparaît sur le coin droit de la boîte pour « après », gauche pour « avant » ; le même geste l'enlève), ou « + Add » dans le widget `breakpoints`, qui liste les points d'arrêt : case d'activation, tâche, socket lue comme `x` (par défaut la première sortie), condition, compteur de passages et durée moyenne de la condition, croix pour supprimer. Point plein : actif ; creux : désactivé ; plus gros : avec condition.
-- **Quand ça s'arrête** : « après » : la séquence passe en pause juste après la tâche (le graphe l'indique « ran » et la cerne en rouge, l'explorateur et l'inspecteur montrent ses données). « Avant » : la tâche n'a pas tourné, elle est marquée « next », et l'explorateur et l'inspecteur montrent ses données d'entrée. Le widget donne la tâche et la condition. ▶ reprend ; elle s'arrête de nouveau à la prochaine fois. Une tâche qui s'arrête au milieu d'une trame laisse la trame à moitié faite : le pas à pas continue de là. Reprendre après un « avant » exécute la tâche, puis s'arrête de nouveau à la trame suivante.
-- **Condition « avant »** : `x` est par défaut la première *entrée* de la tâche (ce que les tâches amont ont calculé, ce qu'elle va lire) ; les sorties contiennent encore la trame précédente. **Limite** : l'ordre des tâches d'une trame est appris à la fin de la première trame passée tâche par tâche ; pendant cette première trame, les points d'arrêt « avant » ne se déclenchent pas.
-- **Condition** : une expression Python courte, vérifiée avant d'être acceptée. Noms : `x` (la socket choisie, à plat), `z` (les mêmes valeurs en paires I/Q : complexes), `s[i]` (la socket i de la tâche, pour une condition sur une entrée), `frame` (trames terminées), `n` (nombre de valeurs de `x`). Fonctions : `abs max min sum mean std median any all isnan isinf isfinite sqrt argmax argmin len real imag angle`. Exemples : `max(abs(x)) > 0.8`, `x[0] == 0`, `any(isnan(x))`, `mean(abs(z)) < 0.1 and frame > 100`, `s[0][0] != s[1][0]`. Refusés avec un message : attributs (`x.max()`), appels autres que ces fonctions, `**`, listes, chaînes, `lambda`, noms inconnus. Une condition qui échoue à l'exécution (`x[10]` sur 4 valeurs) arrête la séquence, se **désactive** et affiche son erreur.
-- **Coût** (mesuré avec [scripts/measure_breakpoints.py](../../scripts/measure_breakpoints.py), 3 tâches, trames de 2048 entiers) : sans point d'arrêt actif, aucun coût (9,5 µs par trame) ; avec un point d'arrêt actif, la séquence passe tâche par tâche (12,5 µs) ; une condition ajoute 7 µs (`max(abs(x)) > 1e9`, 19 µs par trame) ou 4 µs (`x[0] > 1e9`, 16,6 µs). Seules les sockets nommées par la condition sont lues. Le widget affiche la durée moyenne de chaque condition ; le coût croît avec la taille de la socket.
-- **Dans le layout** : le widget `breakpoints` garde la liste dans sa propriété `breakpoints` (tâche, socket, condition, activation) : « Save layout » l'écrit, et un serveur qui redémarre sans point d'arrêt reçoit ceux du layout. Les numéros de tâche suivent le graphe : si la séquence change, la liste est à revoir.
-- **En Python** : `run.add_breakpoint("Tone source", "max(abs(z)) > 0.8")` (la tâche par son index, sa `Task` ou son nom ; `when="before"` pour s'arrêter avant elle ; renvoie l'identifiant) ; `monitor.set_breakpoints([...])` remplace toute la liste. HTTP : `GET` et `POST /api/breakpoints` ([api-http.md](api-http.md)).
+- **Setting**: **right-click on a task of the graph**: a menu offers "Break before" and "Break after", with a field for a condition (empty: every time; Enter: after), and lists the task's breakpoints, each with its cross; Esc closes it. Shortcuts: **Alt + click** to stop after it, **Alt + Shift + click** to stop before it (a red dot appears on the box's right corner for "after", left for "before"; the same gesture removes it), or "+ Add" in the `breakpoints` widget, which lists the breakpoints: enable checkbox, task, socket read as `x` (by default the first output), condition, hit counter and average duration of the condition, cross to delete. Filled dot: active; hollow: disabled; bigger: with a condition.
+- **When it stops**: "after": the sequence pauses right after the task (the graph marks it "ran" and circles it in red, the explorer and the inspector show its data). "Before": the task has not run, it is marked "next", and the explorer and the inspector show its input data. The widget gives the task and the condition. ▶ resumes; it stops again the next time. A task that stops in the middle of a frame leaves the frame half done: stepping continues from there. Resuming after a "before" runs the task, then stops again at the next frame.
+- **"Before" condition**: `x` is by default the task's first *input* (what the upstream tasks computed, what it is going to read); the outputs still contain the previous frame. **Limit**: the order of a frame's tasks is learned at the end of the first frame stepped task by task; during that first frame, "before" breakpoints do not trigger.
+- **Condition**: a short Python expression, checked before being accepted. Names: `x` (the chosen socket, flattened), `z` (the same values as I/Q pairs: complex), `s[i]` (the task's socket i, for a condition on an input), `frame` (finished frames), `n` (number of values of `x`). Functions: `abs max min sum mean std median any all isnan isinf isfinite sqrt argmax argmin len real imag angle`. Examples: `max(abs(x)) > 0.8`, `x[0] == 0`, `any(isnan(x))`, `mean(abs(z)) < 0.1 and frame > 100`, `s[0][0] != s[1][0]`. Refused with a message: attributes (`x.max()`), calls other than these functions, `**`, lists, strings, `lambda`, unknown names. A condition that fails at run time (`x[10]` on 4 values) stops the sequence, **disables** itself and shows its error.
+- **Cost** (measured with [scripts/measure_breakpoints.py](../../scripts/measure_breakpoints.py), 3 tasks, frames of 2048 integers): with no active breakpoint, no cost (9.5 µs per frame); with an active breakpoint, the sequence goes task by task (12.5 µs); a condition adds 7 µs (`max(abs(x)) > 1e9`, 19 µs per frame) or 4 µs (`x[0] > 1e9`, 16.6 µs). Only the sockets named by the condition are read. The widget shows the average duration of each condition; the cost grows with the socket size.
+- **In the layout**: the `breakpoints` widget keeps the list in its `breakpoints` property (task, socket, condition, enabled): "Save layout" writes it, and a server that restarts without breakpoints receives those of the layout. Task numbers follow the graph: if the sequence changes, the list should be reviewed.
+- **In Python**: `run.add_breakpoint("Tone source", "max(abs(z)) > 0.8")` (the task by its index, its `Task` or its name; `when="before"` to stop before it; returns the identifier); `monitor.set_breakpoints([...])` replaces the whole list. HTTP: `GET` and `POST /api/breakpoints` ([api-http.md](api-http.md)).
 
-## Essai sur la chaîne ADSB
+## Trial on the ADSB chain
 
-Avec l'explorateur et les points d'arrêt : `PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py --debug` (`--debug` : une sonde sur chaque socket, la page de debug générée, démarrage en pause ; le layout par défaut de la démonstration, `adsb_dashboard`, n'a aucun widget qui montre une socket) (page générée : graphe, explorateur, top, points d'arrêt). Vérifié le 16 novembre 2026 sur les 44 tâches : la liste montre 53 sockets de sortie sur 162 (les entrées, les `status` et les taps sont masqués) ; les sockets du synchroniseur de trames (12 entrées, `out` 448 valeurs, `sync_val`, `pos`, `path`) se lisent avec leurs min et max ; un point d'arrêt *avant* `Frame_Synchronizer_ADSB · synchronize` (tâche n° 43) avec la condition `max(x) > 0` arrête la séquence sans l'exécuter (la tâche annoncée « next » est la n° 43), les conditions `max(abs(z)) > 0.5`, `x[0] == 0` et `any(isnan(x))` sont acceptées et `x.max()` refusée. Les valeurs sont en ligne ; la sortie `out` est probablement des paires I/Q : cocher « Complex » pour la lire en complexes.
+With the explorer and the breakpoints: `PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py --debug` (`--debug`: a probe on every socket, the generated debug page, start paused; the demonstration's default layout, `adsb_dashboard`, has no widget that shows a socket) (generated page: graph, explorer, top, breakpoints). Verified on 16 November 2026 on the 44 tasks: the list shows 53 output sockets out of 162 (inputs, `status` and taps are hidden); the frame synchronizer's sockets (12 inputs, `out` 448 values, `sync_val`, `pos`, `path`) can be read with their min and max; a breakpoint *before* `Frame_Synchronizer_ADSB · synchronize` (task no. 43) with the condition `max(x) > 0` stops the sequence without running it (the task announced "next" is no. 43), the conditions `max(abs(z)) > 0.5`, `x[0] == 0` and `any(isnan(x))` are accepted and `x.max()` is refused. The values are in a row; the `out` output is probably I/Q pairs: tick "Complex" to read it as complex values.
 
-Le test de départ (sans les nouveaux widgets) reste valable :
+The original test (without the new widgets) remains valid:
 
-La chaîne de synchronisation de trames de l'ADSB (44 tâches, 17 boîtes dans le graphe) se parcourt pas à pas, sans radio :
+The ADSB frame synchronization chain (44 tasks, 17 boxes in the graph) can be stepped through without a radio:
 
 ```
 PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py --layout examples/layouts/adsb_debug.json
 ```
-puis `http://127.0.0.1:8050/dashboard`. La démonstration ([adsb_dashboard_demo.py](../../examples/adsb_dashboard_demo.py)) passe par `SPUlse.run`, qui possède la boucle. Les groupes de branches parallèles (« ×4 ») portent la marque de la tâche qu'ils contiennent ; l'inspecteur lit les sockets du filtre d'entrée, des retards, de l'énergie ou du synchroniseur (complexes entrelacés : choisir « I/Q pairs »). Sur 44 pas, la tâche annoncée « next » est chaque fois celle qui s'exécute.
+then `http://127.0.0.1:8050/dashboard`. The demonstration ([adsb_dashboard_demo.py](../../examples/adsb_dashboard_demo.py)) goes through `SPUlse.run`, which owns the loop. The groups of parallel branches ("×4") carry the mark of the task they contain; the inspector reads the sockets of the input filter, the delays, the energy or the synchronizer (interleaved complex values: choose "I/Q pairs"). Over 44 steps, the task announced "next" is each time the one that runs.
 
-**Avec la vraie radio** (`app/adsb_radio.py`) : pas encore possible. L'application exécute la séquence par `adsb.SequenceRunner`, dont la boucle appelle `sequence.exec()` jusqu'à la fin ; il faudrait que ce `SequenceRunner` (dépôt ADSB, non modifié par SPUlse) exécute par lots avec `run.gate()` et `run.exec`.
+**With the real radio** (`app/adsb_radio.py`): not yet possible. The application runs the sequence through `adsb.SequenceRunner`, whose loop calls `sequence.exec()` until the end; this `SequenceRunner` (ADSB repository, not modified by SPUlse) would have to run in batches with `run.gate()` and `run.exec`.
 
-## Comment ça marche (et ce que ça garantit)
+## How it works (and what it guarantees)
 
-- StreamPU exécute une tâche par appel de `Sequence.exec_step()` et rend la tâche, puis `None` en fin de trame. Tout se passe sur **le thread de la boucle** : la copie des sockets est faite par le thread qui vient d'exécuter la tâche, jamais par un autre, et rien ne s'exécute pendant que la séquence attend dans `gate()`.
-- La page reçoit la position dans la source `state:debug` (type `state`) et les données dans `debug:socket` (valeurs) et `debug:socket_iq` (mêmes données lues en paires I/Q). Les commandes sont les contrôles `control:debug_step` (1 tâche, 2 trame, 3 N trames), `control:debug_count`, `control:debug_task` (−1 : la dernière exécutée) et `control:debug_socket`.
-- Changer la tâche ou la socket inspectée en pause fait relire la socket par la boucle, à son prochain réveil, et non par le thread qui a reçu la demande.
-- Le temps passé en pause n'est pas compté dans les durées des tâches ; les débits tombent à zéro.
+- StreamPU runs one task per call of `Sequence.exec_step()` and returns the task, then `None` at the end of the frame. Everything happens on **the loop thread**: the socket copy is done by the thread that has just run the task, never by another one, and nothing runs while the sequence waits in `gate()`.
+- The page receives the position in the `state:debug` source (type `state`) and the data in `debug:socket` (values) and `debug:socket_iq` (same data read as I/Q pairs). The commands are the controls `control:debug_step` (1 task, 2 frame, 3 N frames), `control:debug_count`, `control:debug_task` (−1: the last one run) and `control:debug_socket`.
+- Changing the inspected task or socket while paused makes the loop read the socket again, at its next wake-up, and not the thread that received the request.
+- Time spent paused is not counted in the task durations; rates fall to zero.
 
-## Limites
+## Limits
 
-- **Séquence mono-thread** : un pipeline à plusieurs étages passera par le mode Fast (phase 4).
-- **Surcoût** : en pas à pas, chaque tâche coûte un appel Python (environ 0,4 µs) ; la marche normale n'est pas ralentie.
-- **Source temps réel (USRP)** : s'arrêter perd des échantillons.
-- **L'ADSB** : `app/adsb_radio.py` exécute la séquence par `SequenceRunner`, dont la boucle appelle `sequence.exec()` jusqu'à la fin : il faudrait la modifier (dépôt ADSB) pour qu'elle passe par `run.gate()` et `run.exec`.
-- **Pas encore** : des actions autres que l'arrêt (capturer, compter, journaliser : triggers du plan) et les conditions sur la durée ou les compteurs ; tout client connecté peut piloter (le serveur écoute sur 127.0.0.1 par défaut).
+- **Single-thread sequence**: a multi-stage pipeline will go through Fast mode (phase 4).
+- **Overhead**: when stepping, each task costs a Python call (about 0.4 µs); normal running is not slowed down.
+- **Real-time source (USRP)**: stopping loses samples.
+- **ADSB**: `app/adsb_radio.py` runs the sequence through `SequenceRunner`, whose loop calls `sequence.exec()` until the end: it would have to be modified (ADSB repository) to go through `run.gate()` and `run.exec`.
+- **Not yet**: actions other than stopping (capture, count, log: triggers of the plan) and conditions on duration or counters; any connected client can drive (the server listens on 127.0.0.1 by default).

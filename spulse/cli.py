@@ -71,7 +71,7 @@ def main(argv=None):
         try:
             import streampu  # noqa: F401
         except ImportError:
-            print("spulse demo needs StreamPU in this Python environment (not on PyPI: see docs/guide/demarrage.md)",
+            print("spulse demo needs StreamPU in this Python environment (not on PyPI: see docs/guide/getting-started.md)",
                   file=sys.stderr)
             return 2
         from .demo import run

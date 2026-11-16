@@ -7,15 +7,15 @@ import { openTaskMenu } from "./task-menu.js";
 export class GraphWidget extends SequenceView {
   static mountName = "mountGraph";
   static manifest = {
-    type: "graph", label: "Graphe de la séquence", apiVersion: 1,
-    description: "Tâches et flux de données, colorées par part du temps de calcul.",
+    type: "graph", label: "Sequence graph", apiVersion: 1,
+    description: "Tasks and data flows, colored by share of compute time.",
     sources: { ...SEQUENCE_SOURCES, debug: { accepts: ["state"], default: "state:debug", required: false, label: "Position (debug)" } },
     props: { type: "object", properties: {
       ...VIEW_PROPS,
-      direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Sens du graphe : gauche à droite ou haut en bas." },
-      panels: { type: "string", enum: ["tabs", "stack"], default: "tabs", description: "Sondes observées : un onglet par sonde (un seul affiché à la fois, les autres ne copient pas), ou tous les panneaux empilés dans la colonne." },
+      direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Graph direction: left to right or top to bottom." },
+      panels: { type: "string", enum: ["tabs", "stack"], default: "tabs", description: "Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column." },
       probes: { type: "string", enum: ["all", "declared", "none"], default: "all",
-        description: "Sondes dessinées : toutes (celles de probes=\"all\" et les taps déclarés), seulement les taps déclarés, ou aucune. Cache les sondes, ne les retire pas de la séquence (probes=False au démarrage)." } } },
+        description: "Probes drawn: all (those of probes=\"all\" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup)." } } },
     size: { w: 7, h: 14, minW: 4, minH: 6 },
   };
   /** The graph is drawn in the left part; the right part (the dock) holds the panels of the observed probes. */

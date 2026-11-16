@@ -1,7 +1,7 @@
 {
   "$schema": "../../spulse/schemas/layout.schema.json",
   "version": 1,
-  "title": "Contrôles et grandeurs",
+  "title": "Controls and quantities",
   "grid": {
     "cols": 12,
     "rowHeight": 40,
@@ -79,7 +79,7 @@
       "h": 2,
       "source": "control:idle",
       "props": {
-        "label": "Pause (champ)"
+        "label": "Pause (field)"
       }
     },
     {
@@ -91,7 +91,7 @@
       "h": 2,
       "source": "control:burst",
       "props": {
-        "label": "Rafale de 20 000 trames"
+        "label": "Burst of 20,000 frames"
       }
     },
     {

@@ -5,13 +5,13 @@ import { SequenceView, SEQUENCE_SOURCES, VIEW_PROPS } from "./legacy.js";
 export class TopWidget extends SequenceView {
   static mountName = "mountTop";
   static manifest = {
-    type: "top", label: "Top des tâches", apiVersion: 1,
-    description: "Appels, durées moyenne, minimale et maximale, part du temps de chaque tâche.",
+    type: "top", label: "Task top", apiVersion: 1,
+    description: "Calls, mean, minimum and maximum durations, share of time of each task.",
     sources: SEQUENCE_SOURCES,
     props: { type: "object", properties: {
       ...VIEW_PROPS,
       summary: { type: "boolean", default: false,
-        description: "Afficher les tuiles de résumé au-dessus du tableau (sinon, widget sequence-summary)." } } },
+        description: "Show the summary tiles above the table (otherwise, use the sequence-summary widget)." } } },
     size: { w: 5, h: 14, minW: 4, minH: 6 },
   };
 

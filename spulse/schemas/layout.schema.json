@@ -2,21 +2,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://spulse/schemas/layout.schema.json",
   "title": "Layout SPUlse",
-  "description": "Page de widgets : une grille et la liste des widgets placés dessus.",
+  "description": "Page of widgets: a grid and the list of widgets placed on it.",
   "type": "object",
   "required": ["version", "widgets"],
   "additionalProperties": false,
   "properties": {
     "$schema": {"type": "string"},
-    "version": {"const": 1, "description": "Version du format de layout."},
-    "title": {"type": "string", "description": "Titre de la page."},
+    "version": {"const": 1, "description": "Layout format version."},
+    "title": {"type": "string", "description": "Page title."},
     "grid": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "cols": {"type": "integer", "minimum": 1, "maximum": 48, "default": 12},
-        "rowHeight": {"type": "integer", "minimum": 8, "default": 40, "description": "Hauteur d'une ligne, en pixels."},
-        "gap": {"type": "integer", "minimum": 0, "default": 8, "description": "Espace entre widgets, en pixels."}
+        "rowHeight": {"type": "integer", "minimum": 8, "default": 40, "description": "Height of a row, in pixels."},
+        "gap": {"type": "integer", "minimum": 0, "default": 8, "description": "Space between widgets, in pixels."}
       }
     },
     "widgets": {"type": "array", "items": {"$ref": "#/$defs/widget"}}
@@ -25,27 +25,27 @@
     "sourceId": {
       "type": "string",
       "pattern": "^[a-z_]+(:[^\\s:]+)?$",
-      "description": "Identifiant de source : `task_stats`, `control:gain`, `scalar:crc_ok`."
+      "description": "Source identifier: `task_stats`, `control:gain`, `scalar:crc_ok`."
     },
     "widget": {
       "type": "object",
       "required": ["type", "x", "y", "w", "h"],
       "additionalProperties": false,
       "properties": {
-        "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "description": "Identifiant unique dans la page (généré s'il manque)."},
-        "type": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Type de widget, celui de son manifeste."},
+        "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "description": "Unique identifier in the page (generated if missing)."},
+        "type": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Widget type, the one of its manifest."},
         "title": {"type": "string"},
         "x": {"type": "integer", "minimum": 0},
         "y": {"type": "integer", "minimum": 0},
         "w": {"type": "integer", "minimum": 1},
         "h": {"type": "integer", "minimum": 1},
-        "source": {"$ref": "#/$defs/sourceId", "description": "Raccourci pour `sources: {\"source\": ...}`."},
+        "source": {"$ref": "#/$defs/sourceId", "description": "Shortcut for `sources: {\"source\": ...}`."},
         "sources": {
           "type": "object",
           "additionalProperties": {"$ref": "#/$defs/sourceId"},
-          "description": "Rôle du manifeste -> identifiant de source."
+          "description": "Manifest role -> source identifier."
         },
-        "props": {"type": "object", "description": "Propriétés du widget, validées par le schéma de son manifeste."}
+        "props": {"type": "object", "description": "Widget properties, validated by its manifest schema."}
       }
     }
   }

@@ -4,12 +4,12 @@ import { ControlWidget } from "./control-base.js";
 /** Drop-down list on a control. Options come from `props.options`, or from the bounds and step of the control. */
 export class SelectWidget extends ControlWidget {
   static manifest = {
-    type: "select", label: "Liste déroulante", apiVersion: 1,
-    description: "Choisit la valeur d'un contrôle dans une liste.",
+    type: "select", label: "Dropdown", apiVersion: 1,
+    description: "Picks a control's value from a list.",
     accepts: ["control"],
     props: { type: "object", properties: {
-      label: { type: "string", description: "Libellé (sinon celui du contrôle)." },
-      options: { type: "array", description: "Liste de {value, label} ; sinon une entrée par pas entre min et max (50 au plus)." } } },
+      label: { type: "string", description: "Label (defaults to the control's)." },
+      options: { type: "array", description: "List of {value, label}; otherwise one entry per step between min and max (50 at most)." } } },
     size: { w: 3, h: 2, minW: 2, minH: 1 },
   };
 

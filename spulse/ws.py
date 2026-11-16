@@ -1,4 +1,4 @@
-"""WebSocket transport (protocol in ``docs/guide/protocole.md``).
+"""WebSocket transport (protocol in ``docs/guide/protocol.md``).
 
 The server runs an asyncio loop in its own thread. Sources are published from other
 threads: ``_on_publish`` hands the value to the loop, which keeps only the latest value

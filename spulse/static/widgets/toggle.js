@@ -4,13 +4,13 @@ import { ControlWidget } from "./control-base.js";
 /** Switch on a control with two values (by default its minimum and maximum). */
 export class ToggleWidget extends ControlWidget {
   static manifest = {
-    type: "toggle", label: "Interrupteur", apiVersion: 1,
-    description: "Bascule un contrôle entre deux valeurs.",
+    type: "toggle", label: "Switch", apiVersion: 1,
+    description: "Toggles a control between two values.",
     accepts: ["control"],
     props: { type: "object", properties: {
-      label: { type: "string", description: "Libellé (sinon celui du contrôle)." },
-      on: { type: "number", description: "Valeur « allumé » (défaut : maximum du contrôle)." },
-      off: { type: "number", description: "Valeur « éteint » (défaut : minimum du contrôle)." } } },
+      label: { type: "string", description: "Label (defaults to the control's)." },
+      on: { type: "number", description: "\"On\" value (default: the control's maximum)." },
+      off: { type: "number", description: "\"Off\" value (default: the control's minimum)." } } },
     size: { w: 3, h: 2, minW: 2, minH: 1 },
   };
 

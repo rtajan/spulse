@@ -6,13 +6,13 @@ import { CanvasWidget, REFRESH_PROP } from "./canvas-base.js";
 export class Constellation extends CanvasWidget {
   static manifest = {
     type: "constellation", label: "Constellation", apiVersion: 1,
-    description: "Les échantillons complexes de la trame, I en abscisse et Q en ordonnée.",
+    description: "The frame's complex samples, I on the x axis and Q on the y axis.",
     accepts: ["complex_vector"],
     props: { type: "object", properties: {
-      range: { type: "number", minimum: 0, description: "Demi-étendue des axes (0 ou absent : automatique)." },
-      trail: { type: "integer", minimum: 0, maximum: 30, default: 3, description: "Trames précédentes gardées, de plus en plus pâles." },
-      pointSize: { type: "number", minimum: 1, maximum: 10, default: 2, description: "Taille des points, en pixels." },
-      ideal: { type: "array", description: "Points idéaux [[i, q], …], dessinés en cercles." },
+      range: { type: "number", minimum: 0, description: "Half-extent of the axes (0 or absent: automatic)." },
+      trail: { type: "integer", minimum: 0, maximum: 30, default: 3, description: "Previous frames kept, fainter and fainter." },
+      pointSize: { type: "number", minimum: 1, maximum: 10, default: 2, description: "Point size, in pixels." },
+      ideal: { type: "array", description: "Ideal points [[i, q], …], drawn as circles." },
       refresh: REFRESH_PROP } },
     size: { w: 4, h: 6, minW: 3, minH: 3 },
   };

@@ -23,9 +23,9 @@ check("time per frame and load between the two samples", byKey.perframe.text ===
 check("rates: label of the server, value and total", byKey["rate:crc_ok"].label === "CRC OK / s" && byKey["rate:crc_ok"].text === "12.3"
   && byKey["rate:crc_ok"].title === "500 since the start");
 
-const some = summaryTiles(last, prev, graph, ["load", "rate:det", "fps", "rate:nope", "bogus"], { fps: "Trames / s", "rate:det": "Détectées" });
+const some = summaryTiles(last, prev, graph, ["load", "rate:det", "fps", "rate:nope", "bogus"], { fps: "Frames / s", "rate:det": "Detected" });
 check("chosen tiles in the given order, unknown ones left out", eq(some.map(t => t.key), ["load", "rate:det", "fps"]));
-check("labels changed", some[1].label === "Détectées" && some[2].label === "Trames / s" && some[0].label === "Processing load");
+check("labels changed", some[1].label === "Detected" && some[2].label === "Frames / s" && some[0].label === "Processing load");
 
 const radio = summaryTiles({ ...last, parts: [{ fifo: null }, { fifo: { level: 8, capacity: 64 } }] }, prev, graph, ["fifo"]);
 check("FIFO of a radio", radio.length === 1 && radio[0].text === "8 / 64" && radio[0].gauge === 0.125);

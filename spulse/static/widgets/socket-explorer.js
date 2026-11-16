@@ -45,22 +45,22 @@ const ROW_H = 20, HEAD_H = 22, HEAD_W = 54;
  */
 export class SocketExplorer extends Widget {
   static manifest = {
-    type: "socket-explorer", label: "Explorateur de sockets (debug)", apiVersion: 1,
-    description: "Les sockets de sortie de la séquence (type, taille, min, max) et les valeurs de celle qu'on choisit, en tableau, avec la forme et le complexe donnés par l'utilisateur.",
+    type: "socket-explorer", label: "Socket explorer (debug)", apiVersion: 1,
+    description: "The sequence's output sockets (type, size, min, max) and the values of the chosen one, as a table, with the shape and complex interpretation given by the user.",
     sources: {
       debug: { accepts: ["state"], default: "state:debug", label: "Position" },
-      data: { accepts: ["vector"], default: "debug:socket", label: "Valeurs de la socket" },
-      task: { accepts: ["control"], default: "control:debug_task", required: false, label: "Tâche inspectée" },
-      socket: { accepts: ["control"], default: "control:debug_socket", required: false, label: "Socket inspectée" },
+      data: { accepts: ["vector"], default: "debug:socket", label: "Socket values" },
+      task: { accepts: ["control"], default: "control:debug_task", required: false, label: "Inspected task" },
+      socket: { accepts: ["control"], default: "control:debug_socket", required: false, label: "Inspected socket" },
     },
     props: { type: "object", properties: {
-      describe: { type: "object", default: {}, description: "Comment lire chaque socket : { \"<tâche>:<socket>\": { complex, shape: \"32x32\", order: \"C\" ou \"F\", show } }. Se règle dans le widget." },
-      digits: { type: "integer", minimum: 1, maximum: 9, default: 5, description: "Chiffres significatifs." },
-      showInputs: { type: "boolean", default: false, description: "Lister aussi les sockets d'entrée (par défaut : seulement les sorties et les « forward »)." },
-      showStatus: { type: "boolean", default: false, description: "Lister aussi les sockets « status » (le code de retour de chaque tâche)." },
-      showTaps: { type: "boolean", default: false, description: "Lister aussi les sockets des tâches de tap et de sonde ajoutées par SPUlse." },
-      copyAs: { type: "string", enum: COPY_FORMATS.map(f => f[0]), default: "python", description: "Format de la copie d'une sélection : liste Python, tableau NumPy, MATLAB ou texte à tabulations (tableur)." },
-      plot: { type: "string", enum: PLOTS.map(p => p[0]).filter(Boolean), description: "Graphique sous le tableau (les valeurs, ou les paires I/Q si la socket est complexe)." },
+      describe: { type: "object", default: {}, description: "How to read each socket: { \"<task>:<socket>\": { complex, shape: \"32x32\", order: \"C\" or \"F\", show } }. Set from the widget." },
+      digits: { type: "integer", minimum: 1, maximum: 9, default: 5, description: "Significant digits." },
+      showInputs: { type: "boolean", default: false, description: "Also list the input sockets (default: only outputs and \"forward\" sockets)." },
+      showStatus: { type: "boolean", default: false, description: "Also list the \"status\" sockets (each task's return code)." },
+      showTaps: { type: "boolean", default: false, description: "Also list the sockets of the tap and probe tasks added by SPUlse." },
+      copyAs: { type: "string", enum: COPY_FORMATS.map(f => f[0]), default: "python", description: "Copy format of a selection: Python list, NumPy array, MATLAB or tab-separated text (spreadsheet)." },
+      plot: { type: "string", enum: PLOTS.map(p => p[0]).filter(Boolean), description: "Plot under the table (the values, or the I/Q pairs if the socket is complex)." },
       refresh: REFRESH_PROP } },
     size: { w: 6, h: 14, minW: 4, minH: 8 },
   };

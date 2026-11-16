@@ -1,17 +1,17 @@
-"""Ouvre une page dans Chrome (sans fenêtre), attend, et en relève le texte et une capture.
+"""Open a page in Chrome (headless), wait, and collect its text and a screenshot.
 
     .venv/bin/python scripts/browser_check.py http://127.0.0.1:8050/dashboard --wait 4 \\
         --screenshot /tmp/page.png [--eval "document.title"] [--size 1300x800] [--dark] \\
         [--actions '[{"click": "button[data-action=stop]"}, {"wait": 0.5}, {"screenshot": "/tmp/a.png"}]']
 
-``--actions`` : liste JSON jouée après l'attente, avec de VRAIS événements souris (protocole DevTools, pas des
-événements simulés par script) : ``{"click": sélecteur}``, ``{"wait": secondes}``, ``{"screenshot": chemin}``, ``{"eval": expression}`` (affiche ``action-eval: <JSON>``),
-``{"wheel": sélecteur, "dy": 120, "at": [0.5, 0.5], "shift": false}``, ``{"drag": sélecteur, "from": [0.5, 0.5], "to": [0.7, 0.5]}``,
-``{"dblclick": sélecteur, "at": [0.5, 0.5]}`` (``at`` : position dans l'élément, en fractions de sa taille).
+``--actions`` : JSON list played after the wait, with REAL mouse events (DevTools protocol, not events
+simulated by script): ``{"click": selector}``, ``{"wait": seconds}``, ``{"screenshot": path}``, ``{"eval": expression}`` (prints ``action-eval: <JSON>``),
+``{"wheel": selector, "dy": 120, "at": [0.5, 0.5], "shift": false}``, ``{"drag": selector, "from": [0.5, 0.5], "to": [0.7, 0.5]}``,
+``{"dblclick": selector, "at": [0.5, 0.5]}`` (``at``: position in the element, as fractions of its size).
 
-Affiche le texte visible (`document.body.innerText`), le résultat de ``--eval`` s'il y en a un,
-et les erreurs de la console. Code de sortie 1 s'il y a une erreur JavaScript.
-Chrome est cherché dans /Applications ; variable CHROME pour en choisir un autre.
+Prints the visible text (`document.body.innerText`), the result of ``--eval`` if any,
+and the console errors. Exit code 1 if there is a JavaScript error.
+Chrome is looked up in /Applications; set the CHROME variable to pick another one.
 """
 import argparse
 import asyncio

@@ -1,6 +1,6 @@
 """Taps: copy a socket of the sequence so that widgets can show it.
 
-StreamPU has no hook on tasks (see ``docs/suivi/phase-2.md``). A tap is therefore a small
+StreamPU has no hook on tasks (see ``docs/progress/phase-2.md``). A tap is therefore a small
 module inserted in the sequence, a ``Stateless`` with a Python codelet bound to the socket
 (an output can feed several tasks). It runs on the thread that runs the sequence, right
 after the task that produces the socket, so the data it reads are consistent: no other

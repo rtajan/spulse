@@ -1,9 +1,9 @@
-"""Séquence jouet qui n'utilise que StreamPU, observée par spulse.SequenceMonitor.
+"""Toy sequence that uses StreamPU only, observed by spulse.SequenceMonitor.
 
     .venv/bin/python examples/monitor_streampu.py
 
-Puis ouvrir http://127.0.0.1:8050/ (page décrite par un layout, option --layout ; sans elle, générée), /graph et /top. Ctrl+C pour arrêter.
-Un curseur « Charge » règle le temps passé à ne rien faire entre deux lots.
+Then open http://127.0.0.1:8050/ (page described by a layout, option --layout; generated without it), /graph and /top. Ctrl+C to stop.
+A "Load" slider sets the time spent idle between two batches.
 """
 import argparse
 import threading
@@ -15,9 +15,9 @@ import spulse
 N = 2048
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--layout", help="layout : chemin ou nom (ex. monitor, taps) ; défaut : automatique")
-parser.add_argument("--port", type=int, default=8050, help="port HTTP (le WebSocket prend le suivant)")
-parser.add_argument("--no-ws", action="store_true", help="désactive le WebSocket (les pages interrogent en HTTP)")
+parser.add_argument("--layout", help="layout: path or name (e.g. monitor, taps); default: automatic")
+parser.add_argument("--port", type=int, default=8050, help="HTTP port (the WebSocket takes the next one)")
+parser.add_argument("--no-ws", action="store_true", help="disable the WebSocket (pages poll over HTTP)")
 args = parser.parse_args()
 
 src = spu.source_random(N, dtype=spu.int32)

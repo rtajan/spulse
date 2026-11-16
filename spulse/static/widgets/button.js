@@ -4,12 +4,12 @@ import { ControlWidget } from "./control-base.js";
 /** Button that sets a control to a fixed value (an action: reset, trigger, preset). */
 export class ButtonWidget extends ControlWidget {
   static manifest = {
-    type: "button", label: "Bouton", apiVersion: 1,
-    description: "Envoie une valeur fixe à un contrôle.",
+    type: "button", label: "Button", apiVersion: 1,
+    description: "Sends a fixed value to a control.",
     accepts: ["control"],
     props: { type: "object", properties: {
-      label: { type: "string", description: "Texte du bouton (sinon le libellé du contrôle)." },
-      value: { type: "number", description: "Valeur envoyée (défaut : maximum du contrôle)." } } },
+      label: { type: "string", description: "Button text (defaults to the control's label)." },
+      value: { type: "number", description: "Value sent (default: the control's maximum)." } } },
     size: { w: 2, h: 2, minW: 1, minH: 1 },
   };
 

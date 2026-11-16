@@ -62,17 +62,17 @@ let keyOwner = null;  // the sequence control that answers the keyboard: the fir
  */
 export class SequenceControl extends Widget {
   static manifest = {
-    type: "sequence-control", label: "Contrôle de séquence", apiVersion: 1,
-    description: "Pause, reprise, arrêt, remise à zéro des statistiques et, en pause, pas à pas (demande monitor.add_run_control()).",
+    type: "sequence-control", label: "Sequence control", apiVersion: 1,
+    description: "Pause, resume, stop, statistics reset and, while paused, step by step (needs monitor.add_run_control()).",
     sources: {
-      state: { accepts: ["control"], default: "control:sequence", label: "État" },
-      reset: { accepts: ["control"], default: "control:sequence_reset", required: false, label: "Remise à zéro" },
+      state: { accepts: ["control"], default: "control:sequence", label: "State" },
+      reset: { accepts: ["control"], default: "control:sequence_reset", required: false, label: "Reset" },
       debug: { accepts: ["state"], default: "state:debug", required: false, label: "Position (debug)" },
-      step: { accepts: ["control"], default: "control:debug_step", required: false, label: "Pas à pas" },
-      count: { accepts: ["control"], default: "control:debug_count", required: false, label: "Trames par exécution" },
+      step: { accepts: ["control"], default: "control:debug_step", required: false, label: "Step by step" },
+      count: { accepts: ["control"], default: "control:debug_count", required: false, label: "Frames per run" },
     },
     props: { type: "object", properties: {
-      confirmStop: { type: "boolean", default: true, description: "Demander une confirmation avant l'arrêt, qui est définitif." } } },
+      confirmStop: { type: "boolean", default: true, description: "Ask for confirmation before stopping, which is final." } } },
     size: { w: 5, h: 2, minW: 3, minH: 1 },
   };
 

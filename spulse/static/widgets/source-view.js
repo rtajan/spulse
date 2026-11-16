@@ -4,11 +4,11 @@ import { describeFrame } from "../sdk/frames.js";
 /** Shows the latest value of any source as JSON: to look at what a source publishes. */
 export class SourceView extends Widget {
   static manifest = {
-    type: "source-view", label: "Valeur brute d'une source", apiVersion: 1,
-    description: "Affiche la dernière valeur d'une source, en JSON.",
+    type: "source-view", label: "Raw value of a source", apiVersion: 1,
+    description: "Shows a source's last value, as JSON.",
     accepts: ["graph", "task_stats", "scalar", "control", "vector", "complex_vector", "records"],
     props: { type: "object", properties: {
-      maxChars: { type: "integer", minimum: 100, maximum: 100000, default: 4000, description: "Longueur affichée au plus." } } },
+      maxChars: { type: "integer", minimum: 100, maximum: 100000, default: 4000, description: "Maximum length displayed." } } },
     size: { w: 4, h: 6, minW: 2, minH: 2 },
   };
 

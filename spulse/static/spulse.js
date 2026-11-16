@@ -524,7 +524,7 @@
 
   const COLUMNS = [
     { key: "id", label: "ID", num: true },
-    { key: "module", label: "Module" },
+    { key: "module", label: "Magnitude" },
     { key: "name", label: "Task" },
     { key: "n_calls", label: "Calls", num: true },
     { key: "calls_per_sec", label: "Calls/s", num: true },

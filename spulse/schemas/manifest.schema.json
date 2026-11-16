@@ -1,25 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://spulse/schemas/manifest.schema.json",
-  "title": "Manifeste de widget SPUlse",
-  "description": "Déclaré par chaque widget (`static manifest`) : sources acceptées et propriétés.",
+  "title": "SPUlse widget manifest",
+  "description": "Declared by each widget (`static manifest`): accepted sources and properties.",
   "type": "object",
   "required": ["type", "label"],
   "additionalProperties": false,
   "properties": {
-    "type": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Nom unique, aussi nom du Web Component (`spulse-<type>`)."},
-    "label": {"type": "string", "description": "Nom affiché dans la palette."},
+    "type": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Unique name, also the Web Component's name (`spulse-<type>`)."},
+    "label": {"type": "string", "description": "Name shown in the palette."},
     "description": {"type": "string"},
-    "apiVersion": {"type": "integer", "minimum": 1, "default": 1, "description": "Version de l'API de widget visée."},
+    "apiVersion": {"type": "integer", "minimum": 1, "default": 1, "description": "Targeted widget API version."},
     "accepts": {
       "type": "array",
       "items": {"enum": ["graph", "task_stats", "scalar", "control", "state", "vector", "complex_vector", "records"]},
       "minItems": 1,
-      "description": "Raccourci pour un widget à une seule source : équivaut à `sources: {\"source\": {\"accepts\": [...]}}`."
+      "description": "Shortcut for a single-source widget: equivalent to `sources: {\"source\": {\"accepts\": [...]}}`."
     },
     "sources": {
       "type": "object",
-      "description": "Rôles de source du widget.",
+      "description": "Source roles of the widget.",
       "additionalProperties": {
         "type": "object",
         "required": ["accepts"],
@@ -31,12 +31,12 @@
             "minItems": 1
           },
           "required": {"type": "boolean", "default": true},
-          "default": {"type": "string", "description": "Identifiant de la source utilisée quand le layout n'en donne pas (ex. `control:sequence`)."},
+          "default": {"type": "string", "description": "Identifier of the source used when the layout gives none (e.g. `control:sequence`)."},
           "label": {"type": "string"}
         }
       }
     },
-    "props": {"type": "object", "description": "JSON Schema (type object) des propriétés ; l'inspecteur de l'éditeur en est généré."},
+    "props": {"type": "object", "description": "JSON Schema (type object) of the properties; the editor inspector is generated from it."},
     "size": {
       "type": "object",
       "additionalProperties": false,
@@ -44,7 +44,7 @@
         "w": {"type": "integer", "minimum": 1}, "h": {"type": "integer", "minimum": 1},
         "minW": {"type": "integer", "minimum": 1}, "minH": {"type": "integer", "minimum": 1}
       },
-      "description": "Taille par défaut et minimale, en cases de grille."
+      "description": "Default and minimum size, in grid cells."
     }
   },
   "not": {"required": ["accepts", "sources"]}

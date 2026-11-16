@@ -1,7 +1,7 @@
 {
   "$schema": "../../spulse/schemas/layout.schema.json",
   "version": 1,
-  "title": "ADSB : pas à pas",
+  "title": "ADSB: step by step",
   "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
   "widgets": [
     {"id": "run", "type": "sequence-control", "x": 0, "y": 0, "w": 12, "h": 2},

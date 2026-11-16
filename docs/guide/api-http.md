@@ -1,29 +1,29 @@
-# API HTTP
+# HTTP API
 
-Serveur du `SequenceMonitor`. CORS ouvert (`*`), pas de cache.
+Server of the `SequenceMonitor`. CORS open (`*`), no cache.
 
-| Méthode | Chemin | Réponse |
+| Method | Path | Response |
 | --- | --- | --- |
-| GET | `/` (ou `/dashboard`) | la page décrite par le [layout](layout.md), ou générée à partir des sources |
-| GET | `/graph`, `/top`, `/embed` | pages HTML d'origine ; `/embed` : intégration et liste de l'API |
-| GET | `/spulse.js` | script d'intégration |
-| GET | `/api/graph` | graphe des tâches (`tasks`, `edges`, `subsequences`, `socket_bytes`, `id`, `dot`, `period`) |
-| GET | `/api/layout` | le layout affiché par `/` |
-| GET | `/api/layout/info` | `{version, path, auto, exists, writable, error}` : fichier du layout, version (augmente à chaque rechargement ou enregistrement), erreur du fichier s'il est invalide ; `writable` est faux hors de la machine locale (`why` dit pourquoi) |
-| POST | `/api/layout` | un layout complet : vérifié puis écrit dans le fichier (ancien gardé en `.bak`) ; renvoie `/api/layout/info`. 400 layout invalide, 403 hors de la machine locale, 409 pas de fichier (layout donné en dict) |
-| GET | `/api/source?id=<source>` | `{id, seq, data}` : dernière valeur d'une source (404 si inconnue ; `seq` 0 et `data` null avant la première) ; pour un tap, la trame binaire (`application/octet-stream`, en-tête `X-Spulse-Seq`) |
-| GET | `/spulse/...` | modules du SDK (`/spulse/sdk/engine.js`, `/spulse/sdk/widget.js`) et widgets |
-| GET, POST | `/api/breakpoints` | les [points d'arrêt](debug.md#points-darrêt) du mode debug : `[{id, task, when, socket, condition, enabled, hits, evals, avg_us, error}]` (`when` : `after` ou `before`) ; POST remplace toute la liste (`[{task, when?, socket?, condition?, enabled?, id?}]`), 400 avec la raison si une condition ou une tâche est refusée (rien ne change) |
-| GET | `/api/taps` | état des [taps](taps.md) : `enabled`, `calls`, `captured`, `published` |
-| GET | `/api/info` | `{"protocol": 1, "ws_port": <port ou null>, "ws_same_port": <bool>}` ; avec `ws_same_port`, le WebSocket est sur le port HTTP et la page l'ouvre sur sa propre adresse (`/ws`), voir [accès à distance](acces-distant.md) |
-| GET | `/api/sources` | description des [sources typées](sources.md) |
-| GET | `/api/stats` | dernier échantillon + `controls` (`null` avant le premier échantillon) |
-| GET | `/api/history` | derniers échantillons (débits, durées moyennes, appels/s) |
-| GET | `/api/controls` | contrôles déclarés |
-| POST | `/api/controls` | `{"name": ..., "value": ...}` ; renvoie la liste des contrôles. 400 valeur ou corps invalide, 404 contrôle inconnu, 500 erreur de `on_change` |
+| GET | `/` (or `/dashboard`) | the page described by the [layout](layout.md), or generated from the sources |
+| GET | `/graph`, `/top`, `/embed` | original HTML pages; `/embed`: integration and API list |
+| GET | `/spulse.js` | integration script |
+| GET | `/api/graph` | task graph (`tasks`, `edges`, `subsequences`, `socket_bytes`, `id`, `dot`, `period`) |
+| GET | `/api/layout` | the layout displayed by `/` |
+| GET | `/api/layout/info` | `{version, path, auto, exists, writable, error}`: layout file, version (increases at each reload or save), file error if it is invalid; `writable` is false outside the local machine (`why` says why) |
+| POST | `/api/layout` | a complete layout: checked then written to the file (old one kept as `.bak`); returns `/api/layout/info`. 400 invalid layout, 403 outside the local machine, 409 no file (layout given as a dict) |
+| GET | `/api/source?id=<source>` | `{id, seq, data}`: last value of a source (404 if unknown; `seq` 0 and `data` null before the first one); for a tap, the binary frame (`application/octet-stream`, `X-Spulse-Seq` header) |
+| GET | `/spulse/...` | SDK modules (`/spulse/sdk/engine.js`, `/spulse/sdk/widget.js`) and widgets |
+| GET, POST | `/api/breakpoints` | the [breakpoints](debug.md#breakpoints) of the debug mode: `[{id, task, when, socket, condition, enabled, hits, evals, avg_us, error}]` (`when`: `after` or `before`); POST replaces the whole list (`[{task, when?, socket?, condition?, enabled?, id?}]`), 400 with the reason if a condition or a task is refused (nothing changes) |
+| GET | `/api/taps` | state of the [taps](taps.md): `enabled`, `calls`, `captured`, `published` |
+| GET | `/api/info` | `{"protocol": 1, "ws_port": <port or null>, "ws_same_port": <bool>}`; with `ws_same_port`, the WebSocket is on the HTTP port and the page opens it on its own address (`/ws`), see [remote access](remote-access.md) |
+| GET | `/api/sources` | description of the [typed sources](sources.md) |
+| GET | `/api/stats` | last sample + `controls` (`null` before the first sample) |
+| GET | `/api/history` | last samples (rates, mean durations, calls/s) |
+| GET | `/api/controls` | declared controls |
+| POST | `/api/controls` | `{"name": ..., "value": ...}`; returns the list of controls. 400 invalid value or body, 404 unknown control, 500 `on_change` error |
 
-Si `add_run_control` a été appelé, `/api/stats` contient aussi `state` (`running`, `paused` ou `stopped`) et `running` n'est vrai que dans l'état `running`.
+If `add_run_control` was called, `/api/stats` also contains `state` (`running`, `paused` or `stopped`) and `running` is true only in the `running` state.
 
-`/api/stats` contient : `time`, `uptime`, `period`, `window`, `graph_id` (change quand le processus redémarre), `running`, `total_duration`, `parts`, `rates`, `tasks` (`n_calls`, `calls_per_sec`, `avg_duration`, `min_duration`, `max_duration`, `share`…).
+`/api/stats` contains: `time`, `uptime`, `period`, `window`, `graph_id` (changes when the process restarts), `running`, `total_duration`, `parts`, `rates`, `tasks` (`n_calls`, `calls_per_sec`, `avg_duration`, `min_duration`, `max_duration`, `share`...).
 
-`/api/graph`, `/api/stats`, `/api/history` et `/api/controls` sont ceux de l'original et restent servis (repli des pages, scripts externes). Les données poussées en [WebSocket](protocole.md) ont le même contenu.
+`/api/graph`, `/api/stats`, `/api/history` and `/api/controls` are those of the original and remain served (page fallback, external scripts). The data pushed over [WebSocket](protocol.md) has the same content.

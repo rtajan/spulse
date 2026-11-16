@@ -20,17 +20,17 @@ function heat(t) {
 /** Figures of the whole sequence as tiles: uptime, frames, rates, time per frame, load, FIFO, socket memory. */
 export class SequenceSummary extends Widget {
   static manifest = {
-    type: "sequence-summary", label: "Résumé de la séquence", apiVersion: 1,
-    description: "Durée de fonctionnement, trames traitées, débits, temps par trame, charge, FIFO, mémoire des sockets.",
+    type: "sequence-summary", label: "Sequence summary", apiVersion: 1,
+    description: "Uptime, processed frames, rates, time per frame, load, FIFO, socket memory.",
     sources: {
-      stats: { accepts: ["task_stats"], label: "Statistiques" },
-      graph: { accepts: ["graph"], required: false, label: "Topologie (mémoire des sockets)" },
+      stats: { accepts: ["task_stats"], label: "Statistics" },
+      graph: { accepts: ["graph"], required: false, label: "Topology (socket memory)" },
     },
     props: { type: "object", properties: {
       items: { type: "array", items: { type: "string", "x-choices": SUMMARY_ITEMS }, default: SUMMARY_ITEMS,
-        description: "Tuiles affichées (rates : une tuile par débit déclaré). Ordre libre en JSON, \"rate:<nom>\" pour un seul débit." },
-      labels: { type: "object", description: "Libellés à changer, par tuile : {\"fps\": \"Trames / s\", \"rate:crc_ok\": \"CRC OK\"}." },
-      columns: { type: "integer", minimum: 0, maximum: 12, default: 0, description: "Tuiles par ligne (0 : selon la largeur)." } } },
+        description: "Tiles displayed (rates: one tile per declared rate). Free order in JSON, \"rate:<name>\" for a single rate." },
+      labels: { type: "object", description: "Labels to change, per tile: {\"fps\": \"Frames / s\", \"rate:crc_ok\": \"CRC OK\"}." },
+      columns: { type: "integer", minimum: 0, maximum: 12, default: 0, description: "Tiles per row (0: depends on the width)." } } },
     size: { w: 12, h: 2, minW: 2, minH: 2 },
   };
 

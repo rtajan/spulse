@@ -1,6 +1,6 @@
-# Format de layout
+# Layout format
 
-Un layout est un fichier JSON qui décrit une page : une grille et les widgets posés dessus. Il s'écrit à la main ; l'éditeur (phase 5) produira le même format. Schéma : [spulse/schemas/layout.schema.json](../../spulse/schemas/layout.schema.json). Exemples : [examples/layouts/](../../examples/layouts/).
+A layout is a JSON file that describes a page: a grid and the widgets placed on it. It is written by hand; the editor (phase 5) will produce the same format. Schema: [spulse/schemas/layout.schema.json](../../spulse/schemas/layout.schema.json). Examples: [examples/layouts/](../../examples/layouts/).
 
 ```json
 {
@@ -17,75 +17,75 @@ Un layout est un fichier JSON qui décrit une page : une grille et les widgets p
 
 ## Page
 
-| Champ | Obligatoire | Rôle |
+| Field | Required | Role |
 | --- | --- | --- |
-| `version` | oui | `1` |
-| `title` | non | titre de la page |
-| `grid.cols` | non (12) | nombre de colonnes, de 1 à 48 |
-| `grid.rowHeight` | non (40) | hauteur d'une ligne en pixels |
-| `grid.gap` | non (8) | espace entre widgets en pixels |
-| `widgets` | oui | liste de widgets |
+| `version` | yes | `1` |
+| `title` | no | page title |
+| `grid.cols` | no (12) | number of columns, from 1 to 48 |
+| `grid.rowHeight` | no (40) | height of a row in pixels |
+| `grid.gap` | no (8) | space between widgets in pixels |
+| `widgets` | yes | list of widgets |
 
 ## Widget
 
-| Champ | Obligatoire | Rôle |
+| Field | Required | Role |
 | --- | --- | --- |
-| `type` | oui | type de widget (nom de son [manifeste](widgets.md)) |
-| `x`, `y`, `w`, `h` | oui | position et taille en cases de grille ; `x + w` ne dépasse pas `grid.cols` |
-| `id` | non | identifiant unique dans la page ; généré s'il manque. À donner pour qu'un widget reste adressable (édition, liens) |
-| `title` | non | titre affiché dans le cadre du widget |
-| `source` | non | identifiant de source, pour un widget à une seule source |
-| `sources` | non | `{rôle: identifiant}`, pour un widget à plusieurs sources ; exclusif avec `source` |
-| `props` | non | propriétés du widget, validées par le schéma de son manifeste |
+| `type` | yes | widget type (name of its [manifest](widgets.md)) |
+| `x`, `y`, `w`, `h` | yes | position and size in grid cells; `x + w` does not exceed `grid.cols` |
+| `id` | no | unique identifier in the page; generated if missing. Give one so that a widget stays addressable (editing, links) |
+| `title` | no | title shown in the widget's frame |
+| `source` | no | source identifier, for a single-source widget |
+| `sources` | no | `{role: identifier}`, for a multi-source widget; exclusive with `source` |
+| `props` | no | widget properties, validated by its manifest schema |
 
-Les identifiants de source sont ceux de [sources.md](sources.md) : `task_stats`, `control:gain`, `scalar:crc_ok`...
+Source identifiers are those of [sources.md](sources.md): `task_stats`, `control:gain`, `scalar:crc_ok`...
 
-## Règles
+## Rules
 
-- Les widgets ne se chevauchent pas (se toucher est permis) et restent dans la grille.
-- **Source omise** : si le manifeste du widget accepte un type pour lequel la page n'a qu'une source (`graph`, `task_stats`), elle est utilisée. S'il y en a plusieurs (plusieurs `scalar`), l'omission est une erreur.
-- **Source incompatible** : une source dont le type n'est pas dans `accepts` du manifeste est refusée à l'affichage, dans le cadre du widget, sans casser la page.
-- Un `props` inconnu du schéma du widget est signalé, pas ignoré.
+- Widgets do not overlap (touching is allowed) and stay within the grid.
+- **Omitted source**: if the widget's manifest accepts a type for which the page has only one source (`graph`, `task_stats`), it is used. If there are several (several `scalar`), omitting it is an error.
+- **Incompatible source**: a source whose type is not in the manifest's `accepts` is refused at display time, in the widget's frame, without breaking the page.
+- A `props` entry unknown to the widget's schema is reported, not ignored.
 
-Ces règles sont appliquées par le moteur de rendu : le message d'erreur s'affiche dans le cadre du widget fautif, les autres widgets restent affichés. La structure, la grille, les chevauchements et les identifiants sont aussi contrôlés côté Python au démarrage (`SequenceMonitor` refuse un layout invalide).
+These rules are applied by the rendering engine: the error message is shown in the faulty widget's frame, the other widgets stay displayed. The structure, the grid, overlaps and identifiers are also checked on the Python side at startup (`SequenceMonitor` refuses an invalid layout).
 
-Si le WebSocket est indisponible (port pris, pare-feu), la page tourne en interrogeant le serveur une fois par seconde et affiche une pastille rouge « WebSocket unavailable: polling once a second » en bas à droite : les signaux en direct ne sont alors pas fluides.
+If the WebSocket is unavailable (port taken, firewall), the page runs by polling the server once a second and shows a red badge "WebSocket unavailable: polling once a second" at the bottom right: live signals are then not smooth.
 
-## Afficher un layout
+## Displaying a layout
 
 ```python
-monitor = spulse.SequenceMonitor(seq, layout="signal")   # nom, chemin ou dict
+monitor = spulse.SequenceMonitor(seq, layout="signal")   # name, path or dict
 monitor.start()
 ```
-puis ouvrir `http://127.0.0.1:8050/` (ou `/dashboard`). Le layout est servi par `GET /api/layout`.
+then open `http://127.0.0.1:8050/` (or `/dashboard`). The layout is served by `GET /api/layout`.
 
-**Trouver le fichier.** Un nom (`.json` facultatif) ou un chemin relatif est cherché, dans l'ordre : à côté du script lancé, dans son dossier `layouts/`, dans le dossier courant, dans son `layouts/`, puis parmi les layouts du paquet ([`default`](../../spulse/layouts/default.json) : graphe et top). Un fichier introuvable n'est pas une erreur : la page utilise le layout automatique et **Save layout** crée le fichier (à côté du script).
+**Finding the file.** A name (`.json` optional) or a relative path is searched, in order: next to the launched script, in its `layouts/` folder, in the current folder, in its `layouts/`, then among the package's layouts ([`default`](../../spulse/layouts/default.json): graph and top). A file that is not found is not an error: the page uses the automatic layout and **Save layout** creates the file (next to the script).
 
-**Sans `layout`**, le Monitor prend `<script>.layout.json` à côté du script s'il existe (`signals.py` → `signals.layout.json`). Sinon il **génère** la page à partir des sources déclarées : une rangée de cartes (contrôle de séquence, une tuile `kpi` par débit ou grandeur, une `gauge` quand elle a des bornes, un `slider` par contrôle, un `toggle` pour un contrôle 0/1, un `button` pour une action), puis le résumé de la séquence (`sequence-summary`), le graphe et le top côte à côte, un `periodogram` par tap complexe ou un `iq-time` par tap réel, et l'inspecteur debug. C'est un point de départ : on le règle depuis la page, puis on l'enregistre.
+**Without `layout`**, the Monitor takes `<script>.layout.json` next to the script if it exists (`signals.py` → `signals.layout.json`). Otherwise it **generates** the page from the declared sources: a row of cards (sequence control, one `kpi` tile per rate or quantity, a `gauge` when it has bounds, one `slider` per control, a `toggle` for a 0/1 control, a `button` for an action), then the sequence summary (`sequence-summary`), the graph and the top side by side, one `periodogram` per complex tap or one `iq-time` per real tap, and the debug inspector. It is a starting point: adjust it from the page, then save it.
 
-## Enregistrer depuis la page
+## Saving from the page
 
-Le bouton **Save layout** du panneau d'engrenage écrit la page telle qu'elle est (tous les widgets réglés) dans le fichier de layout. Le fichier précédent est gardé en `<fichier>.bak`. Le fichier écrit a un widget par ligne, comme les exemples, pour rester lisible et comparable. Un layout invalide est refusé avec la liste des problèmes, rien n'est écrit.
+The **Save layout** button of the gear panel writes the page as it is (all the adjusted widgets) to the layout file. The previous file is kept as `<file>.bak`. The written file has one widget per line, like the examples, to stay readable and comparable. An invalid layout is refused with the list of problems, nothing is written.
 
-Enregistrer n'est possible que depuis une page ouverte sur la même machine (`127.0.0.1`) et quand le layout vient d'un fichier (pas d'un dict). API : `POST /api/layout`, voir [API HTTP](api-http.md).
+Saving is only possible from a page opened on the same machine (`127.0.0.1`) and when the layout comes from a file (not from a dict). API: `POST /api/layout`, see [HTTP API](api-http.md).
 
-## La ligne d'état
+## The status line
 
-En bas de la page, une ligne rappelle : la liaison avec le serveur (« live » en WebSocket, ou en rouge « polling » quand le WebSocket est inaccessible : la page interroge alors une fois par seconde et les signaux ne sont pas fluides), l'état de la séquence, le fichier de layout, suivi d'un point quand la page a des changements non enregistrés, et « ? keyboard » quand la page a un contrôle de séquence.
+At the bottom of the page, a line shows: the link with the server ("live" over WebSocket, or in red "polling" when the WebSocket is unreachable: the page then polls once a second and signals are not smooth), the sequence state, the layout file, followed by a dot when the page has unsaved changes, and "? keyboard" when the page has a sequence control.
 
-## Modifier le fichier pendant que la page tourne
+## Editing the file while the page runs
 
-Le serveur regarde le fichier à chaque période d'échantillonnage. Quand il change, il le relit, et la page reconstruit ses widgets d'elle-même (« Layout reloaded », en bas de la page) : pas besoin de relancer le script. Un fichier invalide (JSON cassé, chevauchement…) n'est pas pris : la page garde le layout précédent et affiche l'erreur en rouge jusqu'à ce que le fichier soit corrigé. `?theme=light` ou `?theme=dark` force le thème. Pour un widget fautif, l'erreur s'affiche dans son cadre en rouge ; si le serveur redémarre, la page se recharge seule.
+The server watches the file at each sampling period. When it changes, it reads it again, and the page rebuilds its widgets by itself ("Layout reloaded", at the bottom of the page): no need to relaunch the script. An invalid file (broken JSON, overlap...) is not taken: the page keeps the previous layout and shows the error in red until the file is fixed. `?theme=light` or `?theme=dark` forces the theme. For a faulty widget, the error is shown in its frame in red; if the server restarts, the page reloads by itself.
 
-## Régler un widget sans éditer le fichier
+## Adjusting a widget without editing the file
 
-Le panneau d'engrenage de chaque widget ([widgets.md](widgets.md#régler-un-widget-depuis-linterface)) permet d'essayer des valeurs en direct, puis de les enregistrer (voir plus haut).
+Each widget's gear panel ([widgets.md](widgets.md#adjusting-a-widget-from-the-interface)) lets you try values live, then save them (see above).
 
-## Vérifier un layout
+## Checking a layout
 
 ```python
 import spulse
-spulse.load_layout("mon_layout.json")   # lève ValueError avec la liste des problèmes
-spulse.check_layout(dict_layout)        # renvoie la liste des problèmes
+spulse.load_layout("my_layout.json")   # raises ValueError with the list of problems
+spulse.check_layout(layout_dict)       # returns the list of problems
 ```
-Le schéma JSON permet aussi la validation et l'autocomplétion dans un éditeur (`"$schema"` en tête de fichier).
+The JSON schema also allows validation and autocompletion in an editor (`"$schema"` at the top of the file).

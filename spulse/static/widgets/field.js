@@ -4,11 +4,11 @@ import { ControlWidget } from "./control-base.js";
 /** Numeric field on a control: the value is sent on Enter or when the field loses focus. */
 export class FieldWidget extends ControlWidget {
   static manifest = {
-    type: "field", label: "Champ numérique", apiVersion: 1,
-    description: "Saisie d'une valeur de contrôle au clavier.",
+    type: "field", label: "Number field", apiVersion: 1,
+    description: "Type a control value with the keyboard.",
     accepts: ["control"],
     props: { type: "object", properties: {
-      label: { type: "string", description: "Libellé (sinon celui du contrôle)." } } },
+      label: { type: "string", description: "Label (defaults to the control's)." } } },
     size: { w: 3, h: 2, minW: 2, minH: 1 },
   };
 

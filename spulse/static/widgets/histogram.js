@@ -9,15 +9,15 @@ function fmt(v) { return Number.isFinite(v) ? String(+v.toPrecision(4)) : "–";
 /** How the values of the latest frame are distributed: counts per bin, with the mean and the spread. */
 export class Histogram extends CanvasWidget {
   static manifest = {
-    type: "histogram", label: "Histogramme", apiVersion: 1,
-    description: "Répartition des valeurs de la dernière trame en classes égales (module, partie réelle, imaginaire ou phase pour un complexe).",
+    type: "histogram", label: "Histogram", apiVersion: 1,
+    description: "Distribution of the last frame's values in equal bins (magnitude, real part, imaginary part or phase for a complex).",
     accepts: SIGNAL_SOURCES,
     props: { type: "object", properties: {
-      bins: { type: "integer", minimum: 2, maximum: 1024, default: 64, description: "Nombre de classes." },
-      min: { type: "number", description: "Borne basse (avec max ; sinon le minimum des valeurs)." },
-      max: { type: "number", description: "Borne haute." },
-      of: { type: "string", enum: ["abs", "re", "im", "phase"], default: "abs", description: "Pour un complex_vector : le module, la partie réelle, la partie imaginaire ou la phase (rad)." },
-      log: { type: "boolean", default: false, description: "Échelle logarithmique des effectifs." },
+      bins: { type: "integer", minimum: 2, maximum: 1024, default: 64, description: "Number of bins." },
+      min: { type: "number", description: "Lower bound (with max; otherwise the minimum of the values)." },
+      max: { type: "number", description: "Upper bound." },
+      of: { type: "string", enum: ["abs", "re", "im", "phase"], default: "abs", description: "For a complex_vector: the magnitude, the real part, the imaginary part or the phase (rad)." },
+      log: { type: "boolean", default: false, description: "Logarithmic scale for the counts." },
       refresh: REFRESH_PROP } },
     size: { w: 6, h: 6, minW: 3, minH: 3 },
   };

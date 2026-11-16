@@ -1,13 +1,13 @@
-"""Compare le Monitor d'origine (adsb.SequenceMonitor) et le port (spulse.SequenceMonitor).
+"""Compare the original Monitor (adsb.SequenceMonitor) and the port (spulse.SequenceMonitor).
 
-À lancer avec le Python de l'environnement ADSB (il faut le paquet ``adsb``) :
+Run it with the Python of the ADSB environment (the ``adsb`` package is required):
 
     /Users/rtajan/workspace/adsb/env/bin/python scripts/regression_adsb.py
 
-Pour chaque variante, lance ``example/monitor_synchro.py`` du dépôt ADSB (inchangé), puis
-relève /api/graph, /api/stats, /api/controls, /api/history et les fichiers statiques.
-Le port s'obtient sans toucher au script : ``adsb.SequenceMonitor`` est remplacé par
-``spulse.SequenceMonitor`` avant son exécution.
+For each variant, runs ``example/monitor_synchro.py`` of the ADSB repository (unchanged), then
+collects /api/graph, /api/stats, /api/controls, /api/history and the static files.
+The port is obtained without touching the script: ``adsb.SequenceMonitor`` is replaced by
+``spulse.SequenceMonitor`` before it runs.
 """
 import json
 import re
@@ -84,13 +84,13 @@ def main():
         print(("OK   " if ok else "FAIL ") + name + (f" : {detail}" if detail and not ok else ""))
 
     strip = lambda g: {k: v for k, v in g.items() if k not in ("id", "dot")}
-    check("graph : tâches, liens, sous-séquences, mémoire", strip(a["graph"]) == strip(b["graph"]))
-    check("graph : même structure JSON", shape(a["graph"]) == shape(b["graph"]))
-    check("stats : même structure JSON (les champs existants sont conservés)", shape(a["stats"]) == shape(b["stats"]))
+    check("graph: tasks, links, subsequences, memory", strip(a["graph"]) == strip(b["graph"]))
+    check("graph: same JSON structure", shape(a["graph"]) == shape(b["graph"]))
+    check("stats: same JSON structure (existing fields are kept)", shape(a["stats"]) == shape(b["stats"]))
     names = lambda s: [(t["id"], t["part"]) for t in s["tasks"]]
-    check("stats : mêmes tâches et mêmes parties", names(a["stats"]) == names(b["stats"]))
+    check("stats: same tasks and same parts", names(a["stats"]) == names(b["stats"]))
     check("controls", a["controls"] == b["controls"])
-    check("history : même structure", shape(a["history"]) == shape(b["history"]))
+    check("history: same structure", shape(a["history"]) == shape(b["history"]))
     check("dagre.min.js identique", a["dagre"] == b["dagre"])
     # intended differences: the probes, the run state and the step-by-step marks (marked in spulse.js), stats come from watchStats (WebSocket) instead of poller, and views read
     # their data through a `feed` (the server by default, the widget's sources in a dashboard)
@@ -104,9 +104,9 @@ def main():
     js = js.replace("feed.graph()", 'fetchJSON(opts.server + "/api/graph")')
     js = js.replace("feed.stats(g.period || 1, snap", 'poller(opts.server + "/api/stats", g.period || 1, snap')
     squash = lambda t: "\n".join(l.rstrip() for l in t.splitlines() if l.strip())  # where a removed block leaves blank lines
-    check("spulse.js = adsb-monitor.js, renommages, sondes, watchStats et feed mis à part", squash(rename(a["js"])) == squash(js))
+    check("spulse.js = adsb-monitor.js, renames, probes, watchStats and feed set aside", squash(rename(a["js"])) == squash(js))
     for p in a["pages"]:
-        check(f"page {p} identique aux renommages près", rename(a["pages"][p]) == b["pages"][p])
+        check(f"page {p} identical up to renames", rename(a["pages"][p]) == b["pages"][p])
     sys.exit(0 if all(checks) else 1)
 
 

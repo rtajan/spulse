@@ -1,40 +1,40 @@
-# Le dashboard ADSB
+# The ADSB dashboard
 
-Le dashboard du récepteur ADSB est décrit par [examples/layouts/adsb_dashboard.json](../../examples/layouts/adsb_dashboard.json) : aucune ligne de JavaScript, rien d'ADSB dans le code des widgets. Le métier ne vit que dans les identifiants de sources et les libellés déclarés côté Python.
+The ADSB receiver dashboard is described by [examples/layouts/adsb_dashboard.json](../../examples/layouts/adsb_dashboard.json): no line of JavaScript, nothing ADSB in the widgets' code. The domain lives only in the source identifiers and the labels declared on the Python side.
 
-| Widget | Source | Déclarée par (`app/adsb_radio.py`) |
+| Widget | Source | Declared by (`app/adsb_radio.py`) |
 | --- | --- | --- |
-| `kpi` « Detected frames » | `scalar:detected` | `monitor.add_rate("detected", crc.check, ...)` |
-| `kpi` « CRC OK frames » | `scalar:crc_ok` | `monitor.add_rate("crc_ok", sink.send, ...)` |
-| `gauge` FIFO de la radio | `scalar:fifo.radio_usrp` | automatique : module isolé qui a un `fifo_level` |
-| `slider` « RX gain » | `control:gain` | `monitor.add_control("gain", ...)` |
-| `slider` « Detection threshold » | `control:threshold` | `monitor.add_control("threshold", ...)` |
-| `slider` « F » | `control:F` | `monitor.add_control("F", ..., live=False)` |
-| `graph`, `top` | `graph`, `task_stats` | automatique |
+| `kpi` "Detected frames" | `scalar:detected` | `monitor.add_rate("detected", crc.check, ...)` |
+| `kpi` "CRC OK frames" | `scalar:crc_ok` | `monitor.add_rate("crc_ok", sink.send, ...)` |
+| `gauge` radio FIFO | `scalar:fifo.radio_usrp` | automatic: isolated module that has a `fifo_level` |
+| `slider` "RX gain" | `control:gain` | `monitor.add_control("gain", ...)` |
+| `slider` "Detection threshold" | `control:threshold` | `monitor.add_control("threshold", ...)` |
+| `slider` "F" | `control:F` | `monitor.add_control("F", ..., live=False)` |
+| `graph`, `top` | `graph`, `task_stats` | automatic |
 
-Les seuils de la jauge (`warn` 40, `alarm` 56) supposent une FIFO de 64 trames : à adapter à `fifo_capacity` de votre radio. Le nom `radio_usrp` est celui du module `Radio_USRP` (vu dans `adsb_radio.dot`) ; si le nom du module change, l'identifiant change avec lui (`scalar:fifo.<nom du module>`).
+The gauge thresholds (`warn` 40, `alarm` 56) assume a 64-frame FIFO: adapt them to your radio's `fifo_capacity`. The name `radio_usrp` is that of the `Radio_USRP` module (seen in `adsb_radio.dot`); if the module name changes, the identifier changes with it (`scalar:fifo.<module name>`).
 
-## Essayer sans radio
+## Trying it without a radio
 
 ```
 PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py
 ```
-puis `http://127.0.0.1:8050/dashboard`. Le script ([adsb_dashboard_demo.py](../../examples/adsb_dashboard_demo.py)) utilise la vraie chaîne de synchronisation de trames (celle de `example/monitor_synchro.py`) et les mêmes déclarations que `adsb_radio.py`.
+then `http://127.0.0.1:8050/dashboard`. The script ([adsb_dashboard_demo.py](../../examples/adsb_dashboard_demo.py)) uses the real frame synchronization chain (that of `example/monitor_synchro.py`) and the same declarations as `adsb_radio.py`.
 
-- **Réel** : le graphe (17 boîtes, 44 tâches), le top, les durées, le curseur « Detection threshold » (qui règle `frame_sync.threshold`).
-- **Simulé**, faute de radio USRP : le gain, la FIFO, les trames détectées et à CRC correct, l'effet de « F ». Les libellés ajoutent « (simulated) ».
+- **Real**: the graph (17 boxes, 44 tasks), the top, the durations, the "Detection threshold" slider (which sets `frame_sync.threshold`).
+- **Simulated**, for lack of a USRP radio: the gain, the FIFO, the detected frames and those with a correct CRC, the effect of "F". The labels add "(simulated)".
 
-## L'utiliser avec la vraie radio
+## Using it with the real radio
 
-Dans `app/adsb_radio.py`, deux changements (le dépôt ADSB n'est pas modifié par SPUlse) :
+In `app/adsb_radio.py`, two changes (the ADSB repository is not modified by SPUlse):
 
 ```python
 import spulse
 ...
-monitor = spulse.SequenceMonitor(seq, period=1.0, port=8050, layout="chemin/vers/adsb_dashboard.json")
+monitor = spulse.SequenceMonitor(seq, period=1.0, port=8050, layout="path/to/adsb_dashboard.json")
 ```
-au lieu de `adsb.SequenceMonitor(...)`, et SPUlse installé dans le même environnement (`pip install -e /Users/rtajan/workspace/spulse`). Le reste (`add_rate`, `add_control`, `start`) ne change pas. La page est alors sur `http://127.0.0.1:8050/dashboard` ; `/graph` et `/top` restent disponibles.
+instead of `adsb.SequenceMonitor(...)`, and SPUlse installed in the same environment (`pip install -e /Users/rtajan/workspace/spulse`). The rest (`add_rate`, `add_control`, `start`) does not change. The page is then at `http://127.0.0.1:8050/dashboard`; `/graph` and `/top` remain available.
 
-## Limite : pas de contrôle de séquence dans ce dashboard
+## Limit: no sequence control in this dashboard
 
-`app/adsb_radio.py` exécute la séquence par `adsb.SequenceRunner`, qui appelle `sequence.exec()` jusqu'à la fin : la boucle ne passe pas par `run.gate()`, donc le widget `sequence-control` n'aurait aucun effet et n'est pas dans le layout. Pour l'avoir, il faudrait que `SequenceRunner` (dans le dépôt ADSB) exécute la séquence par lots avec `gate()` ; ou attendre le mode où SPUlse possède la boucle (phase 3).
+`app/adsb_radio.py` runs the sequence through `adsb.SequenceRunner`, which calls `sequence.exec()` until the end: the loop does not go through `run.gate()`, so the `sequence-control` widget would have no effect and is not in the layout. To have it, `SequenceRunner` (in the ADSB repository) would have to run the sequence in batches with `gate()`; or wait for the mode where SPUlse owns the loop (phase 3).

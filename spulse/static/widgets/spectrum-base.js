@@ -4,12 +4,12 @@ import { COMPLEX_VECTOR } from "../sdk/frames.js";
 import { CanvasWidget, REFRESH_PROP } from "./canvas-base.js";
 
 export const SPECTRUM_PROPS = {
-  nfft: { type: "integer", enum: [64, 128, 256, 512, 1024, 2048, 4096, 8192], default: 1024, description: "Points de la FFT (puissance de 2)." },
-  window: { type: "string", enum: WINDOW_NAMES, default: "hann", description: "Fenêtre de pondération." },
-  fs: { type: "number", minimum: 0, default: 1, description: "Fréquence d'échantillonnage (1 : fréquences normalisées)." },
-  unit: { type: "string", default: "Hz", description: "Unité de fréquence." },
-  ymin: { type: "number", default: -100, description: "Puissance minimale affichée, en dB." },
-  ymax: { type: "number", default: 10, description: "Puissance maximale affichée, en dB." },
+  nfft: { type: "integer", enum: [64, 128, 256, 512, 1024, 2048, 4096, 8192], default: 1024, description: "FFT points (power of 2)." },
+  window: { type: "string", enum: WINDOW_NAMES, default: "hann", description: "Weighting window." },
+  fs: { type: "number", minimum: 0, default: 1, description: "Sampling frequency (1: normalized frequencies)." },
+  unit: { type: "string", default: "Hz", description: "Frequency unit." },
+  ymin: { type: "number", default: -100, description: "Minimum power displayed, in dB." },
+  ymax: { type: "number", default: 10, description: "Maximum power displayed, in dB." },
   refresh: REFRESH_PROP,
 };
 

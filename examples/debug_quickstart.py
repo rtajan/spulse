@@ -1,8 +1,8 @@
-"""Le minimum pour déboguer une séquence : le script construit ses modules, puis `spulse.debug()`.
+"""The minimum to debug a sequence: the script builds its modules, then calls `spulse.debug()`.
 
     .venv/bin/python examples/debug_quickstart.py
 
-La page s'ouvre, la séquence attend ▶ ; une sonde est posée sur chaque socket, l'explorateur lit leurs valeurs.
+The page opens and the sequence waits for ▶; a probe is placed on every socket and the explorer reads their values.
 """
 import numpy as np
 import streampu as spu

@@ -7,11 +7,11 @@ import { SIGNAL_SOURCES } from "./canvas-base.js";
 export class Waterfall extends SpectrumWidget {
   static manifest = {
     type: "waterfall", label: "Waterfall", apiVersion: 1,
-    description: "Spectrogramme : un spectre par trame, du plus récent (en haut) au plus ancien.",
+    description: "Spectrogram: one spectrum per frame, from the most recent (top) to the oldest.",
     accepts: SIGNAL_SOURCES,
     props: { type: "object", properties: {
       ...SPECTRUM_PROPS,
-      history: { type: "integer", minimum: 10, maximum: 1000, default: 200, description: "Lignes gardées." } } },
+      history: { type: "integer", minimum: 10, maximum: 1000, default: 200, description: "Rows kept." } } },
     size: { w: 6, h: 8, minW: 3, minH: 3 },
   };
 

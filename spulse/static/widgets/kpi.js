@@ -13,14 +13,14 @@ const CSS = `
 /** Big number with its recent history, for any scalar source. */
 export class KpiWidget extends Widget {
   static manifest = {
-    type: "kpi", label: "Tuile KPI", apiVersion: 1,
-    description: "Valeur d'une grandeur et son historique récent.",
+    type: "kpi", label: "KPI tile", apiVersion: 1,
+    description: "Value of a quantity and its recent history.",
     accepts: ["scalar"],
     props: { type: "object", properties: {
-      label: { type: "string", description: "Libellé (sinon celui de la source)." },
-      unit: { type: "string", description: "Unité (sinon celle de la source)." },
-      digits: { type: "integer", minimum: 0, maximum: 6, default: 1, description: "Décimales." },
-      history: { type: "integer", minimum: 0, maximum: 600, default: 60, description: "Valeurs gardées pour la courbe (0 : pas de courbe)." } } },
+      label: { type: "string", description: "Label (defaults to the source's)." },
+      unit: { type: "string", description: "Unit (defaults to the source's)." },
+      digits: { type: "integer", minimum: 0, maximum: 6, default: 1, description: "Decimals." },
+      history: { type: "integer", minimum: 0, maximum: 600, default: 60, description: "Values kept for the curve (0: no curve)." } } },
     size: { w: 3, h: 2, minW: 2, minH: 2 },
   };
 

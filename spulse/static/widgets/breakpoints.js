@@ -40,11 +40,11 @@ export function keep(b) {
  */
 export class Breakpoints extends Widget {
   static manifest = {
-    type: "breakpoints", label: "Points d'arrêt (debug)", apiVersion: 1,
-    description: "Arrête la séquence quand une tâche vient de s'exécuter, ou quand une condition sur ses données est vraie (ex. max(abs(x)) > 0.8).",
+    type: "breakpoints", label: "Breakpoints (debug)", apiVersion: 1,
+    description: "Stops the sequence when a task has just run, or when a condition on its data is true (e.g. max(abs(x)) > 0.8).",
     sources: { debug: { accepts: ["state"], default: "state:debug", label: "Position" } },
     props: { type: "object", properties: {
-      breakpoints: { type: "array", default: [], description: "Les points d'arrêt : [{ task, socket, condition, enabled }]. Se règle dans le widget." } } },
+      breakpoints: { type: "array", default: [], description: "The breakpoints: [{ task, socket, condition, enabled }]. Set from the widget." } } },
     size: { w: 5, h: 8, minW: 3, minH: 4 },
   };
 

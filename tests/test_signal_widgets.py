@@ -118,7 +118,7 @@ SETTINGS = """
   type(field('sp-f-ymin'), '-60');
   await wait(300);
   out.ymin = widget('periodogram').props.ymin;
-  type(field('sp-f-title'), 'Mon spectre');
+  type(field('sp-f-title'), 'My spectrum');
   await wait(600);
   out.title = widget('periodogram').querySelector('.sp-head').textContent;
   type(field('sp-f-ymin'), '');                               // emptied: back to the default
@@ -169,10 +169,10 @@ def test_widget_settings_from_the_interface(signals_url):
     assert out["labels"][:3] == ["title", "source", "nfft"] and "ymin" in out["labels"]   # generated from the manifest
     assert out["nfft"] == [256, 256]                                  # the property and the spectrum computed with it
     assert out["ymin"] == -60 and out["ymin_after_unset"] == -100       # emptied: back to the default of the manifest
-    assert out["title"] == "Mon spectre"
+    assert out["title"] == "My spectrum"
     assert out["choices"] == ["", "tap:tone", "tap:qpsk", "debug:socket", "debug:socket_iq"]   # only the compatible sources (the debug mode adds two)
     assert out["source"] == ["tap:qpsk", "tap:qpsk"]                    # rebinding is live: frames of the new source
-    assert out["reset"] == [1024, "tap:tone", "tone : spectre"]         # back to what the layout says
+    assert out["reset"] == [1024, "tap:tone", "tone: spectrum"]         # back to what the layout says
     assert out["closed"]
     assert out["rowsError"] == "must be >= 1" and out["rowsKept"] == 20  # refused, the widget is untouched
     assert out["rows5"] == 5

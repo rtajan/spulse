@@ -5,11 +5,11 @@ import { ControlWidget } from "./control-base.js";
 /** Slider on a control. A `live` control is sent while the slider moves, the others once it is released. */
 export class SliderWidget extends ControlWidget {
   static manifest = {
-    type: "slider", label: "Curseur", apiVersion: 1,
-    description: "Règle un contrôle entre ses bornes.",
+    type: "slider", label: "Slider", apiVersion: 1,
+    description: "Sets a control between its bounds.",
     accepts: ["control"],
     props: { type: "object", properties: {
-      label: { type: "string", description: "Libellé (sinon celui du contrôle)." } } },
+      label: { type: "string", description: "Label (defaults to the control's)." } } },
     size: { w: 4, h: 2, minW: 2, minH: 1 },
   };
 

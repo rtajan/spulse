@@ -13,13 +13,13 @@ const CSS = `
 /** The values of the latest frame, one row per element (or per complex sample). */
 export class SocketTable extends Widget {
   static manifest = {
-    type: "socket-table", label: "Tableau de socket", apiVersion: 1,
-    description: "Les valeurs de la dernière trame : index et valeur, ou index, I, Q et module.",
+    type: "socket-table", label: "Socket table", apiVersion: 1,
+    description: "The last frame's values: index and value, or index, I, Q and magnitude.",
     accepts: ["vector", "complex_vector"],
     props: { type: "object", properties: {
-      rows: { type: "integer", minimum: 1, maximum: 1000, default: 32, description: "Lignes affichées." },
-      offset: { type: "integer", minimum: 0, default: 0, description: "Premier élément affiché." },
-      digits: { type: "integer", minimum: 1, maximum: 9, default: 5, description: "Chiffres significatifs." },
+      rows: { type: "integer", minimum: 1, maximum: 1000, default: 32, description: "Rows displayed." },
+      offset: { type: "integer", minimum: 0, default: 0, description: "First element displayed." },
+      digits: { type: "integer", minimum: 1, maximum: 9, default: 5, description: "Significant digits." },
       refresh: REFRESH_PROP } },
     size: { w: 4, h: 8, minW: 2, minH: 3 },
   };

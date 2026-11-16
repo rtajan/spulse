@@ -5,15 +5,15 @@
   "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
   "widgets": [
     {"id": "run", "type": "sequence-control", "x": 0, "y": 0, "w": 4, "h": 2},
-    {"id": "iq", "type": "iq-time", "title": "tone : I et Q", "x": 0, "y": 2, "w": 6, "h": 6, "source": "tap:tone",
+    {"id": "iq", "type": "iq-time", "title": "tone: I and Q", "x": 0, "y": 2, "w": 6, "h": 6, "source": "tap:tone",
      "props": {"samples": 128}},
-    {"id": "psd", "type": "periodogram", "title": "tone : spectre", "x": 6, "y": 0, "w": 6, "h": 8, "source": "tap:tone",
+    {"id": "psd", "type": "periodogram", "title": "tone: spectrum", "x": 6, "y": 0, "w": 6, "h": 8, "source": "tap:tone",
      "props": {"nfft": 1024, "avg": 400, "fs": 1000000, "unit": "Hz", "ymin": -90, "ymax": 10}},
-    {"id": "wf", "type": "waterfall", "title": "tone : waterfall", "x": 0, "y": 8, "w": 6, "h": 8, "source": "tap:tone",
+    {"id": "wf", "type": "waterfall", "title": "tone: waterfall", "x": 0, "y": 8, "w": 6, "h": 8, "source": "tap:tone",
      "props": {"nfft": 512, "fs": 1000000, "history": 120, "ymin": -80, "ymax": 0}},
     {"id": "const", "type": "constellation", "title": "qpsk", "x": 6, "y": 8, "w": 4, "h": 8, "source": "tap:qpsk",
      "props": {"trail": 3, "range": 1.5, "ideal": [[0.7071, 0.7071], [-0.7071, 0.7071], [-0.7071, -0.7071], [0.7071, -0.7071]]}},
-    {"id": "table", "type": "socket-table", "title": "qpsk : valeurs", "x": 10, "y": 8, "w": 2, "h": 8, "source": "tap:qpsk",
+    {"id": "table", "type": "socket-table", "title": "qpsk: values", "x": 10, "y": 8, "w": 2, "h": 8, "source": "tap:qpsk",
      "props": {"rows": 20}}
   ]
 }

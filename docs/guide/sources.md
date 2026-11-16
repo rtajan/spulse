@@ -1,41 +1,41 @@
-# Sources typées
+# Typed sources
 
-Un widget s'abonne à une source, jamais directement à StreamPU. Une source a un identifiant, un type, des métadonnées et une dernière valeur. Implémentation : [spulse/sources.py](../../spulse/sources.py).
+A widget subscribes to a source, never directly to StreamPU. A source has an identifier, a type, metadata and a last value. Implementation: [spulse/sources.py](../../spulse/sources.py).
 
-| Identifiant | Type | Valeur | Déclarée par |
+| Identifier | Type | Value | Declared by |
 | --- | --- | --- | --- |
-| `graph` | `graph` | graphe des tâches (même contenu que `/api/graph`), publié une fois | automatique |
-| `task_stats` | `task_stats` | dernier échantillon (même contenu que `/api/stats`, contrôles compris) | automatique, à chaque période |
-| `control:<nom>` | `control` | valeur courante du contrôle ; métadonnées : `label`, `unit`, `min`, `max`, `step`, `live`, `hint` | `add_control` |
-| `control:sequence`, `control:sequence_reset` | `control` | état de la séquence (0 arrêtée, 1 en marche, 2 en pause) et action de remise à zéro | `add_run_control` |
-| `tap:<nom>` | `vector` ou `complex_vector` | une trame copiée d'une socket (binaire, voir [protocole](protocole.md)) ; métadonnées : `name`, `every`, `fps`, `dtype`, `elmts`, `frame_elmts` | `monitor.add_tap(spulse.tap(...))`, voir [taps](taps.md) |
-| `state:debug` | `state` | position du pas à pas : `paused`, `can_step`, `frame`, `last`, `next`, `mid_frame`, `selected`, `sockets`, `error` ; métadonnée `tasks` (id, nom, module) | `add_run_control` (mode debug) |
-| `debug:socket`, `debug:socket_iq` | `vector`, `complex_vector` | la socket inspectée de la tâche qui vient de s'exécuter, en valeurs et en paires I/Q | `add_run_control` (mode debug) |
-| `control:debug_step`, `debug_count`, `debug_task`, `debug_socket` | `control` | commandes du pas à pas, voir [debug.md](debug.md) | `add_run_control` (mode debug) |
-| `scalar:<nom>` | `scalar` | débit en événements par seconde ; métadonnées : `label`, `unit` | `add_rate` |
-| `scalar:<nom>` | `scalar` | une grandeur lue à chaque période ; métadonnées : `label`, `unit`, `min`, `max` | `add_scalar` |
-| `scalar:fifo.<module>` | `scalar` | niveau de la FIFO d'un module isolé (radio avec `fifo_level`) ; `min` 0, `max` capacité | automatique |
+| `graph` | `graph` | task graph (same content as `/api/graph`), published once | automatic |
+| `task_stats` | `task_stats` | last sample (same content as `/api/stats`, controls included) | automatic, every period |
+| `control:<name>` | `control` | current value of the control; metadata: `label`, `unit`, `min`, `max`, `step`, `live`, `hint` | `add_control` |
+| `control:sequence`, `control:sequence_reset` | `control` | sequence state (0 stopped, 1 running, 2 paused) and reset action | `add_run_control` |
+| `tap:<name>` | `vector` or `complex_vector` | a frame copied from a socket (binary, see [protocol](protocol.md)); metadata: `name`, `every`, `fps`, `dtype`, `elmts`, `frame_elmts` | `monitor.add_tap(spulse.tap(...))`, see [taps](taps.md) |
+| `state:debug` | `state` | step-by-step position: `paused`, `can_step`, `frame`, `last`, `next`, `mid_frame`, `selected`, `sockets`, `error`; metadata `tasks` (id, name, module) | `add_run_control` (debug mode) |
+| `debug:socket`, `debug:socket_iq` | `vector`, `complex_vector` | the inspected socket of the task that has just run, as values and as I/Q pairs | `add_run_control` (debug mode) |
+| `control:debug_step`, `debug_count`, `debug_task`, `debug_socket` | `control` | stepping commands, see [debug.md](debug.md) | `add_run_control` (debug mode) |
+| `scalar:<name>` | `scalar` | rate in events per second; metadata: `label`, `unit` | `add_rate` |
+| `scalar:<name>` | `scalar` | a quantity read every period; metadata: `label`, `unit`, `min`, `max` | `add_scalar` |
+| `scalar:fifo.<module>` | `scalar` | FIFO level of an isolated module (radio with `fifo_level`); `min` 0, `max` capacity | automatic |
 
-Le type `state` est une valeur structurée courante (la dernière écrase la précédente), par opposition à `scalar`, un nombre. Le type `records` arrive avec les points d'observation (phase 3).
+The `state` type is a current structured value (the last one overwrites the previous one), as opposed to `scalar`, a number. The `records` type arrives with the observation points (phase 3).
 
-## Déclarer une grandeur
+## Declaring a quantity
 
 ```python
 monitor.add_scalar("snr", lambda: receiver.snr, label="SNR", unit="dB", min=-10, max=40)
 ```
-`read()` s'exécute sur le thread d'échantillonnage, une fois par période : il doit être court et ne pas bloquer. Une exception est signalée sur la sortie standard et n'arrête pas le Monitor. À déclarer avant `start()`.
+`read()` runs on the sampling thread, once per period: it must be short and not block. An exception is reported on standard output and does not stop the Monitor. Declare before `start()`.
 
-## Lister les sources
+## Listing the sources
 
-- HTTP : `GET /api/sources`.
-- WebSocket : champ `sources` du message `hello` (voir le [protocole](protocole.md)).
+- HTTP: `GET /api/sources`.
+- WebSocket: `sources` field of the `hello` message (see the [protocol](protocol.md)).
 
-## Publier depuis Python
+## Publishing from Python
 
-`monitor.sources` est un `SourceRegistry` :
+`monitor.sources` is a `SourceRegistry`:
 
 ```python
 monitor.sources.add("scalar:snr", "scalar", label="SNR", unit="dB")
-monitor.sources.publish("scalar:snr", 12.3)     # depuis n'importe quel thread
+monitor.sources.publish("scalar:snr", 12.3)     # from any thread
 ```
-`publish` doit rester bref : les abonnés sont notifiés depuis le thread appelant. Il ne faut pas l'appeler depuis le thread de la séquence sans l'avoir mesuré (règle « pas de surcoût caché »).
+`publish` must stay brief: subscribers are notified from the calling thread. Do not call it from the sequence thread without having measured it ("no hidden overhead" rule).

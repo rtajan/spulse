@@ -1,13 +1,13 @@
-"""Mesure si la période de rafraîchissement d'une page change le débit de la séquence.
+"""Measure whether a page's refresh period changes the sequence throughput.
 
     .venv/bin/python scripts/measure_refresh.py [--seconds 10] [--rounds 3]
 
-Lance examples/signals.py --fast (la séquence tourne à pleine vitesse, sans pause) puis mesure ses trames par
-seconde dans trois situations, en alternance pour que la dérive de la machine se répartisse :
-  idle   : personne n'observe, les taps ne copient rien ;
-  fast   : un client observe les deux taps sans limite (au plus 20 trames par seconde chacun) ;
-  slow   : un client observe les deux taps avec une période de 5 s.
-Le débit est lu sur le compteur d'appels d'une tâche (``/api/stats``), pas sur un chronomètre côté client.
+Runs examples/signals.py --fast (the sequence runs at full speed, without pause) then measures its frames per
+second in three situations, alternating so that the machine drift is spread out:
+  idle   : nobody observes, the taps copy nothing;
+  fast   : a client observes both taps without limit (at most 20 frames per second each);
+  slow   : a client observes both taps with a 5 s period.
+The throughput is read from a task's call counter (``/api/stats``), not from a client-side timer.
 """
 import argparse
 import asyncio

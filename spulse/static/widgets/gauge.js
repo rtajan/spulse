@@ -16,17 +16,17 @@ const CSS = `
 /** Level of a scalar between a minimum and a maximum (FIFO fill, load...), colored past two thresholds. */
 export class GaugeWidget extends Widget {
   static manifest = {
-    type: "gauge", label: "Jauge", apiVersion: 1,
-    description: "Niveau d'une grandeur entre deux bornes, avec seuils d'alerte.",
+    type: "gauge", label: "Gauge", apiVersion: 1,
+    description: "Level of a quantity between two bounds, with alert thresholds.",
     accepts: ["scalar"],
     props: { type: "object", properties: {
-      label: { type: "string", description: "Libellé (sinon celui de la source)." },
-      unit: { type: "string", description: "Unité (sinon celle de la source)." },
-      min: { type: "number", description: "Borne basse (sinon celle de la source, sinon 0)." },
-      max: { type: "number", description: "Borne haute (sinon celle de la source, sinon 100)." },
-      warn: { type: "number", description: "Au-delà : orange." },
-      alarm: { type: "number", description: "Au-delà : rouge." },
-      digits: { type: "integer", minimum: 0, maximum: 6, default: 0, description: "Décimales." } } },
+      label: { type: "string", description: "Label (defaults to the source's)." },
+      unit: { type: "string", description: "Unit (defaults to the source's)." },
+      min: { type: "number", description: "Lower bound (otherwise the source's, otherwise 0)." },
+      max: { type: "number", description: "Upper bound (otherwise the source's, otherwise 100)." },
+      warn: { type: "number", description: "Above: orange." },
+      alarm: { type: "number", description: "Above: red." },
+      digits: { type: "integer", minimum: 0, maximum: 6, default: 0, description: "Decimals." } } },
     size: { w: 3, h: 2, minW: 2, minH: 2 },
   };
 

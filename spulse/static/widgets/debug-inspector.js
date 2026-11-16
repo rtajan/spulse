@@ -24,16 +24,16 @@ const VIEWER_LABELS = { "socket-table": "Table", "iq-time": "Time", periodogram:
  */
 export class DebugInspector extends Widget {
   static manifest = {
-    type: "debug-inspector", label: "Inspecteur de sockets (debug)", apiVersion: 1,
-    description: "Les sockets de la tâche exécutée par le pas à pas, affichées par un widget de signal.",
+    type: "debug-inspector", label: "Socket inspector (debug)", apiVersion: 1,
+    description: "The sockets of the task run by the stepper, shown by a signal widget.",
     sources: {
       debug: { accepts: ["state"], default: "state:debug", label: "Position" },
-      task: { accepts: ["control"], default: "control:debug_task", required: false, label: "Tâche inspectée" },
-      socket: { accepts: ["control"], default: "control:debug_socket", required: false, label: "Socket inspectée" },
+      task: { accepts: ["control"], default: "control:debug_task", required: false, label: "Inspected task" },
+      socket: { accepts: ["control"], default: "control:debug_socket", required: false, label: "Inspected socket" },
     },
     props: { type: "object", properties: {
-      viewer: { type: "string", enum: VIEWERS, default: "socket-table", description: "Widget qui affiche les données." },
-      as: { type: "string", enum: ["values", "iq"], default: "values", description: "Lire la socket comme des valeurs, ou comme des paires I/Q entrelacées." } } },
+      viewer: { type: "string", enum: VIEWERS, default: "socket-table", description: "Widget that displays the data." },
+      as: { type: "string", enum: ["values", "iq"], default: "values", description: "Read the socket as values, or as interleaved I/Q pairs." } } },
     size: { w: 5, h: 10, minW: 3, minH: 5 },
   };
 

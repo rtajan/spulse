@@ -194,5 +194,5 @@ export const SIGNAL_SOURCES = ["vector", "complex_vector"];
 /** Refresh period of a signal widget, in ms; the settings panel shows it as a slider on a log scale (0: every frame). */
 export const REFRESH_PROP = {
   type: "integer", minimum: 0, maximum: 5000, default: 0, "x-scale": "log", "x-logMin": 20,
-  description: "Période de rafraîchissement, en ms : au plus un affichage par période (0 : à chaque trame reçue). Le serveur n'envoie pas plus souvent.",
+  description: "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
 };

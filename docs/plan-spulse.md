@@ -1,60 +1,60 @@
-# Plan — SPUlse : observation et pilotage web des séquences StreamPU
+# Plan — SPUlse: web observation and control of StreamPU sequences
 
-Version du 15 novembre 2026. Document vivant, avec ses schémas : https://claude.ai/artifact/G5MY49KaMNRQSirmYzCUB1
+Version of 15 November 2026. Living document, with its diagrams: https://claude.ai/artifact/G5MY49KaMNRQSirmYzCUB1
 
-## Vision et positionnement
+## Vision and positioning
 
-SPUlse est l'outil d'observation et de pilotage web des séquences StreamPU ; l'éditeur WYSIWYG est un confort posé dessus, pas le cœur du projet.
+SPUlse is the web tool for observing and driving StreamPU sequences; the WYSIWYG editor is a convenience built on top of it, not the heart of the project.
 
-- **Le besoin** : StreamPU n'a pas d'équivalent aux « QT GUI sinks » de GNU Radio. Chaque projet refait ses courbes ou son serveur, comme le Monitor écrit pour l'ADSB (`adsb/monitor`).
-- **L'originalité** : réunir sur une même page l'observabilité des performances (latence par tâche, part du temps, débits, FIFO), la visualisation du signal (IQ, spectre) et le pilotage (paramètres en direct).
-- **L'usage visé** : poste de mise au point du développeur, affichage à distance d'un récepteur sans écran, démos et TP.
-- **Le point de départ** : l'introspection du Monitor ADSB (export dot, tâches, types et tailles de sockets, contrôles, rates) est déjà générique ; `mountGraph` et `mountTop` sont déjà des composants intégrables.
+- **The need**: StreamPU has no equivalent of GNU Radio's "QT GUI sinks". Each project redoes its plots or its server, like the Monitor written for ADSB (`adsb/monitor`).
+- **The originality**: bring together on one page performance observability (latency per task, share of time, rates, FIFO), signal visualization (IQ, spectrum) and control (live parameters).
+- **The intended use**: developer's tuning workstation, remote display of a receiver without a screen, demos and labs.
+- **The starting point**: the ADSB Monitor's introspection (dot export, tasks, socket types and sizes, controls, rates) is already generic; `mountGraph` and `mountTop` are already embeddable components.
 
-**Le voisin.** [AFF3CT-Analyzers](https://aff3ct-resources.gitlabpages.inria.fr/aff3ct-resources/analyzers/) (Visio pour le signal, Debug pour le parallélisme) est une application de bureau Qt, liée en C++ au programme, sans accès à distance ni Python. SPUlse est complémentaire : web, Python, pilotage des paramètres et page composable.
+**The neighbor.** [AFF3CT-Analyzers](https://aff3ct-resources.gitlabpages.inria.fr/aff3ct-resources/analyzers/) (Visio for the signal, Debug for parallelism) is a Qt desktop application, linked in C++ to the program, with no remote access or Python. SPUlse is complementary: web, Python, parameter control and a composable page.
 
-Principe directeur : une bibliothèque de widgets solide et un layout déclaratif apportent l'essentiel de la valeur. L'éditeur visuel vient ensuite, sur le même format de layout.
+Guiding principle: a solid widget library and a declarative layout bring most of the value. The visual editor comes after, on the same layout format.
 
-## Principes d'architecture
+## Architecture principles
 
-Un seul moteur de rendu sert à la fois la page d'exploitation et l'éditeur : l'édition se fait sur la page en marche, avec les vraies données.
+A single rendering engine serves both the operating page and the editor: editing is done on the running page, with the real data.
 
-Architecture (schéma dans le document vivant) :
+Architecture (diagram in the living document):
 
-- **Processus Python**
-  - Séquence StreamPU : tâches et sockets, `stats = True`.
-  - Taps (hooks C++) : hook `post` sur la tâche, copie vers un ring buffer.
-  - SPUlse (Python) : stats, sources, contrôles ; serveur REST + WebSocket. Lit les compteurs de stats de la séquence et les taps.
-- **Navigateur** (relié à SPUlse par REST + WebSocket : stats, trames binaires, layout)
-  - Moteur de rendu : lit le layout JSON, place les widgets.
-  - Widgets : Web Components abonnés à une source.
-  - Mode édition : palette, inspecteur, sauvegarde du layout.
+- **Python process**
+  - StreamPU sequence: tasks and sockets, `stats = True`.
+  - Taps (C++ hooks): `post` hook on the task, copy to a ring buffer.
+  - SPUlse (Python): stats, sources, controls; REST + WebSocket server. Reads the sequence's stats counters and the taps.
+- **Browser** (linked to SPUlse by REST + WebSocket: stats, binary frames, layout)
+  - Rendering engine: reads the JSON layout, places the widgets.
+  - Widgets: Web Components subscribed to a source.
+  - Edit mode: palette, inspector, layout saving.
 
-SPUlse lit les compteurs des tâches et les taps, puis sert le graphe, le layout et les flux au navigateur ; le mode édition renvoie le layout modifié à SPUlse, qui l'écrit dans le fichier JSON.
+SPUlse reads the task counters and the taps, then serves the graph, the layout and the streams to the browser; the edit mode sends the modified layout back to SPUlse, which writes it to the JSON file.
 
-- **Layout déclaratif** : un fichier JSON (grille, widgets, sources, propriétés) sauvegardé à côté du script ; éditable à la main comme dans l'éditeur.
-- **Sans build** : modules ES et bibliothèques dans `vendor/`, servis par le paquet Python ; `pip install` suffit, aucun Node.js.
-- **Un Web Component par widget** : chaque widget est isolé, et un plugin est un simple fichier `.js` déposé.
-- **Transport** : REST pour les métadonnées (graphe, layout, contrôles), WebSocket pour les flux, en trames binaires `Float32Array` pour les vecteurs. Le `ThreadingHTTPServer` actuel ne gère pas les WebSocket.
-- **Bibliothèques** : gridstack.js (placement), uPlot (courbes temps réel), canvas brut (constellation, waterfall), dagre ou elkjs (graphe).
-- **Décimation côté serveur** ; FFT dans le navigateur, ou numpy côté serveur pour les moyennages lourds.
+- **Declarative layout**: a JSON file (grid, widgets, sources, properties) saved next to the script; editable by hand as well as in the editor.
+- **No build**: ES modules and libraries in `vendor/`, served by the Python package; `pip install` is enough, no Node.js.
+- **One Web Component per widget**: each widget is isolated, and a plugin is a simple `.js` file dropped in.
+- **Transport**: REST for the metadata (graph, layout, controls), WebSocket for the streams, as binary `Float32Array` frames for vectors. The current `ThreadingHTTPServer` does not handle WebSockets.
+- **Libraries**: gridstack.js (placement), uPlot (real-time curves), raw canvas (constellation, waterfall), dagre or elkjs (graph).
+- **Server-side decimation**; FFT in the browser, or numpy on the server for heavy averaging.
 
-## Modèle de sources et API Python
+## Source model and Python API
 
-Un widget ne connaît pas StreamPU : il s'abonne à une source typée, et l'éditeur ne propose que les sources compatibles avec le widget.
+A widget does not know StreamPU: it subscribes to a typed source, and the editor only offers the sources compatible with the widget.
 
-| Type de source | Exemples | Transport | Widgets compatibles |
+| Source type | Examples | Transport | Compatible widgets |
 | --- | --- | --- | --- |
-| `graph` | topologie séquence / pipeline | REST, à la connexion | graphe |
-| `task_stats` | n_calls, durées avg/min/max, part du temps | WebSocket JSON, chaque période | top, histogramme de latence, timeline |
-| `scalar` (+ historique) | rates, niveau de FIFO, valeur sondée | WebSocket JSON | tuile KPI, jauge, courbe, alarme |
-| `control` | gain, seuil, F | REST GET/POST + diffusion WebSocket | slider, champ, toggle, select, bouton |
-| `vector` / `complex_vector` | une trame de socket via un tap | WebSocket binaire (Float32Array) | IQ temporel, constellation, périodogramme, waterfall, œil, tableau |
-| `records` | enregistrements à champs nommés : trames décodées, positions, logs | WebSocket JSON | console, tableau d'événements, carte |
+| `graph` | sequence / pipeline topology | REST, on connection | graph |
+| `task_stats` | n_calls, avg/min/max durations, share of time | JSON WebSocket, every period | top, latency histogram, timeline |
+| `scalar` (+ history) | rates, FIFO level, probed value | JSON WebSocket | KPI tile, gauge, curve, alarm |
+| `control` | gain, threshold, F | REST GET/POST + WebSocket broadcast | slider, field, toggle, select, button |
+| `vector` / `complex_vector` | a socket frame through a tap | binary WebSocket (Float32Array) | temporal IQ, constellation, periodogram, waterfall, eye, table |
+| `records` | records with named fields: decoded frames, positions, logs | JSON WebSocket | console, event table, map |
 
-Chaque widget déclare un manifeste : types de source acceptés et JSON Schema de ses propriétés. L'inspecteur de l'éditeur est généré depuis ce schéma.
+Each widget declares a manifest: accepted source types and JSON Schema of its properties. The editor's inspector is generated from this schema.
 
-API Python visée, compatible avec l'existant :
+Targeted Python API, compatible with the existing one:
 
 ```python
 pulse = spulse.SPUlse(seq, layout="adsb_dashboard.json", port=8050)
@@ -64,7 +64,7 @@ pulse.tap(radio["receive::Y_N"], name="iq_raw", every=10, max_elmts=4096)
 pulse.start()
 ```
 
-Layout produit par l'éditeur (ou écrit à la main) :
+Layout produced by the editor (or written by hand):
 
 ```json
 {"grid": {"cols": 12, "rowHeight": 40},
@@ -74,199 +74,199 @@ Layout produit par l'éditeur (ou écrit à la main) :
   {"type": "periodogram", "x": 3, "y": 10, "w": 9, "h": 6, "source": "tap:iq_raw", "props": {"nfft": 1024, "avg": 400}}]}
 ```
 
-**Les taps.** Un tap observe une socket par un hook `post` de la tâche, comme dans AFF3CT-Visio : la copie se fait sur le thread qui vient d'exécuter la tâche, sans modifier le graphe. Il s'installe après la construction de l'exécution, donc à la volée depuis l'interface (clic sur une socket du graphe, puis « observer »). Ordre de grandeur mesuré par AFF3CT-Analyzers : environ 0,2 µs par exécution pour une copie de 4 Kio. Un « collector » (module inséré dans le flux) reste possible quand l'observation doit apparaître dans le graphe.
+**The taps.** A tap observes a socket through a `post` hook of the task, as in AFF3CT-Visio: the copy is made on the thread that has just run the task, without modifying the graph. It is installed after the execution is built, hence on the fly from the interface (click on a socket of the graph, then "observe"). Order of magnitude measured by AFF3CT-Analyzers: about 0.2 µs per execution for a 4 KiB copy. A "collector" (module inserted in the flow) remains possible when the observation must appear in the graph.
 
-**Vérification faite le 15 novembre 2026 (StreamPU 1.0.3.post14, [suivi phase 2](suivi/phase-2.md)) : StreamPU n'expose aucun hook pre/post sur une tâche, ni en Python ni dans les en-têtes C++.** Seul le collector fonctionne aujourd'hui, en Python pur : un `Stateless` avec un codelet Python, branché sur une socket. Il coûte environ 0,2 µs par trame s'il ne fait rien et 2 µs s'il copie 8 Kio, mais il prend le GIL à chaque trame, ce qui le rend sensible aux autres threads Python. Il ne peut pas être ajouté à une séquence déjà construite. Un vrai hook C++ (proposé aux mainteneurs) lèverait ces limites.
+**Check made on 15 November 2026 (StreamPU 1.0.3.post14, [phase 2 progress](progress/phase-2.md)): StreamPU exposes no pre/post hook on a task, neither in Python nor in the C++ headers.** Only the collector works today, in pure Python: a `Stateless` with a Python codelet, plugged on a socket. It costs about 0.2 µs per frame if it does nothing and 2 µs if it copies 8 KiB, but it takes the GIL on every frame, which makes it sensitive to the other Python threads. It cannot be added to an already built sequence. A real C++ hook (proposed to the maintainers) would lift these limits.
 
-## Modes d'exécution et points d'observation
+## Execution modes and observation points
 
-SPUlse exécute la même chaîne en deux modes : Debug, mono-thread, pour inspecter et arrêter ; Fast, multi-thread, pour la performance. Les breakpoints n'existent qu'en Debug.
+SPUlse runs the same chain in two modes: Debug, single-thread, to inspect and stop; Fast, multi-thread, for performance. Breakpoints only exist in Debug.
 
 | | Debug | Fast |
 | --- | --- | --- |
-| Exécution | séquence mono-thread | pipeline multi-étages, tâches répliquées |
-| Actions des points d'observation | arrêter, capturer, compter, journaliser | capturer, compter, journaliser |
-| Pas à pas | tâche suivante, trame suivante, N exécutions | non |
-| Stats utiles | durée de chaque tâche, base du découpage | débit par étage, remplissage des adaptateurs |
-| Configuration | aucune | éditeur de pipeline |
+| Execution | single-thread sequence | multi-stage pipeline, replicated tasks |
+| Observation point actions | stop, capture, count, log | capture, count, log |
+| Stepping | next task, next frame, N executions | no |
+| Useful stats | duration of each task, basis of the split | rate per stage, adaptor fill |
+| Configuration | none | pipeline editor |
 
-Passer d'un mode à l'autre reconstruit l'exécution à partir de la même description du graphe. SPUlse construit donc lui-même la séquence ou le pipeline à partir des tâches de départ, au lieu de recevoir une séquence déjà construite :
+Switching from one mode to the other rebuilds the execution from the same graph description. SPUlse therefore builds the sequence or the pipeline itself from the starting tasks, instead of receiving an already built sequence:
 
 ```python
 pulse = spulse.SPUlse(firsts=[radio.receive], layout="adsb_dashboard.json")
-pulse.run(mode="debug")   # ou mode="fast" : découpage lu dans le layout
+pulse.run(mode="debug")   # or mode="fast": split read from the layout
 ```
 
-**Points d'observation.** Breakpoint et trigger sont un seul objet : une condition évaluée par un hook à l'exécution d'une tâche, puis une action.
+**Observation points.** Breakpoint and trigger are a single object: a condition evaluated by a hook when a task executes, then an action.
 
-- **Livré en avance (16 nov. 2026, [suivi](suivi/phase-2.md))** : point d'arrêt sur une tâche, avec ou sans condition sur les données (expression restreinte évaluée après la tâche, Alt + clic dans le graphe, widget `breakpoints`), explorateur de sockets (`socket-explorer`). Reste : conditions sur compteurs et durée, actions autres que l'arrêt, options de trigger.
-- **Conditions** : sur les données d'une socket (`max(abs(x)) > 0.8`, `x[0] == 0`, `any(isnan(x))`), sur les compteurs (`n_calls == 1000`, toutes les N exécutions), sur la durée (« la tâche dépasse 50 µs »).
-- **Actions** : arrêter (Debug uniquement), capturer les sockets et continuer, compter, journaliser dans une source `records`.
-- **Coût** : prédicats rapides en C++ (réductions, comparaisons, compteurs, durée), saisis comme une petite expression ; prédicats Python possibles, échantillonnés et signalés comme coûteux.
-- **Options de trigger**, reprises d'AFF3CT-Visio : armement Normal, One-shot ou Auto, holdoff, hystérésis, historique avant déclenchement.
-- **En pause** : la tâche est mise en évidence dans le graphe, l'inspecteur de sockets montre ses entrées et sorties, et les widgets branchés affichent les données de l'instant. Le temps de pause est exclu des stats.
-- **Sources temps réel** (USRP) : un arrêt perd des échantillons ; « capturer » est proposé par défaut et l'arrêt est signalé.
-- **Droits** : arrêter, pas à pas et reconstruction sont réservés aux connexions locales ou à un rôle « pilote ».
+- **Delivered early (16 Nov. 2026, [progress](progress/phase-2.md))**: breakpoint on a task, with or without a condition on the data (restricted expression evaluated after the task, Alt + click in the graph, `breakpoints` widget), socket explorer (`socket-explorer`). Remaining: conditions on counters and duration, actions other than stopping, trigger options.
+- **Conditions**: on a socket's data (`max(abs(x)) > 0.8`, `x[0] == 0`, `any(isnan(x))`), on the counters (`n_calls == 1000`, every N executions), on the duration ("the task exceeds 50 µs").
+- **Actions**: stop (Debug only), capture the sockets and continue, count, log into a `records` source.
+- **Cost**: fast predicates in C++ (reductions, comparisons, counters, duration), entered as a small expression; Python predicates possible, sampled and flagged as costly.
+- **Trigger options**, taken from AFF3CT-Visio: Normal, One-shot or Auto arming, holdoff, hysteresis, pre-trigger history.
+- **When paused**: the task is highlighted in the graph, the socket inspector shows its inputs and outputs, and the bound widgets display the data of the moment. Pause time is excluded from the stats.
+- **Real-time sources** (USRP): a stop loses samples; "capture" is offered by default and the stop is flagged.
+- **Rights**: stopping, stepping and rebuilding are reserved for local connections or a "pilot" role.
 
-**Éditeur de pipeline.** Ce widget affiche la séquence et permet de placer les frontières d'étages, le nombre de threads par étage et la taille des adaptateurs.
+**Pipeline editor.** This widget displays the sequence and lets you place the stage boundaries, the number of threads per stage and the size of the adaptors.
 
-- **Prédiction avant d'appliquer**, à partir des durées mesurées en Debug : le débit est borné par l'étage le plus lent, soit le minimum sur les étages de threads ÷ durée de l'étage.
-- **Découpage suggéré** : proposition de frontières équilibrées pour un nombre de cœurs donné.
-- **Appliquer** reconstruit le pipeline en Fast ; le débit mesuré s'affiche à côté du débit prédit.
-- **Validation** : refus des découpages impossibles (module à état répliqué, étage non contigu). Les règles exactes de StreamPU sur les étages et le clonage des modules sont à vérifier.
-- **Export** de la configuration en JSON (dans le layout) et en code Python pour la production.
+- **Prediction before applying**, from the durations measured in Debug: the throughput is bounded by the slowest stage, i.e. the minimum over the stages of threads ÷ stage duration.
+- **Suggested split**: proposal of balanced boundaries for a given number of cores.
+- **Apply** rebuilds the pipeline in Fast; the measured throughput is shown next to the predicted one.
+- **Validation**: refusal of impossible splits (replicated stateful module, non-contiguous stage). StreamPU's exact rules on stages and module cloning are to be checked.
+- **Export** of the configuration as JSON (in the layout) and as Python code for production.
 
-## Catalogue de widgets
+## Widget catalog
 
-Six widgets solides suffisent pour la première version utile ; les autres arrivent par lots, puis par plugins.
+Six solid widgets are enough for the first useful version; the others arrive in batches, then through plugins.
 
-| Widget | Source | Priorité | Origine |
+| Widget | Source | Priority | Origin |
 | --- | --- | --- | --- |
-| Graphe de séquence / pipeline | `graph` + `task_stats` | P1 | port de `mountGraph` |
-| Top des tâches (style htop) | `task_stats` | P1 | port de `mountTop` |
-| Contrôles : slider, champ, toggle, select, bouton | `control` | P1 | sliders existants, étendus |
-| Tuile KPI + sparkline | `scalar` | P1 | rates existants |
-| Jauge (FIFO, charge) | `scalar` | P1 | niveau de FIFO existant |
-| Contrôle de séquence : start/stop/pause, reset des stats | — | P1 | nouveau |
-| Périodogramme | `complex_vector` | P2 | demandé |
-| Waterfall / spectrogramme | `complex_vector` | P2 | proposé |
-| Constellation | `complex_vector` | P2 | demandé |
-| IQ temporel | `complex_vector` | P2 | demandé |
-| Tableau de socket | `vector` | P2 | demandé |
-| Histogramme de latence par tâche | `task_stats` (échantillons) | P3 | proposé : montre la gigue |
-| Timeline par thread / étage + remplissage des adaptateurs | `task_stats`, `scalar` | P3 | proposé : pipelines |
-| Diagramme de l'œil, histogramme d'amplitude | `vector` | P3 | proposé : synchro et seuil |
-| Voyant d'alarme sur seuil | `scalar` | P3 | proposé |
-| Console / tableau d'événements | `records` | P3 | proposé : trames décodées |
-| Texte / Markdown | — | P3 | proposé : annoter une page opérateur |
-| Carte : fond nu + couches | `records` | P3 | proposé : générique, l'utilisateur ajoute ses couches |
-| Inspecteur de sockets | `vector` | Debug | proposé : entrées et sorties d'une tâche en pause ou capturée |
-| Points d'observation : liste, armement, pas à pas | `records` | Debug | proposé : breakpoints et triggers unifiés |
-| Éditeur de pipeline | `graph` + `task_stats` | P3 | proposé : frontières d'étages, threads, débit prédit |
-| Heatmap temps × fréquence | `vector` | P3 | AFF3CT-Visio : grille de ressources OFDM |
+| Sequence / pipeline graph | `graph` + `task_stats` | P1 | port of `mountGraph` |
+| Task top (htop style) | `task_stats` | P1 | port of `mountTop` |
+| Controls: slider, field, toggle, select, button | `control` | P1 | existing sliders, extended |
+| KPI tile + sparkline | `scalar` | P1 | existing rates |
+| Gauge (FIFO, load) | `scalar` | P1 | existing FIFO level |
+| Sequence control: start/stop/pause, stats reset | — | P1 | new |
+| Periodogram | `complex_vector` | P2 | requested |
+| Waterfall / spectrogram | `complex_vector` | P2 | proposed |
+| Constellation | `complex_vector` | P2 | requested |
+| Temporal IQ | `complex_vector` | P2 | requested |
+| Socket table | `vector` | P2 | requested |
+| Per-task latency histogram | `task_stats` (samples) | P3 | proposed: shows jitter |
+| Timeline per thread / stage + adaptor fill | `task_stats`, `scalar` | P3 | proposed: pipelines |
+| Eye diagram, amplitude histogram | `vector` | P3 | proposed: sync and threshold |
+| Threshold alarm light | `scalar` | P3 | proposed |
+| Console / event table | `records` | P3 | proposed: decoded frames |
+| Text / Markdown | — | P3 | proposed: annotate an operator page |
+| Map: bare background + layers | `records` | P3 | proposed: generic, the user adds their layers |
+| Socket inspector | `vector` | Debug | proposed: inputs and outputs of a paused or captured task |
+| Observation points: list, arming, stepping | `records` | Debug | proposed: unified breakpoints and triggers |
+| Pipeline editor | `graph` + `task_stats` | P3 | proposed: stage boundaries, threads, predicted throughput |
+| Time × frequency heatmap | `vector` | P3 | AFF3CT-Visio: OFDM resource grid |
 
-P1 et P2 arrivent aux phases 1 et 2, Debug avec la phase 3, P3 en phase 4. Options communes reprises d'AFF3CT-Visio : points idéaux sur la constellation, indicateur de décimation quand une trame dépasse la largeur en pixels, axe « synoptique » (log) pour la timeline.
+P1 and P2 arrive in phases 1 and 2, Debug with phase 3, P3 in phase 4. Common options taken from AFF3CT-Visio: ideal points on the constellation, decimation indicator when a frame exceeds the width in pixels, "synoptic" (log) axis for the timeline.
 
-**Règle de généricité.** Aucun widget ne connaît un domaine métier : le métier vit dans la configuration des sources, des champs et des couches, jamais dans le code d'un widget.
+**Genericity rule.** No widget knows a business domain: the domain lives in the configuration of sources, fields and layers, never in a widget's code.
 
-**La carte, exemple de cette règle.** Le widget n'affiche qu'un fond de carte : tuiles en ligne ou fond hors ligne, centre et zoom configurables. L'utilisateur y ajoute des couches, chacune liée à une source `records` :
+**The map, an example of this rule.** The widget only displays a map background: online tiles or offline background, configurable center and zoom. The user adds layers, each bound to a `records` source:
 
-- **Points** : une position par enregistrement, avec libellé et couleur.
-- **Traces** : l'historique des positions regroupé par identifiant.
-- **Zones et cercles** : périmètres fixes ou issus d'une source (portée d'un récepteur, par exemple).
+- **Points**: one position per record, with label and color.
+- **Traces**: the history of positions grouped by identifier.
+- **Zones and circles**: fixed perimeters or ones coming from a source (a receiver's range, for example).
 
-Dans l'inspecteur, l'utilisateur associe les champs de la source aux rôles de la couche (lat, lon, id, libellé, couleur, durée de rémanence). Pour l'ADSB, les avions sont une couche « traces » liée aux trames décodées, sans aucun code propre à l'ADSB. Leaflet, distribué en un seul fichier, convient au principe du sans build.
+In the inspector, the user maps the source's fields to the layer's roles (lat, lon, id, label, color, persistence duration). For ADSB, the aircraft are a "traces" layer bound to the decoded frames, without any ADSB-specific code. Leaflet, distributed as a single file, fits the no-build principle.
 
-## Créer un plugin
+## Creating a plugin
 
-Un plugin est un dossier déposé, sans build ni modification de SPUlse ; pour un widget, un seul fichier JS suffit.
+A plugin is a dropped-in folder, without a build or any modification of SPUlse; for a widget, a single JS file is enough.
 
-Les widgets intégrés sont eux-mêmes écrits comme des plugins, avec la même API publique. L'API est donc testée dès la phase 1, et chaque widget intégré sert d'exemple.
+The built-in widgets are themselves written as plugins, with the same public API. The API is therefore tested from phase 1, and each built-in widget serves as an example.
 
 ```
-mon_plugin/
-  plugin.json     # nom, version, apiVersion, widgets fournis
-  ma_jauge.js     # un widget = un Web Component
-  sources.py      # optionnel : sources calculées côté Python
+my_plugin/
+  plugin.json     # name, version, apiVersion, widgets provided
+  my_gauge.js     # one widget = one Web Component
+  sources.py      # optional: sources computed on the Python side
 ```
 
-**Côté navigateur**, un widget hérite d'une classe de base fournie par SPUlse. Celle-ci gère l'abonnement aux sources, le redimensionnement, le thème clair ou sombre, le mode édition et l'affichage des erreurs. L'auteur n'écrit que le manifeste et le rendu :
+**On the browser side**, a widget inherits from a base class provided by SPUlse. It handles source subscription, resizing, the light or dark theme, edit mode and error display. The author only writes the manifest and the rendering:
 
 ```js
 import { Widget } from "/spulse/sdk.js";
 
-export default class MaJauge extends Widget {
+export default class MyGauge extends Widget {
   static manifest = {
-    type: "ma-jauge", label: "Ma jauge",
-    accepts: ["scalar"],                       // sources compatibles (ou `sources: {rôle: {accepts}}` pour plusieurs entrées)
-    props: { type: "object", properties: {     // JSON Schema → inspecteur
+    type: "my-gauge", label: "My gauge",
+    accepts: ["scalar"],                       // compatible sources (or `sources: {role: {accepts}}` for several inputs)
+    props: { type: "object", properties: {     // JSON Schema → inspector
       max: { type: "number", default: 100 } } }
   };
   onData(value) { this.value = value; this.requestRender(); }
-  render(ctx) { /* canvas, SVG ou DOM */ }
+  render(ctx) { /* canvas, SVG or DOM */ }
 }
 ```
 
-**Côté Python**, un plugin peut déclarer des sources calculées (décodage, agrégation, conversion d'unités) sans écrire de C++ :
+**On the Python side**, a plugin can declare computed sources (decoding, aggregation, unit conversion) without writing C++:
 
 ```python
-@pulse.source("avions", type="records", period=0.5)
-def avions():
+@pulse.source("aircraft", type="records", period=0.5)
+def aircraft():
     return [{"id": a.icao, "lat": a.lat, "lon": a.lon} for a in table.values()]
 ```
 
-**Faciliter l'écriture :**
+**Making it easy to write:**
 
-- **Gabarit** : `spulse new-plugin ma_jauge` génère le dossier, le manifeste et un widget minimal.
-- **Bac à sable** : une page qui alimente le widget avec des sources simulées (scalaire, bruit IQ, enregistrements). On développe sans séquence en cours d'exécution.
-- **Rechargement à chaud** en mode développement : le widget se met à jour dès que le fichier est enregistré.
-- **Utilitaires du SDK** : formatage des unités, échelles, palette, canvas haute résolution, accès à uPlot et Leaflet.
-- **Erreurs isolées** : un plugin qui plante affiche son erreur dans son cadre, sans casser la page.
+- **Template**: `spulse new-plugin my_gauge` generates the folder, the manifest and a minimal widget.
+- **Sandbox**: a page that feeds the widget with simulated sources (scalar, IQ noise, records). You develop without a running sequence.
+- **Hot reload** in development mode: the widget updates as soon as the file is saved.
+- **SDK utilities**: unit formatting, scales, palette, high-resolution canvas, access to uPlot and Leaflet.
+- **Isolated errors**: a plugin that crashes shows its error in its frame, without breaking the page.
 
-**Chargement et partage** : `pulse.add_plugin("chemin/mon_plugin")` pour un projet ; un dossier utilisateur pour ses plugins personnels ; un paquet pip avec un point d'entrée `spulse.plugins` pour les distribuer. Le champ `apiVersion` du manifeste permet de signaler un plugin incompatible au lieu de le laisser planter.
+**Loading and sharing**: `pulse.add_plugin("path/to/my_plugin")` for a project; a user folder for personal plugins; a pip package with a `spulse.plugins` entry point to distribute them. The manifest's `apiVersion` field makes it possible to flag an incompatible plugin instead of letting it crash.
 
-## Feuille de route
+## Roadmap
 
-Sept phases, dans l'ordre : l'outil devient utile dès la phase 2, le débogage arrive en phase 3, et l'éditeur seulement en phase 5.
+Seven phases, in order: the tool becomes useful from phase 2, debugging arrives in phase 3, and the editor only in phase 5.
 
-| Phase | Livrables | Critère de passage |
+| Phase | Deliverables | Exit criterion |
 | --- | --- | --- |
-| 0 · Extraction et socle | paquet séparé, modèle de sources, WebSocket ; pages graph et top actuelles portées sur le socle | Monitor ADSB porté sans régression |
-| 1 · Moteur de rendu et widgets P1 | layout JSON écrit à la main, API publique de widget ; graphe, top, contrôles, KPI, jauge, contrôle de séquence | Dashboard ADSB décrit en layout JSON |
-| 2 · Taps et widgets signal (P2) | taps par hook, ajoutés depuis le graphe, trames binaires ; périodogramme, waterfall, constellation, IQ, tableau | Validé sur 2 séquences non ADSB, tap négligeable |
-| 3 · Mode Debug et points d'observation | séquence mono-thread, breakpoints conditionnels, pas à pas ; inspecteur de sockets ; capturer, compter, journaliser | Breakpoint conditionnel posé sur l'ADSB en Debug |
-| 4 · Mode Fast, éditeur de pipeline, widgets P3 | découpage en étages, débit prédit puis mesuré ; latence, timeline, œil, alarmes, événements, carte, heatmap | Débit mesuré proche du débit prédit |
-| 5 · Éditeur WYSIWYG | palette, glisser-déposer (gridstack.js) ; inspecteur généré du JSON Schema, sauvegarde du layout | Dashboard complet créé sans écrire de JSON |
-| 6 · Ouverture | kit plugin (gabarit, bac à sable), export de page autonome ; proposition du tap et de SPUlse aux mainteneurs StreamPU | Widget tiers chargé depuis un simple fichier .js |
+| 0 · Extraction and foundation | separate package, source model, WebSocket; current graph and top pages ported to the foundation | ADSB Monitor ported without regression |
+| 1 · Rendering engine and P1 widgets | hand-written JSON layout, public widget API; graph, top, controls, KPI, gauge, sequence control | ADSB dashboard described as a JSON layout |
+| 2 · Taps and signal widgets (P2) | taps by hook, added from the graph, binary frames; periodogram, waterfall, constellation, IQ, table | Validated on 2 non-ADSB sequences, negligible tap |
+| 3 · Debug mode and observation points | single-thread sequence, conditional breakpoints, stepping; socket inspector; capture, count, log | Conditional breakpoint set on ADSB in Debug |
+| 4 · Fast mode, pipeline editor, P3 widgets | stage split, predicted then measured throughput; latency, timeline, eye, alarms, events, map, heatmap | Measured throughput close to predicted throughput |
+| 5 · WYSIWYG editor | palette, drag and drop (gridstack.js); inspector generated from the JSON Schema, layout saving | Complete dashboard created without writing JSON |
+| 6 · Opening up | plugin kit (template, sandbox), standalone page export; proposal of the tap and of SPUlse to the StreamPU maintainers | Third-party widget loaded from a simple .js file |
 
-Le pas à pas du mode Debug (tâche, trame, N trames), la position dans le graphe et l'inspecteur de sockets de la tâche courante ont aussi été livrés en avance, pendant la phase 2 ([guide](guide/debug.md)) : la boucle de l'utilisateur appelle `run.exec`, et SPUlse ne construit pas encore la séquence lui-même. Les points d'arrêt, la reconstruction Debug/Fast et la création de la séquence par SPUlse restent à la phase 3.
+The Debug mode's stepping (task, frame, N frames), the position in the graph and the socket inspector of the current task were also delivered early, during phase 2 ([guide](guide/debug.md)): the user's loop calls `run.exec`, and SPUlse does not yet build the sequence itself. The breakpoints, the Debug/Fast rebuild and the creation of the sequence by SPUlse remain for phase 3.
 
-L'inspecteur d'un widget (généré du JSON Schema de son manifeste) a été livré en avance, pendant la phase 2, à la demande de l'utilisateur : réglages en direct, sans enregistrement. L'éditeur de la phase 5 s'appuiera dessus pour le placement, la palette et la sauvegarde du layout.
+A widget's inspector (generated from the JSON Schema of its manifest) was delivered early, during phase 2, at the user's request: live settings, without saving. The phase 5 editor will build on it for placement, palette and layout saving.
 
-On ne passe à la phase suivante qu'une fois le critère de passage atteint ; aucune durée n'est fixée à ce stade.
+We only move to the next phase once the exit criterion is reached; no duration is set at this stage.
 
-## Risques et parades
+## Risks and countermeasures
 
-Le risque principal est que le projet devienne un projet d'éditeur d'interface ; l'éditeur est donc placé après les widgets et les taps.
+The main risk is that the project becomes a UI editor project; the editor is therefore placed after the widgets and the taps.
 
-| Risque | Conséquence | Parade |
+| Risk | Consequence | Countermeasure |
 | --- | --- | --- |
-| L'éditeur WYSIWYG absorbe l'effort | peu de widgets, outil peu utile | layout déclaratif d'abord ; éditeur en phase 5, sur le même format |
-| Hypothèses ADSB dans le cœur (ex. isolation par `fifo_level`) | outil non générique | isolation configurable ; validation sur 2 séquences non ADSB dès la phase 2 |
-| Le tap ralentit la séquence | mesures faussées | best effort, sans verrou, décimation côté serveur ; surcoût mesuré dans les stats |
-| Lecture concurrente des buffers de socket | données corrompues, plantage | jamais de lecture directe : passage obligatoire par un tap |
-| Introspection limitée au thread 0 (`get_tasks_per_threads()[0]`) | pipelines mal représentés | couvrir tous les threads et étages avec le mode Fast (phase 4) |
-| Communauté StreamPU restreinte | maintenance portée seul | sans build, peu de dépendances, contact tôt avec les mainteneurs |
-| Concurrence de Panel/Bokeh, Dash, Grafana | doublon perçu | miser sur l'intégration native (graphe, stats, taps) et le temps réel IQ |
-| Recouvrement avec AFF3CT-Analyzers | doublon perçu, effort dispersé | contact des auteurs avant la phase 0 ; positionnement web, Python, pilotage ; réutiliser leur couche probe si la licence le permet |
-| Reconstruction Debug ↔ Fast | modules à état, clonage refusé | SPUlse construit l'exécution depuis les tâches de départ ; découpage validé avant application |
-| Arrêt d'une séquence temps réel | perte d'échantillons | arrêt en Debug seulement ; capture proposée par défaut |
+| The WYSIWYG editor absorbs the effort | few widgets, little-used tool | declarative layout first; editor in phase 5, on the same format |
+| ADSB assumptions in the core (e.g. isolation by `fifo_level`) | non-generic tool | configurable isolation; validation on 2 non-ADSB sequences from phase 2 |
+| The tap slows the sequence | skewed measurements | best effort, lock-free, server-side decimation; overhead measured in the stats |
+| Concurrent reading of socket buffers | corrupted data, crash | never read directly: going through a tap is mandatory |
+| Introspection limited to thread 0 (`get_tasks_per_threads()[0]`) | pipelines poorly represented | cover all threads and stages with Fast mode (phase 4) |
+| Small StreamPU community | maintenance carried alone | no build, few dependencies, early contact with the maintainers |
+| Competition from Panel/Bokeh, Dash, Grafana | perceived duplicate | bet on native integration (graph, stats, taps) and real-time IQ |
+| Overlap with AFF3CT-Analyzers | perceived duplicate, scattered effort | contact the authors before phase 0; web, Python, control positioning; reuse their probe layer if the license allows |
+| Debug ↔ Fast rebuild | stateful modules, cloning refused | SPUlse builds the execution from the starting tasks; split validated before applying |
+| Stopping a real-time sequence | sample loss | stop in Debug only; capture offered by default |
 
-## Décisions ouvertes et prochaines actions
+## Open decisions and next actions
 
-Ces décisions sont à trancher avant la phase 0 ; le reste du plan n'en dépend pas.
+These decisions are to be settled before phase 0; the rest of the plan does not depend on them.
 
-**Décisions ouvertes**
+**Open decisions**
 
-- Nom et emplacement du paquet : dépôt indépendant, ou module proposé à StreamPU ?
-- ~~Serveur WebSocket~~ : tranché le 15 novembre 2026, `websockets` (pur Python, léger), dans un thread asyncio à côté du serveur HTTP conservé pour REST et statique.
-- Aide pour les composants : Web Components natifs seuls, ou Lit / Preact sans build ?
-- Taps et points d'observation : hooks de StreamPU utilisés directement, ou couche probe partagée avec AFF3CT-Analyzers ?
-- Mode Fast : quelles règles StreamPU imposent au découpage en étages et au clonage des modules ?
+- Name and location of the package: independent repository, or module proposed to StreamPU?
+- ~~WebSocket server~~: settled on 15 November 2026, `websockets` (pure Python, light), in an asyncio thread next to the HTTP server kept for REST and static files.
+- Help for components: native Web Components only, or Lit / Preact without a build?
+- Taps and observation points: StreamPU hooks used directly, or a probe layer shared with AFF3CT-Analyzers?
+- Fast mode: which StreamPU rules constrain the split into stages and the cloning of modules?
 
-**Prochaines actions**
+**Next actions**
 
-- [ ] Choisir deux séquences de validation non ADSB (ex. une chaîne AFF3CT, un pipeline multi-étages, `example/monitor_toy.py`)
-- [x] Extraire `adsb/monitor` dans le nouveau paquet, sans changer le comportement (phase 0, terminée le 15 novembre 2026)
-- [ ] Définir le protocole : messages WebSocket JSON (fait, [protocole](guide/protocole.md)) et format des trames binaires (à faire avec les taps, phase 2)
-- [x] Écrire le format de layout JSON et le manifeste de widget (JSON Schema) (phase 1 étape 1, [layout](guide/layout.md), [widgets](guide/widgets.md))
-- [ ] Prendre contact avec les mainteneurs de StreamPU
-- [ ] Prendre contact avec les auteurs d'AFF3CT-Analyzers
-- [x] Vérifier l'API de hook de StreamPU et son accès depuis Python (pas de hook ; collector Python seul, voir ci-dessus)
+- [ ] Choose two non-ADSB validation sequences (e.g. an AFF3CT chain, a multi-stage pipeline, `example/monitor_toy.py`)
+- [x] Extract `adsb/monitor` into the new package, without changing the behavior (phase 0, finished on 15 November 2026)
+- [ ] Define the protocol: JSON WebSocket messages (done, [protocol](guide/protocol.md)) and binary frame format (to do with the taps, phase 2)
+- [x] Write the JSON layout format and the widget manifest (JSON Schema) (phase 1 step 1, [layout](guide/layout.md), [widgets](guide/widgets.md))
+- [ ] Contact the StreamPU maintainers
+- [ ] Contact the AFF3CT-Analyzers authors
+- [x] Check StreamPU's hook API and its access from Python (no hook; Python collector only, see above)
 
 ## Sources
 
-- [AFF3CT-Analyzers, accueil](https://aff3ct-resources.gitlabpages.inria.fr/aff3ct-resources/analyzers/)
+- [AFF3CT-Analyzers, home](https://aff3ct-resources.gitlabpages.inria.fr/aff3ct-resources/analyzers/)
 - [AFF3CT-Analyzers, 4.2 Taps and collectors](https://aff3ct-resources.gitlabpages.inria.fr/aff3ct-resources/analyzers/explanation/4-2-taps-and-collectors/)
 - [AFF3CT-Analyzers, 4.9 In-process by design](https://aff3ct-resources.gitlabpages.inria.fr/aff3ct-resources/analyzers/explanation/4-9-in-process-by-design/)
-- Code du Monitor existant : `adsb/monitor/monitor.py`, `adsb/monitor/static/adsb-monitor.js`
+- Code of the existing Monitor: `adsb/monitor/monitor.py`, `adsb/monitor/static/adsb-monitor.js`
