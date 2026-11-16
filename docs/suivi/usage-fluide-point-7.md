@@ -29,7 +29,7 @@ Dans l'espace de travail de développement (StreamPU 1.3.0 compilé, Chrome) :
 - Dans Chrome : `spulse demo`, page ouverte directement puis à travers un tunnel sur un autre port : ligne d'état « ● live » dans les deux cas, WebSocket sur `ws://127.0.0.1:<port de la page>/ws`.
 - Toute la suite : 111 réussis, 8 sautés.
 
-**Pas vérifié** : sur le Mac (la machine s'est déconnectée pendant cette étape) ; les guides existants qui parlent encore de `port + 1` pour le WebSocket (`demarrage.md`, `protocole.md`, `api-http.md`) et le README sont à mettre à jour.
+**Pas vérifié** : sur le Mac (la machine s'est déconnectée pendant cette étape). Guides existants (`demarrage.md`, `protocole.md`, `api-http.md`, sommaire du guide) et README mis à jour ensuite.
 
 ## Comment vérifier
 

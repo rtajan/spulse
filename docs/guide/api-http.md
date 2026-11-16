@@ -14,7 +14,7 @@ Serveur du `SequenceMonitor`. CORS ouvert (`*`), pas de cache.
 | GET | `/api/source?id=<source>` | `{id, seq, data}` : dernière valeur d'une source (404 si inconnue ; `seq` 0 et `data` null avant la première) ; pour un tap, la trame binaire (`application/octet-stream`, en-tête `X-Spulse-Seq`) |
 | GET | `/spulse/...` | modules du SDK (`/spulse/sdk/engine.js`, `/spulse/sdk/widget.js`) et widgets |
 | GET | `/api/taps` | état des [taps](taps.md) : `enabled`, `calls`, `captured`, `published` |
-| GET | `/api/info` | `{"protocol": 1, "ws_port": <port ou null>}` |
+| GET | `/api/info` | `{"protocol": 1, "ws_port": <port ou null>, "ws_same_port": <bool>}` ; avec `ws_same_port`, le WebSocket est sur le port HTTP et la page l'ouvre sur sa propre adresse (`/ws`), voir [accès à distance](acces-distant.md) |
 | GET | `/api/sources` | description des [sources typées](sources.md) |
 | GET | `/api/stats` | dernier échantillon + `controls` (`null` avant le premier échantillon) |
 | GET | `/api/history` | derniers échantillons (débits, durées moyennes, appels/s) |

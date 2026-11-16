@@ -1,6 +1,6 @@
 # Protocole WebSocket (version 1)
 
-Le serveur WebSocket écoute sur `ws_port` (par défaut `port + 1`, soit 8051). Le port HTTP sert toujours les pages, le REST et les fichiers statiques. `GET /api/info` donne `{"protocol": 1, "ws_port": ...}` (`ws_port` vaut `null` si le WebSocket est indisponible : les pages interrogent alors l'API HTTP).
+Le WebSocket partage le port HTTP (8050 par défaut) : la page l'ouvre sur `ws://<son adresse>/ws` ; `ws_port=<port>` le met sur un port à lui (voir [accès à distance](acces-distant.md)). `GET /api/info` donne `{"protocol": 1, "ws_port": ..., "ws_same_port": ...}` (`ws_port` vaut `null` si le WebSocket est indisponible : les pages interrogent alors l'API HTTP).
 
 Les messages texte sont du JSON, un objet par trame, avec un champ `op`.
 

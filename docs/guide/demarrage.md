@@ -67,7 +67,7 @@ Ouvrir ensuite `http://127.0.0.1:8050/` : sans layout, la page est générée à
 | `period` | 1.0 | secondes entre deux échantillons |
 | `window` | `period` | fenêtre (s) des moyennes, parts de temps et débits |
 | `host`, `port` | 127.0.0.1, 8050 | adresse du serveur HTTP |
-| `ws_port` | `port + 1` | port du WebSocket ; `False` le désactive |
+| `ws_port` | le port HTTP | WebSocket sur le port HTTP ; un numéro : un port à lui ; `False` le désactive (voir [accès à distance](acces-distant.md)) |
 | `history` | 120 | nombre d'échantillons gardés |
 | `isolate` | auto | modules comptés à part (par défaut ceux qui ont `fifo_level`) |
 | `layout` | `<script>.layout.json` ou automatique | dict, chemin ou nom (`"signal"` trouve `layouts/signal.json` à côté du script) ; voir [layout](layout.md) |
@@ -93,7 +93,7 @@ while run.gate():                 # dans la boucle qui exécute la séquence
 Voir [widgets.md](widgets.md#contrôle-de-séquence) et [debug.md](debug.md) : la boucle doit appeler `gate()` entre deux lots, et `run.exec` pour le pas à pas.
 
 ## Transport
-Les pages graphe et top reçoivent les statistiques par WebSocket. Si le port WebSocket est indisponible (occupé, `websockets` absent, pare-feu), elles interrogent `/api/stats` chaque période, comme avant, et se reconnectent toutes les 3 s. À distance, ouvrir aussi le port WebSocket. Voir le [protocole](protocole.md).
+Les pages graphe et top reçoivent les statistiques par WebSocket. Le WebSocket passe par le port HTTP : un seul port à ouvrir, ou un seul tunnel SSH (voir [accès à distance](acces-distant.md)). S'il est indisponible (`websockets` absent, proxy qui le refuse), elles interrogent `/api/stats` chaque période, comme avant, et se reconnectent toutes les 3 s. Voir le [protocole](protocole.md).
 
 ## Remarques
 - Les durées moyennes, parts de temps et débits sont mesurés sur la fenêtre ; `min`/`max` sont depuis le démarrage.

@@ -6,8 +6,10 @@ Observer et piloter une séquence StreamPU depuis le navigateur : graphe des tâ
 
 ```
 python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # StreamPU doit être dans le même environnement
-.venv/bin/python examples/monitor_streampu.py                     # puis ouvrir http://127.0.0.1:8050/
+.venv/bin/spulse demo                                             # deux signaux de démonstration, page ouverte toute seule
 ```
+
+Tout passe par un seul port (8050) : à distance, un tunnel suffit (`ssh -L 8050:127.0.0.1:8050 machine`). `spulse check mon_layout.json` vérifie un layout.
 
 Dans votre script, une fois les modules créés et reliés :
 

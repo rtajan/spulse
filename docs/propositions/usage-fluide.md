@@ -1,6 +1,6 @@
 # Proposition : un usage plus fluide
 
-*Proposition du 15 novembre 2026. **Décisions de l'utilisateur : points 1 à 3, puis 4 à 6** ; livrés, voir [suivi](../suivi/usage-fluide.md). Le point 7 reste à décider.*
+*Proposition du 15 novembre 2026. **Décisions de l'utilisateur : points 1 à 3, 4 à 6, puis 7** ; tous livrés, voir [suivi](../suivi/usage-fluide.md) et [point 7](../suivi/usage-fluide-point-7.md).*
 
 ## Le constat
 
@@ -24,7 +24,7 @@ On a lu les exemples et les guides comme quelqu'un qui découvre l'outil. Ce qui
 | 4 | `pulse.run()` gère la boucle (pause, pas à pas, Ctrl-C, ouverture du navigateur) ; SPUlse construit la séquence ; classe `SPUlse` | moyen | livré |
 | 5 | Raccourcis clavier du pas à pas ; clic sur une tâche du graphe vers l'inspecteur ; ligne d'état | petit | livré |
 | 6 | `probes="all"` : un tap inactif sur chaque socket de sortie (surcoût affiché) ; épingler un panneau de sonde dans le layout | moyen | livré, en option ; mesure ADSB à faire |
-| 7 | Un seul port (WebSocket sur le port HTTP) ; commande `spulse demo` / `spulse check` | moyen | à décider |
+| 7 | Un seul port (WebSocket sur le port HTTP) ; commande `spulse demo` / `spulse check` | moyen | livré |
 
 ### Ce que vise le point 4
 
