@@ -83,7 +83,7 @@ def _state(url):
 
 
 def test_adsb_chain_steps_task_by_task_in_order(adsb_url):
-    """Debug mode on the real frame-synchronization chain (44 tasks): paused, one frame task by task; the task announced
+    """Debug mode on the real frame-synchronization chain (44 tasks with F = 8, 98 with F = 20): paused, one frame task by task; the task announced
     as next is the one that runs, and the order is the one of the graph ids."""
     url = adsb_url
     _post(url, "sequence", 2)
@@ -92,9 +92,10 @@ def test_adsb_chain_steps_task_by_task_in_order(adsb_url):
         assert time.time() < end
         time.sleep(0.05)
     sources = {s["id"]: s for s in json.load(urllib.request.urlopen(url + "/api/sources", timeout=5))}
-    assert len(sources["state:debug"]["tasks"]) == 44
+    n_tasks = len(sources["state:debug"]["tasks"])
+    assert n_tasks >= 44          # the chain size depends on the samples per symbol F of the demo
     ran, wrong = [], 0
-    for _ in range(44):
+    for _ in range(n_tasks):
         before = _state(url)
         _post(url, "debug_step", 1)
         end = time.time() + 3
@@ -104,5 +105,5 @@ def test_adsb_chain_steps_task_by_task_in_order(adsb_url):
         after = _state(url)
         ran.append(after["last"])
         wrong += before["next"] != after["last"]
-    assert ran == list(range(44)) and wrong == 0
+    assert ran == list(range(n_tasks)) and wrong == 0
     assert _state(url)["next"] == 0 and not _state(url)["mid_frame"]      # one whole frame: the next one starts with the first task
