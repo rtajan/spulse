@@ -1,0 +1,229 @@
+"""``SPUlse``: build the sequence, serve the pages and run the loop, in a few lines.
+
+    pulse = spulse.SPUlse(layout="signal")          # the sequence is built from the tasks of the script
+    pulse.tap(tone, "tone", complex=True)           # in any order: the sequence is only built by start/run
+    pulse.add_control("gain", 40, 0, 60, on_change=set_gain)
+    pulse.run(n=20, sleep=0.02)                     # serves, runs, pauses and steps from the page; Ctrl-C quits
+
+``SequenceMonitor`` stays the lower-level piece, for scripts that build their sequence and own their loop:
+``SPUlse`` creates one in ``start`` and replays the declarations on it (``pulse.monitor``).
+"""
+
+import os
+import sys
+import threading
+import time
+import traceback
+import webbrowser
+
+from .monitor import SequenceMonitor
+from .tap import Tap, probe_all
+
+_MONITOR_OPTIONS = ("period", "host", "port", "history", "isolate", "window", "ws_port", "layout", "stats")
+
+
+def script_firsts():
+    """The first tasks of the graph the script created (the main StreamPU context)."""
+    import streampu as spu
+
+    try:
+        firsts = list(spu._context_manager._opened_contexts[0]._firsts)
+    except AttributeError as e:  # another version of StreamPU
+        raise RuntimeError("cannot find the tasks of the script: give SPUlse(firsts=[...]) or a built sequence") from e
+    if not firsts:
+        raise RuntimeError("no task yet: create the modules and bind them before SPUlse.start/run")
+    return firsts
+
+
+def _auto_browser():
+    """Open a browser only for a person at a terminal of this machine (not under SSH, a test or a service)."""
+    if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_TTY") or os.environ.get("SPULSE_NO_BROWSER"):
+        return False
+    if not sys.stdout.isatty():
+        return False
+    if sys.platform.startswith("linux"):
+        return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    return True
+
+
+class SPUlse:
+    """Observe and drive a StreamPU sequence from the browser.
+
+    ``sequence``: a built ``spu.Sequence``; without it, SPUlse builds one in ``start``/``run`` from ``firsts`` (by
+    default the first tasks of the script) with ``n_threads`` threads, after the taps of the script and the
+    probes. ``probes="all"`` puts an idle tap on every output socket (see ``spulse.tap.probe_all``): every socket
+    of the graph can then be observed with a click, for about 0.2 us per probe and per frame (shown in the graph).
+    Other keywords go to ``SequenceMonitor`` (``layout``, ``port``, ``period``...). ``browser``: open the page at
+    start (default: when run from a terminal of this machine).
+    """
+
+    def __init__(self, sequence=None, *, firsts=None, n_threads=1, probes=None, browser=None, **options):
+        unknown = set(options) - set(_MONITOR_OPTIONS)
+        if unknown:
+            raise TypeError(f"unknown option(s): {', '.join(sorted(unknown))}")
+        if probes not in (None, "all"):
+            raise ValueError('probes must be None or "all"')
+        if probes and sequence is not None:
+            raise ValueError('probes="all" needs SPUlse to build the sequence: give firsts=... (or nothing), not a sequence')
+        self._sequence = sequence
+        self._firsts = firsts
+        self.n_threads = n_threads
+        self.probes = probes
+        self.browser = browser
+        self.options = options
+        self._pending = []        # declarations made before start, replayed on the monitor
+        self.monitor = None
+        self.run_control = None
+        self.probe_taps = []
+        self._worker = None
+        self._finished = threading.Event()
+        self.error = None         # exception raised by the loop, if any
+
+    # --- declarations ----------------------------------------------------------------------------
+
+    def _declare(self, name, *args, **kwargs):
+        if self.monitor is not None:
+            getattr(self.monitor, name)(*args, **kwargs)
+        else:
+            self._pending.append((name, args, kwargs))
+        return self
+
+    def add_control(self, *args, **kwargs):
+        """See ``SequenceMonitor.add_control``."""
+        return self._declare("add_control", *args, **kwargs)
+
+    def add_rate(self, *args, **kwargs):
+        """See ``SequenceMonitor.add_rate``."""
+        return self._declare("add_rate", *args, **kwargs)
+
+    def add_scalar(self, *args, **kwargs):
+        """See ``SequenceMonitor.add_scalar``."""
+        return self._declare("add_scalar", *args, **kwargs)
+
+    def tap(self, socket, name, **kwargs):
+        """Observe ``socket`` as the source ``tap:<name>`` (see ``spulse.Tap``); before ``start``. Returns the tap."""
+        if self.monitor is not None:
+            raise RuntimeError("taps go before start: a built sequence takes no new task")
+        return Tap(socket, name, **kwargs)
+
+    # --- building --------------------------------------------------------------------------------
+
+    @property
+    def sequence(self):
+        return self._sequence
+
+    def build(self):
+        """Build the sequence (once): probes first, then ``spu.Sequence(firsts, n_threads)``."""
+        if self._sequence is None:
+            import streampu as spu
+
+            firsts = list(self._firsts) if self._firsts is not None else script_firsts()
+            if self.probes == "all":
+                self.probe_taps = probe_all(firsts)
+            self._sequence = spu.Sequence(firsts, self.n_threads)
+        return self._sequence
+
+    @property
+    def url(self):
+        if self.monitor is not None:
+            return self.monitor.url
+        return f"http://{self.options.get('host', '127.0.0.1')}:{self.options.get('port', 8050)}"
+
+    # --- running ---------------------------------------------------------------------------------
+
+    def start(self, n=1, sleep=0.0, each=None, loop=True, debug=None):
+        """Build, serve the pages and, with ``loop``, run the sequence in a thread: ``n`` frames per batch,
+        ``sleep`` seconds between batches, ``each()`` called after every batch (on the loop thread). The pages
+        pause, stop, reset and step it. Without ``loop`` the script runs it: ``while pulse.run_control.gate():
+        pulse.run_control.exec(pulse.sequence, n)``. ``debug`` (default: one thread) enables step by step."""
+        if self.monitor is not None:
+            raise RuntimeError("already started")
+        seq = self.build()
+        self.monitor = SequenceMonitor(seq, **self.options)
+        for name, args, kwargs in self._pending:
+            getattr(self.monitor, name)(*args, **kwargs)
+        self._pending.clear()
+        if debug is None:
+            debug = self.n_threads == 1 and len(seq.get_tasks_per_threads()) == 1
+        self.run_control = self.monitor.add_run_control(debug=debug)
+        self.monitor.start()
+        if self.probe_taps:
+            print(f"spulse: {len(self.probe_taps)} probes (idle until observed; their cost is shown in the graph)", flush=True)
+        if loop:
+            self._finished.clear()
+            self._worker = threading.Thread(target=self._loop, args=(n, sleep, each), name="SPUlse-loop", daemon=True)
+            self._worker.start()
+        if self.browser or (self.browser is None and _auto_browser()):
+            threading.Thread(target=webbrowser.open, args=(self.monitor.url + "/",), daemon=True).start()
+        return self
+
+    def _loop(self, n, sleep, each):
+        run, seq = self.run_control, self._sequence
+        try:
+            while run.gate():
+                run.exec(seq, n)
+                if each is not None:
+                    each()
+                if seq.is_done():
+                    run.stop()
+                    print("spulse: the sequence is done; the page stays up (Ctrl-C to quit)", flush=True)
+                    break
+                if sleep:
+                    time.sleep(sleep)
+        except Exception as e:
+            self.error = e
+            traceback.print_exc()
+            print("spulse: the loop stopped on this error; the page stays up (Ctrl-C to quit)", flush=True)
+            try:
+                run.stop()
+            except Exception:
+                pass
+        finally:
+            self._finished.set()
+
+    def wait(self, keep_serving=True):
+        """Block until Ctrl-C. With ``keep_serving=False``, return as soon as the loop ends (stopped from the
+        page, sequence done or an error)."""
+        try:
+            while True:
+                if not keep_serving and (self._worker is None or self._finished.is_set()):
+                    return
+                time.sleep(0.2)
+        except KeyboardInterrupt:
+            print()
+
+    def stop(self, show_stats=False):
+        """Stop the loop, the server and the sampler. ``show_stats`` prints the statistics of the tasks."""
+        if self.run_control is not None and self.run_control.state_name != "stopped":
+            self.run_control.stop()
+        if self._worker is not None:
+            self._worker.join()
+            self._worker = None
+        if self.monitor is not None:
+            self.monitor.stop()
+        if show_stats and self._sequence is not None:
+            self._sequence.show_stats(True)
+
+    def run(self, n=1, sleep=0.0, each=None, keep_serving=True, show_stats=False, debug=None):
+        """``start``, ``wait``, then ``stop``: the whole life of the script in one call. The page stays up after
+        the end of the sequence until Ctrl-C (``keep_serving=False`` returns at once)."""
+        self.start(n=n, sleep=sleep, each=each, debug=debug)
+        try:
+            self.wait(keep_serving)
+        finally:
+            self.stop(show_stats=show_stats)
+        if self.error is not None:
+            raise self.error
+        return self
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, *exc):
+        self.stop()
+
+    def __getattr__(self, name):  # layout_info, taps, set_control... of the monitor, once started
+        monitor = self.__dict__.get("monitor")
+        if monitor is not None and not name.startswith("_"):
+            return getattr(monitor, name)
+        raise AttributeError(name)

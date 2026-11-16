@@ -161,7 +161,7 @@ def auto_layout(sources, title="SPUlse", cols=12):
     # row(s) of cards, packed left to right
     cards = []
     if "control:sequence" in by_id:
-        cards.append(add("sequence-control", 4, 2, id="run"))
+        cards.append(add("sequence-control", 6 if "state:debug" in by_id else 4, 2, id="run"))  # room for the step bar
     for s in sources:
         if s["type"] == "scalar":
             gauge = "min" in s and "max" in s
@@ -190,7 +190,8 @@ def auto_layout(sources, title="SPUlse", cols=12):
         t["x"], t["y"] = 7, y
         y += 12
 
-    taps = [s for s in sources if s["type"] in ("vector", "complex_vector") and s["id"].startswith("tap:")]
+    # declared taps get a view; the probes put everywhere by probes="all" are observed from the graph
+    taps = [s for s in sources if s["type"] in ("vector", "complex_vector") and s["id"].startswith("tap:") and not s.get("auto")]
     for i, s in enumerate(taps):
         view = "periodogram" if s["type"] == "complex_vector" else "iq-time"
         e = add(view, 6, 7, s["id"], title=s.get("name") or s["id"])

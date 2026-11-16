@@ -46,6 +46,24 @@ monitor = spulse.SequenceMonitor(seq)       # publie les taps de la séquence : 
 
 Côté Python, rien à faire : le Monitor renseigne le graphe (`probes` dans `/api/graph` : tâche et socket observées, tâche du tap).
 
+## Des sondes partout : `probes="all"`
+
+```python
+pulse = spulse.SPUlse(probes="all")   # avant la construction de la séquence : SPUlse la construit
+pulse.run(n=100)
+```
+SPUlse pose une **sonde inactive sur chaque socket de sortie** atteignable depuis les tâches de départ : on n'a plus à prévoir ce qu'on observera, chaque socket du graphe s'ouvre d'un clic. Les sondes automatiques sont plus discrètes dans le graphe (plus petites, pâles) jusqu'à ce qu'on les survole ou les observe.
+
+- **Coût** : une sonde inactive ne fait que compter les trames (un codelet Python par trame, avec le GIL). Le graphe affiche en permanence le total, « N probes · +x / frame » : la somme des durées moyennes des tâches de sonde, ce que les sondes coûtent à la séquence. Mesure à refaire sur votre chaîne : `scripts/measure_probes.py` (voir plus bas).
+- **Pas de sonde** sur : les sockets déjà observées par un tap déclaré (le tap suffit, avec sa lecture I/Q éventuelle), les modules à `n_frames != 1`, les `Switcher` (flot de contrôle), les taps eux-mêmes, et les tâches reliées seulement par un lien de contrôle (`Task.bind`), que le parcours des données ne voit pas.
+- **Noms** : `<module>.<tâche>.<socket>` (caractères hors `[A-Za-z0-9_.-]` remplacés par `_`), donc sources `tap:<module>.<tâche>.<socket>`.
+- **Lecture** : une sonde automatique est un `vector` (valeurs réelles). Pour lire une socket en I/Q (constellation), déclarer un tap avec `complex=True`, ou passer par l'inspecteur du mode debug, qui sait lire des paires I/Q.
+- `probes="all"` demande que SPUlse construise la séquence (pas de `SPUlse(sequence)`). Fonction sous-jacente : `spulse.probe_all(firsts)`.
+
+## Épingler une sonde dans la page
+
+Le bouton **Pin** d'un panneau de sonde ajoute à la page un widget qui montre cette sonde avec la vue choisie (temps, spectre, waterfall…), en bas de la page. **Save layout** (engrenage d'un widget) le garde ; la ligne d'état signale les changements non enregistrés par un point (« layout page.json • »).
+
 ## Coût pour la séquence
 
 Mesuré avec [scripts/measure_refresh.py](../../scripts/measure_refresh.py) : `examples/signals.py --fast` (deux sources Python, deux taps, la boucle tourne à pleine vitesse), débit lu sur le compteur d'appels d'une tâche, cinq tours en alternance.

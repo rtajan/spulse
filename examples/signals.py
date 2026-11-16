@@ -9,9 +9,6 @@ Les sources sont des modules Python (une tâche, un codelet) : ce sont des gén�
 pas des modules de production.
 """
 import argparse
-import threading
-import time
-
 import numpy as np
 import streampu as spu
 import spulse
@@ -21,6 +18,7 @@ parser.add_argument("--port", type=int, default=8050)
 parser.add_argument("--layout", default=None, help="layout : chemin ou nom (ex. signal, debug) ; défaut : signals.layout.json s'il existe, sinon automatique")
 parser.add_argument("--fast", action="store_true", help="boucle à pleine vitesse, sans pause (pour mesurer le débit)")
 parser.add_argument("--double-tap", action="store_true", help="un second tap sur la socket de la sinusoïde (deux sondes sur le même point)")
+parser.add_argument("--probes", action="store_true", help="une sonde inactive sur chaque socket de sortie (observable d'un clic dans le graphe)")
 parser.add_argument("--no-ws", action="store_true", help="désactive le WebSocket (les pages interrogent en HTTP)")
 args = parser.parse_args()
 
@@ -59,40 +57,17 @@ def qpsk_frame(start):
     return (symbols + noise) * np.exp(1j * 0.15)
 
 
+pulse = spulse.SPUlse(port=args.port, layout=args.layout, ws_port=False if args.no_ws else None,
+                      probes="all" if args.probes else None)
 tone = python_source("Tone source", tone_frame)
 qpsk = python_source("QPSK source", qpsk_frame)
-tap_tone = spulse.tap(tone, "tone", every=5, max_elmts=2 * N, complex=True)
-tap_qpsk = spulse.tap(qpsk, "qpsk", every=5, max_elmts=2 * N, complex=True)
-tap_wide = spulse.tap(tone, "tone_wide", every=2, max_elmts=2 * N, complex=True) if args.double_tap else None
+pulse.tap(tone, "tone", every=5, max_elmts=2 * N, complex=True)
+pulse.tap(qpsk, "qpsk", every=5, max_elmts=2 * N, complex=True)
+if args.double_tap:
+    pulse.tap(tone, "tone_wide", every=2, max_elmts=2 * N, complex=True)
 spu.sink_no(2 * N, spu.float32).send(tone, auto_exec=False)
 spu.sink_no(2 * N, spu.float32).send(qpsk, auto_exec=False)
 
-seq = spu.Sequence(spu._context_manager._opened_contexts[0]._firsts, 1)
-# the monitor turns the statistics of the tasks on, and publishes the taps of the sequence: no add_tap
-
-monitor = spulse.SequenceMonitor(seq, period=1.0, port=args.port, layout=args.layout,
-                                 ws_port=False if args.no_ws else None)
-run = monitor.add_run_control()
-monitor.start()
-
-
-def loop():
-    while run.gate():
-        if args.fast:
-            run.exec(seq, 200)             # as fast as the sequence goes: what a throughput measure needs
-        else:
-            run.exec(seq, 20)              # exec_n_times when running, one step at a time when a page steps (debug mode)
-            time.sleep(0.02)               # about 1000 frames per second: a frame is read by the pages 20 times a second at most
-
-
-worker = threading.Thread(target=loop)
-worker.start()
-try:
-    while True:
-        time.sleep(0.5)
-except KeyboardInterrupt:
-    pass
-finally:
-    run.stop()
-    worker.join()
-    monitor.stop()
+# SPUlse builds the sequence, serves the pages and runs the loop (pause, stop, step by step from the page; Ctrl-C quits).
+# --fast: as fast as the sequence goes, what a throughput measure needs. Otherwise about 1000 frames per second.
+pulse.run(n=200, sleep=0) if args.fast else pulse.run(n=20, sleep=0.02)

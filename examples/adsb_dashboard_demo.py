@@ -15,7 +15,6 @@ app/adsb_radio.py, c'est pourquoi le même layout sert avec la vraie radio.
 """
 import argparse
 import math
-import threading
 import time
 
 import numpy as np
@@ -61,44 +60,27 @@ for i in range(F2):
     Denom.append(ydenom)
 frame_sync.synchronize(*Y, *Num, *Denom)
 
-seq = spu.Sequence(spu._context_manager._opened_contexts[0]._firsts, 1)
-
 # --- la radio, simulée --------------------------------------------------------------------------
 sim = {"gain": 40.0, "t0": time.time(), "detected": 0, "crc_ok": 0}
 
 
-def loop():
-    while run.gate():          # pause, stop, reset of the statistics and the step requests of the pages
-        run.exec(seq, 10)      # exec_n_times(10), or the step a page asked for (debug mode)
-        sim["detected"] += 3
-        sim["crc_ok"] += 2
-        time.sleep(0.01)
+def simulate():  # after every batch, on the loop thread
+    sim["detected"] += 3
+    sim["crc_ok"] += 2
 
 
 # --- les mêmes déclarations que app/adsb_radio.py ------------------------------------------------
-monitor = spulse.SequenceMonitor(seq, period=1.0, port=args.port, layout=args.layout or "adsb_dashboard")  # layouts/adsb_dashboard.json
-monitor.add_rate("detected", lambda: sim["detected"], label="Detected frames (simulated)")
-monitor.add_rate("crc_ok", lambda: sim["crc_ok"], label="CRC OK frames (simulated)")
-monitor.add_control("gain", sim["gain"], 0, 76, step=0.5, label="RX gain", unit="dB",
-                    hint="simulated: no radio", on_change=lambda v: sim.__setitem__("gain", v))
-monitor.add_control("threshold", 0.3, 0.0, 1.0, step=0.01, label="Detection threshold",
-                    on_change=lambda v: setattr(frame_sync, "threshold", v))
-monitor.add_control("F", F, 2, 20, step=2, label="F", unit="samples / symbol", live=False,
-                    hint="simulated: would restart the receiver", on_change=lambda v: None)
+pulse = spulse.SPUlse(port=args.port, layout=args.layout or "adsb_dashboard")  # layouts/adsb_dashboard.json
+pulse.add_rate("detected", lambda: sim["detected"], label="Detected frames (simulated)")
+pulse.add_rate("crc_ok", lambda: sim["crc_ok"], label="CRC OK frames (simulated)")
+pulse.add_control("gain", sim["gain"], 0, 76, step=0.5, label="RX gain", unit="dB",
+                  hint="simulated: no radio", on_change=lambda v: sim.__setitem__("gain", v))
+pulse.add_control("threshold", 0.3, 0.0, 1.0, step=0.01, label="Detection threshold",
+                  on_change=lambda v: setattr(frame_sync, "threshold", v))
+pulse.add_control("F", F, 2, 20, step=2, label="F", unit="samples / symbol", live=False,
+                  hint="simulated: would restart the receiver", on_change=lambda v: None)
 # the FIFO of the threaded radio is declared by SPUlse itself (scalar:fifo.radio_usrp); simulated here
-monitor.add_scalar("fifo.radio_usrp", lambda: 8 + 7 * math.sin((time.time() - sim["t0"]) / 4), label="Radio_USRP FIFO (simulated)",
-                   unit="frames", min=0, max=64)
-run = monitor.add_run_control()   # pause, stop and step by step: possible here because this script owns the loop above
-monitor.start()
-
-worker = threading.Thread(target=loop)
-worker.start()
-try:
-    while worker.is_alive():
-        time.sleep(0.5)
-except KeyboardInterrupt:
-    pass
-finally:
-    run.stop()
-    worker.join()
-    monitor.stop()
+pulse.add_scalar("fifo.radio_usrp", lambda: 8 + 7 * math.sin((time.time() - sim["t0"]) / 4), label="Radio_USRP FIFO (simulated)",
+                 unit="frames", min=0, max=64)
+# SPUlse builds the sequence, serves the pages and runs it (pause, stop and step by step from the page; Ctrl-C quits)
+pulse.run(n=10, sleep=0.01, each=simulate)

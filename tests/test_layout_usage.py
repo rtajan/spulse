@@ -25,6 +25,7 @@ SOURCES = [
     {"id": "control:go", "type": "control", "momentary": True, "min": 0, "max": 1, "step": 1},
     {"id": "control:on", "type": "control", "min": 0, "max": 1, "step": 1},
     {"id": "tap:iq", "type": "complex_vector", "name": "iq"}, {"id": "tap:x", "type": "vector", "name": "x"},
+    {"id": "tap:auto.probe", "type": "vector", "name": "auto.probe", "auto": True},
 ]
 
 
@@ -61,6 +62,7 @@ def test_auto_layout_shows_every_declared_source_and_is_valid():
     assert by_source["control:go"] == "button"          # momentary: an action
     assert by_source["control:on"] == "toggle"          # 0 or 1
     assert by_source["tap:iq"] == "periodogram" and by_source["tap:x"] == "iq-time"
+    assert "tap:auto.probe" not in by_source               # probes="all" ones are observed from the graph
     types = [w["type"] for w in layout["widgets"]]
     assert {"sequence-control", "graph", "top", "debug-inspector"} <= set(types)
     # the controls of SPUlse itself have their own widgets

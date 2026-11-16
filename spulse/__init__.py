@@ -1,6 +1,7 @@
 from .dot_parser import parse_sequence_dot
 from .monitor import SequenceMonitor
+from .pulse import SPUlse
 from .sources import SourceRegistry
 from .layout import check_layout, load_layout
-from .tap import Tap, TapBuffer
+from .tap import Tap, TapBuffer, probe_all
 tap = Tap  # spulse.tap(socket, name, ...) reads like the plan's API

@@ -69,6 +69,10 @@ Le bouton **Save layout** du panneau d'engrenage écrit la page telle qu'elle es
 
 Enregistrer n'est possible que depuis une page ouverte sur la même machine (`127.0.0.1`) et quand le layout vient d'un fichier (pas d'un dict). API : `POST /api/layout`, voir [API HTTP](api-http.md).
 
+## La ligne d'état
+
+En bas de la page, une ligne rappelle : la liaison avec le serveur (« live » en WebSocket, ou en rouge « polling » quand le WebSocket est inaccessible : la page interroge alors une fois par seconde et les signaux ne sont pas fluides), l'état de la séquence, le fichier de layout, suivi d'un point quand la page a des changements non enregistrés, et « ? keyboard » quand la page a un contrôle de séquence.
+
 ## Modifier le fichier pendant que la page tourne
 
 Le serveur regarde le fichier à chaque période d'échantillonnage. Quand il change, il le relit, et la page reconstruit ses widgets d'elle-même (« Layout reloaded », en bas de la page) : pas besoin de relancer le script. Un fichier invalide (JSON cassé, chevauchement…) n'est pas pris : la page garde le layout précédent et affiche l'erreur en rouge jusqu'à ce que le fichier soit corrigé. `?theme=light` ou `?theme=dark` force le thème. Pour un widget fautif, l'erreur s'affiche dans son cadre en rouge ; si le serveur redémarre, la page se recharge seule.

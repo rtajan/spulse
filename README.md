@@ -9,16 +9,18 @@ python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # StreamPU doit 
 .venv/bin/python examples/monitor_streampu.py                     # puis ouvrir http://127.0.0.1:8050/
 ```
 
-Dans votre script, autour d'une séquence déjà construite :
+Dans votre script, une fois les modules créés et reliés :
 
 ```python
 import spulse
-monitor = spulse.SequenceMonitor(seq)                       # stats des tâches activées, page générée
-monitor.add_control("gain", 40, 0, 60, unit="dB", on_change=set_gain)
-monitor.start()                                             # http://127.0.0.1:8050/
+pulse = spulse.SPUlse()                                # construit la séquence à partir des tâches du script
+pulse.add_control("gain", 40, 0, 60, unit="dB", on_change=set_gain)
+pulse.run(n=100)                                       # http://127.0.0.1:8050/ ; Ctrl-C pour quitter
 ```
 
-Réglez les widgets avec leur engrenage, puis **Save layout** : la page est enregistrée dans `<script>.layout.json`, reprise au lancement suivant et rechargée dès que vous modifiez le fichier.
+La page est générée à partir de ce que vous déclarez. Elle met en pause et exécute pas à pas (Espace, →), et, avec `SPUlse(probes="all")`, chaque socket du graphe s'observe d'un clic (coût affiché dans le graphe). Réglez les widgets avec leur engrenage, épinglez une sonde (« Pin »), puis **Save layout** : la page est enregistrée dans `<script>.layout.json`, reprise au lancement suivant et rechargée dès que vous modifiez le fichier.
+
+Pour une séquence déjà construite et une boucle à vous : `spulse.SequenceMonitor(seq)`, voir [démarrage](docs/guide/demarrage.md).
 
 ## Aller plus loin
 

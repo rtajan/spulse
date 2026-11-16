@@ -224,7 +224,7 @@ PROBES = """
   probes()[1].dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
   await wait(1500);
   out.keyboard = [document.querySelectorAll('.sp-probe-panel').length, (await taps()).qpsk];
-  document.querySelector('.sp-probe-panel button').click();                    // the cross
+  document.querySelector('.sp-probe-panel button.close').click();              // the cross
   await wait(300);
   out.dockHidden = getComputedStyle(document.querySelector('.sp-graph-dock')).display === 'none';
 
@@ -236,9 +236,9 @@ PROBES = """
   out.dock = [panels.length, d.left >= main.right - 1, r1.top >= r0.bottom - 1,   // right of the graph, one under the other
               [...document.querySelectorAll('spulse-graph .probe')].every(p => p.classList.contains('on'))];
   out.graphStillDrawn = document.querySelectorAll('spulse-graph g.node').length;
-  panels[0].querySelector('button').click();
+  panels[0].querySelector('button.close').click();
   await wait(300);
-  panels[1].querySelector('button').click();
+  panels[1].querySelector('button.close').click();
   await wait(300);
   out.dockGone = getComputedStyle(dock).display === 'none' && !dock.children.length;
   out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);

@@ -81,7 +81,7 @@ def created_taps():
 
 
 class Tap:
-    def __init__(self, socket, name, every=1, max_elmts=4096, complex=False, fps=20):
+    def __init__(self, socket, name, every=1, max_elmts=4096, complex=False, fps=20, auto=False):
         """Insert a tap on ``socket`` (an output socket of a task).
 
         ``every``: capture one frame out of ``every``. ``max_elmts``: elements kept per frame (for
@@ -100,6 +100,7 @@ class Tap:
         if complex and socket.n_elmts % 2:
             raise ValueError("a complex tap needs an even number of elements (I and Q interleaved)")
         self.name = name
+        self.auto = bool(auto)  # placed by probes="all": drawn dimmer in the graph until observed
         self.id = f"tap:{name}"
         self.kind = frames.COMPLEX_VECTOR if complex else frames.VECTOR
         self.every = every
@@ -110,6 +111,7 @@ class Tap:
         if complex:
             self.max_elmts -= self.max_elmts % 2
         self.enabled = False
+        self._last_copy = 0.0  # time of the last copy: a probe copies no faster than the pages are fed
         self.calls = 0        # frames that went through the tap
         self.captured = 0     # frames copied
         self.buffer = TapBuffer(self.max_elmts)
@@ -131,14 +133,18 @@ class Tap:
 
     def describe(self):
         return {"name": self.name, "every": self.every, "fps": self.fps, "dtype": self.dtype,
-                "elmts": self.max_elmts, "frame_elmts": self.elmts}
+                "elmts": self.max_elmts, "frame_elmts": self.elmts, "auto": self.auto}
 
     def _codelet(self, module, task, frame_id):
         # runs on the thread of the sequence, for every frame: keep it as short as possible
         self.calls += 1
         if self.enabled and (self.calls - 1) % self.every == 0:
+            now = time.time()
+            if self.auto and now - self._last_copy < 1.0 / self.fps:  # probes="all": copy at the rate of the pages
+                return 0
+            self._last_copy = now
             flat = np.array(task.sockets[0], copy=False).reshape(-1)
-            self.buffer.write(flat, self.calls - 1, time.time())
+            self.buffer.write(flat, self.calls - 1, now)
             self.captured += 1
         return 0
 
@@ -181,3 +187,97 @@ class TapPump(threading.Thread):
         self._stop_event.set()
         if self.is_alive():
             self.join(timeout=2)
+
+
+# --- probes on every socket ------------------------------------------------------------------------
+
+def _direction(socket):
+    return str(socket.direction).split(".")[-1].upper()
+
+
+def _script_tasks():
+    """Every task of the modules the script created (StreamPU records them in its main context)."""
+    import streampu as spu
+
+    try:
+        modules = list(spu._context_manager._opened_contexts[0]._mdl_stack)
+    except AttributeError:
+        return []
+    tasks, seen = [], set()
+    for mdl in modules:
+        for tsk in mdl.tasks:
+            if id(tsk) not in seen:
+                seen.add(id(tsk))
+                tasks.append(tsk)
+    return tasks
+
+
+def tasks_from(firsts, candidates=None):
+    """The tasks fed, directly or not, by ``firsts``: ``firsts`` first, then each task as soon as one of its input
+    or forward sockets is bound to a task already found.
+
+    Only what the Python layer of StreamPU itself uses: ``task.inputs``, ``task.forwards`` and
+    ``Socket.get_bound_socket()``. ``Socket.get_bound_sockets()`` (the other direction) is not safe: in
+    StreamPU 1.0.3 the list it returns frees its sockets a second time when Python drops it (abort,
+    "pointer being freed was not allocated"). ``candidates``: the tasks to look among (default: every task of
+    the script). Tasks only bound by control (``Task.bind``) are missed.
+    """
+    candidates = _script_tasks() if candidates is None else list(candidates)
+    order = list(firsts)
+    reached = {id(t) for t in order}
+    changed = True
+    while changed:
+        changed = False
+        for tsk in candidates:
+            if id(tsk) in reached:
+                continue
+            for sckt in list(tsk.inputs) + list(tsk.forwards):
+                try:
+                    src = sckt.get_bound_socket().task
+                except Exception:  # not bound
+                    continue
+                if id(src) in reached:
+                    reached.add(id(tsk))
+                    order.append(tsk)
+                    changed = True
+                    break
+    return order
+
+
+def _probe_name(tsk, sckt, used):
+    raw = f"{tsk.module.name}.{tsk.name}.{sckt.name}"
+    name = re.sub(r"[^A-Za-z0-9_.-]+", "_", raw).strip("_.") or "probe"
+    base, k = name, 2
+    while name in used:
+        name, k = f"{base}-{k}", k + 1
+    used.add(name)
+    return name
+
+
+def probe_all(firsts, every=1, max_elmts=4096, fps=20, skip=None):
+    """Put an idle tap on every output socket reachable from ``firsts`` and return the taps.
+
+    Must run before the sequence is built. An idle tap only counts frames (about 0.2 us per frame, with
+    the GIL); it copies while a page observes it. Skipped: the sockets a tap already observes, the ``status`` sockets (return code of a task), modules with ``n_frames != 1``, the switchers
+    (control flow), the taps themselves, and the tasks for which ``skip(task)`` is true.
+    """
+    used = {t.name for t in created_taps()}
+    # sockets a declared tap already observes: no second probe on them
+    observed = {(id(t.source_task), t.source_socket) for t in created_taps()}
+    taps = []
+    for tsk in tasks_from(firsts):
+        mdl = tsk.module
+        if getattr(mdl, "n_frames", 1) != 1 or type(mdl).__name__ == "Switcher":
+            continue
+        if any(t.module is mdl for t in created_taps()) or (skip is not None and skip(tsk)):
+            continue
+        for sckt in tsk.sockets:
+            if _direction(sckt) != "OUT" or sckt.name == "status" or sckt.n_elmts < 1:  # status: the return code of the task
+                continue
+            if (id(tsk), sckt.name) in observed:
+                continue
+            try:
+                taps.append(Tap(sckt, _probe_name(tsk, sckt, used), every=every, max_elmts=max_elmts, fps=fps, auto=True))
+            except Exception as e:  # a socket a tap cannot read: leave it
+                print(f"spulse: no probe on {tsk.module.name}.{tsk.name}.{sckt.name}: {e}")
+    return taps

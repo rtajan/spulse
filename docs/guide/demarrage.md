@@ -10,7 +10,42 @@ python3.13 -m venv .venv
 StreamPU n'est pas sur PyPI : il doit être installé dans le même environnement, ou rendu visible avec `STREAMPU_SITE=<site-packages d'un environnement qui l'a> scripts/setup-env.sh` (crée aussi `.venv`).
 Dépendance : `websockets` (installée avec le paquet). Sans elle, le Monitor fonctionne en HTTP seul. StreamPU doit être installé dans le même environnement.
 
-## Lancer le Monitor
+## Le plus simple : `SPUlse`
+
+`SPUlse` construit la séquence à partir des tâches du script, sert les pages et exécute la boucle :
+
+```python
+import streampu as spu
+import spulse
+
+# ... créer les modules et les relier, comme d'habitude (sans construire la Sequence) ...
+pulse = spulse.SPUlse(layout="mon_layout")            # layout facultatif : page générée sinon
+pulse.tap(y, "iq", complex=True)                      # observer une socket (avant run)
+pulse.add_control("gain", 40, 0, 60, unit="dB", on_change=set_gain)
+pulse.run(n=100, sleep=0.01)                          # 100 trames par lot ; Ctrl-C pour quitter
+```
+
+La page (`http://127.0.0.1:8050/`, ouverte toute seule depuis un terminal de la machine) met en pause, arrête, remet à zéro et exécute **pas à pas** : SPUlse possède la boucle, le pas à pas marche sans rien écrire. La page reste en ligne après la fin de la séquence ou un arrêt, jusqu'à Ctrl-C.
+
+| Paramètre | Rôle |
+| --- | --- |
+| `SPUlse(sequence)` | une `spu.Sequence` déjà construite (sinon SPUlse la construit) |
+| `firsts=[...]`, `n_threads=1` | tâches de départ (défaut : celles du script) et nombre de threads ; le pas à pas demande un seul thread |
+| `probes="all"` | une sonde inactive sur chaque socket de sortie : tout le graphe s'observe d'un clic (voir [taps](taps.md#des-sondes-partout--probesall)) |
+| `browser` | ouvrir la page au démarrage (défaut : depuis un terminal de cette machine, pas sous SSH) |
+| autres | ceux de `SequenceMonitor` : `layout`, `port`, `period`, `host`, `ws_port`... |
+
+| Méthode | Rôle |
+| --- | --- |
+| `run(n=1, sleep=0, each=None, keep_serving=True, show_stats=False)` | tout en un : démarrer, attendre Ctrl-C, arrêter. `each()` est appelé après chaque lot, sur le thread de la boucle |
+| `start(...)` / `wait()` / `stop()` | les mêmes étapes séparées ; `start(loop=False)` laisse la boucle au script : `while pulse.run_control.gate(): pulse.run_control.exec(pulse.sequence, n)` |
+| `add_control`, `add_rate`, `add_scalar`, `tap` | comme ci-dessous, déclarables avant ou après `start` (sauf `tap` : avant) |
+
+Une fois démarré, `pulse.monitor` est le `SequenceMonitor`, et ses méthodes s'appellent aussi sur `pulse` (`pulse.set_control(...)`, `pulse.layout_info()`).
+
+## Lancer le Monitor (séquence et boucle à vous)
+
+Pour une séquence construite ailleurs et une boucle écrite à la main (comme `SequenceRunner` de l'ADSB) :
 
 ```python
 import spulse

@@ -15,6 +15,8 @@ const CSS = `
 .sp-probe-panel header .sub{color:var(--sp-muted);font-weight:400}
 .sp-probe-panel select,.sp-probe-panel button{font:inherit;padding:2px 6px;border-radius:6px;border:1px solid var(--sp-line);background:var(--sp-panel-2);color:var(--sp-text)}
 .sp-probe-panel button{cursor:pointer;border:0;background:transparent;font-size:16px;line-height:1;padding:0 4px}
+.sp-probe-panel button.pin{font-size:11px;font-weight:600;padding:2px 6px;border:1px solid var(--sp-line);border-radius:6px;color:var(--sp-muted)}
+.sp-probe-panel button.pin:hover{color:var(--sp-text);border-color:var(--sp-accent)}
 .sp-probe-panel .view{flex:1;min-height:0;position:relative;display:flex}
 .sp-probe-panel .view > .spulse-widget{flex:1;border:0;border-radius:0}
 .sp-probe-panel .view .sp-gear{display:none}
@@ -76,10 +78,17 @@ export class ProbePanel {
       this.select.appendChild(o);
     }
     this.select.addEventListener("change", () => { this.type = this.select.value; this.show(); });
+    // Pin: the page gets a widget showing this probe with this viewer (engine.js listens to "spulse-pin")
+    const pin = document.createElement("button");
+    pin.type = "button"; pin.className = "pin"; pin.textContent = "Pin";
+    pin.title = "Add this view to the page (then Save layout to keep it)";
+    pin.setAttribute("aria-label", `Pin ${probe.name} to the page`);
+    pin.addEventListener("click", () => this.el.dispatchEvent(new CustomEvent("spulse-pin", { bubbles: true,
+      detail: { type: this.type, source: probe.id, title: probe.name } })));
     const close = document.createElement("button");
-    close.type = "button"; close.textContent = "×"; close.title = "Stop observing"; close.setAttribute("aria-label", `Stop observing ${probe.name}`);
+    close.type = "button"; close.className = "close"; close.textContent = "×"; close.title = "Stop observing"; close.setAttribute("aria-label", `Stop observing ${probe.name}`);
     close.addEventListener("click", () => this.close());
-    head.append(title, this.select, close);
+    head.append(title, this.select, pin, close);
     this.view = document.createElement("div");
     this.view.className = "view";
     this.el.append(head, this.view);

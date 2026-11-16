@@ -3,9 +3,6 @@
 Run it, then open http://127.0.0.1:8050/ (also /graph and /top).
 Ctrl+C to stop.
 """
-import threading
-import time
-
 import streampu as spu
 import adsb  # only for the toy modules (CRC, modem)
 import spulse
@@ -36,28 +33,6 @@ crc_rx.check(y_hat)
 sw0, sw1 = sw.commute(y_hat, spu.int8(crc_rx.check.status == 0), auto_exec=False)
 sink.send(sw1, auto_exec=False)
 
-seq = spu.Sequence(spu._context_manager._opened_contexts[0]._firsts, 1)
-
-stop = threading.Event()
-
-def run():
-    while not stop.is_set():
-        seq.exec_n_times(1000)
-        time.sleep(0.01)  # leave some idle time so the load meter moves
-
-monitor = spulse.SequenceMonitor(seq, period=1.0, port=8050)
-monitor.start()
-worker = threading.Thread(target=run)
-worker.start()
-
-try:
-    while worker.is_alive():
-        time.sleep(0.5)
-except KeyboardInterrupt:
-    pass
-finally:
-    stop.set()
-    worker.join()
-    monitor.stop()
-
-seq.show_stats(True)
+# SPUlse builds the sequence from the tasks above, serves the pages and runs it: 1000 frames per batch, with some
+# idle time so the load meter moves. Ctrl-C quits and prints the statistics.
+spulse.SPUlse().run(n=1000, sleep=0.01, show_stats=True)

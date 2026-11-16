@@ -26,8 +26,25 @@ class FakeTask:
 
 
 class FakeSequence:
-    def __init__(self, n_tasks=2):
+    def __init__(self, n_tasks=2, frames=None):
         self.tasks = [FakeTask(f"task{i}", FakeModule(f"Module{i}")) for i in range(n_tasks)]
+        self.frames = 0          # frames run
+        self.limit = frames      # is_done() once that many frames ran (None: never)
+        self.fail_at = None      # exec_n_times raises once that many frames ran
+        self.stats_shown = False
+
+    def exec_n_times(self, n):
+        if self.fail_at is not None and self.frames >= self.fail_at:
+            raise RuntimeError("codelet failed")
+        self.frames += n
+        for t in self.tasks:
+            t.n_calls += n
+
+    def exec_step(self):
+        return None
+
+    def show_stats(self, *args):
+        self.stats_shown = True
 
     def get_tasks_per_threads(self):
         return [self.tasks]
@@ -37,4 +54,4 @@ class FakeSequence:
             f.write("digraph Sequence {}\n")
 
     def is_done(self):
-        return False
+        return self.limit is not None and self.frames >= self.limit

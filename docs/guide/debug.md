@@ -4,7 +4,9 @@ Le mode debug fait avancer la séquence **une tâche, une trame ou N trames à l
 
 ## Dans votre script
 
-La boucle qui exécute la séquence appelle `run.exec(seq, n)` à la place de `seq.exec_n_times(n)` :
+**Avec `SPUlse`** (`pulse.run(...)`, voir [démarrage](demarrage.md)) : rien à faire, SPUlse possède la boucle.
+
+**Avec votre propre boucle**, elle appelle `run.exec(seq, n)` à la place de `seq.exec_n_times(n)` :
 
 ```python
 run = monitor.add_run_control()      # avant monitor.start()
@@ -27,8 +29,9 @@ Layout d'exemple : [examples/layouts/debug.json](../../examples/layouts/debug.js
    | **×N** | termine la trame en cours par des pas, puis exécute N trames à pleine vitesse (N dans le champ à côté), et se remet en pause |
    | ▶ | reprend la marche normale (la trame en cours est terminée d'abord) |
 
+   Au clavier : **Espace** met en pause ou reprend, **→** exécute la tâche suivante, **Maj+→** le reste de la trame, **N** lance N trames ; **?** affiche l'aide (aussi le bouton « ? » de la barre). Les raccourcis sont ignorés pendant la saisie dans un champ.
 3. **Lire la position** : le texte de la barre donne « frame n · next *tâche* · ran *tâche* », et le graphe marque la tâche qui s'est exécutée en dernier (contour plein, « ran ») et celle qui s'exécutera au prochain pas (pointillés, « next »). Un tap n'est pas une boîte du graphe : sa marque va sur la tâche qu'il observe.
-4. **Voir les données** avec le widget `debug-inspector` : choisir la tâche (par défaut celle qui vient de s'exécuter) et l'une de ses sockets (entrées et sorties), les lire comme des valeurs ou comme des paires I/Q entrelacées, et choisir l'affichage (tableau, signal temporel, spectre, waterfall, constellation). Pendant la marche normale les marques disparaissent et les boutons de pas se grisent.
+4. **Voir les données** avec le widget `debug-inspector` : **cliquer sur une tâche du graphe** (en pause) l'affiche dans l'inspecteur ; ou choisir la tâche dans sa liste (par défaut celle qui vient de s'exécuter) et l'une de ses sockets (entrées et sorties), les lire comme des valeurs ou comme des paires I/Q entrelacées, et choisir l'affichage (tableau, signal temporel, spectre, waterfall, constellation). Pendant la marche normale les marques disparaissent et les boutons de pas se grisent.
 
 ## Essai sur la chaîne ADSB
 
@@ -37,7 +40,7 @@ La chaîne de synchronisation de trames de l'ADSB (44 tâches, 17 boîtes dans l
 ```
 PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py --layout examples/layouts/adsb_debug.json
 ```
-puis `http://127.0.0.1:8050/dashboard`. La démonstration ([adsb_dashboard_demo.py](../../examples/adsb_dashboard_demo.py)) possède sa boucle, donc elle appelle `run.gate()` et `run.exec`. Les groupes de branches parallèles (« ×4 ») portent la marque de la tâche qu'ils contiennent ; l'inspecteur lit les sockets du filtre d'entrée, des retards, de l'énergie ou du synchroniseur (complexes entrelacés : choisir « I/Q pairs »). Sur 44 pas, la tâche annoncée « next » est chaque fois celle qui s'exécute.
+puis `http://127.0.0.1:8050/dashboard`. La démonstration ([adsb_dashboard_demo.py](../../examples/adsb_dashboard_demo.py)) passe par `SPUlse.run`, qui possède la boucle. Les groupes de branches parallèles (« ×4 ») portent la marque de la tâche qu'ils contiennent ; l'inspecteur lit les sockets du filtre d'entrée, des retards, de l'énergie ou du synchroniseur (complexes entrelacés : choisir « I/Q pairs »). Sur 44 pas, la tâche annoncée « next » est chaque fois celle qui s'exécute.
 
 **Avec la vraie radio** (`app/adsb_radio.py`) : pas encore possible. L'application exécute la séquence par `adsb.SequenceRunner`, dont la boucle appelle `sequence.exec()` jusqu'à la fin ; il faudrait que ce `SequenceRunner` (dépôt ADSB, non modifié par SPUlse) exécute par lots avec `run.gate()` et `run.exec`.
 

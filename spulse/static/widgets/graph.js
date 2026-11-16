@@ -29,7 +29,17 @@ export class GraphWidget extends SequenceView {
       onProbe: probe => this.toggleProbe(probe),
       isObserving: id => this.panels.has(id),
       debug: () => this._debug,   // where the step-by-step mode is: the graph marks the next and the last task
+      // paused: a click on a task shows its sockets in the inspector (the debug-inspector widget follows control:debug_task)
+      onTask: members => this.inspectTask(members),
     };
+  }
+
+  inspectTask(members) {
+    const d = this._debug;
+    if (!d || !d.paused || !members || !members.length) return;
+    if (!this.conn.sources.some(s => s.id === "control:debug_task")) return;
+    const id = members.includes(d.last) ? d.last : members[0];
+    this.conn.set("control:debug_task", id).catch(e => this.showError(e.message));
   }
 
   toggleProbe(probe) {

@@ -9,6 +9,7 @@ import { widgetClass } from "./widget.js";
 import { buildWidget } from "./build.js";
 import { gridPlacement } from "./logic.js";
 import { createInspector } from "./inspector.js";
+import { layoutToSave, pinnedEntry } from "./usage-logic.js";
 import "../widgets/builtin.js";
 
 const THEME_CSS = `
@@ -31,17 +32,7 @@ function injectTheme(theme) {
   if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
 }
 
-export { buildWidget };
-
-/** The layout as saved: the widgets as they are now on the page, without the ids the engine generated. */
-export function layoutToSave(layout, entries, generated) {
-  const widgets = [...entries.values()].map(e => {
-    if (!generated.has(e.id)) return e;
-    const { id, ...rest } = e;
-    return rest;
-  });
-  return { ...layout, widgets };
-}
+export { buildWidget, layoutToSave, pinnedEntry };
 
 /** Display the layout in `root`. Returns `{conn, entries, inspector, close}`.
  *
@@ -61,7 +52,9 @@ export async function mount(root, opts = {}) {
   let selected = null;
   const place = (entry, el) => { Object.assign(el.style, gridPlacement(entry)); el.classList.toggle("sp-selected", entry.id === selected); };
 
+  let dirty = false;   // changes made on the page and not saved
   function render() {
+    dirty = false;
     const grid = layout.grid || {};
     host.style.gridTemplateColumns = `repeat(${grid.cols || 12}, minmax(0, 1fr))`;
     host.style.gridAutoRows = `${grid.rowHeight || 40}px`;
@@ -84,6 +77,7 @@ export async function mount(root, opts = {}) {
 
   /** Put the edited entry of a widget on the page: the widget is built again from it. */
   function rebuild(entry) {
+    dirty = true; status.update();
     entries.set(entry.id, entry);
     const old = elements.get(entry.id);
     const el = buildWidget(conn, entry, conn.sources);
@@ -94,6 +88,7 @@ export async function mount(root, opts = {}) {
   }
 
   const toast = createToast();
+  const status = createStatusBar(conn, () => ({ info, dirty }));
 
   /** Write every change made on the page to the layout file. */
   async function save() {
@@ -104,6 +99,7 @@ export async function mount(root, opts = {}) {
     if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
     info = body;
     layout = next;
+    dirty = false; status.update();
     for (const [id, e] of entries) originals.set(id, e);
     toast.show(`Saved to ${body.path}`);
     return body;
@@ -127,18 +123,24 @@ export async function mount(root, opts = {}) {
     inspector.open(entry, cls.manifest, originals.get(entry.id));
   });
 
+  // A probe panel of the graph asks to become a widget of the page ("Pin").
+  host.addEventListener("spulse-pin", ev => {
+    const entry = pinnedEntry(entries.values(), (layout.grid || {}).cols || 12, ev.detail);
+    const el = buildWidget(conn, entry, conn.sources);
+    place(entry, el);
+    entries.set(entry.id, entry);
+    originals.set(entry.id, entry);
+    elements.set(entry.id, el);
+    host.appendChild(el);
+    dirty = true; status.update();
+    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    toast.show(info && info.writable ? `Pinned ${entry.title || entry.id}: Save layout (gear) to keep it` : `Pinned ${entry.title || entry.id}`);
+  });
+
   root.replaceChildren(host);
-  // The page works over HTTP polling when the WebSocket is not available (port taken, firewall...):
-  // slower and without live signals. Say so rather than look broken.
-  const chip = document.createElement("div");
-  chip.style.cssText = "position:fixed;right:10px;bottom:10px;padding:4px 10px;border-radius:999px;font:11px system-ui,sans-serif;" +
-    "background:var(--sp-panel);color:var(--sp-bad);border:1px solid var(--sp-bad);display:none;z-index:10";
-  chip.textContent = "WebSocket unavailable: polling once a second";
-  chip.setAttribute("role", "status");
-  document.body.appendChild(chip);
-  const showStatus = s => { chip.style.display = s === "http" ? "block" : "none"; };
-  conn.onStatus = showStatus;
-  showStatus(conn.status);
+  host.style.paddingBottom = "28px";  // room for the status bar
+  conn.onStatus = () => status.update();
+  status.update();
 
   // Follow the layout file: reload the widgets when it changed on disk, say so when it is broken.
   let lastError = info && info.error;
@@ -149,16 +151,53 @@ export async function mount(root, opts = {}) {
     lastError = next.error;
     if (next.version === info.version) { info = next; return; }
     info = next;
+    status.update();
     if (next.error) return;
     try { layout = await getJSON("/api/layout"); } catch { return; }
     inspector.close();
     render();
+    status.update();
     toast.show("Layout reloaded from " + (next.path || "the server"));
   }, opts.followPeriod || 1500);
 
   return { conn, entries, inspector, save, close: () => {
-    clearInterval(follow); root.replaceChildren(); chip.remove(); toast.remove(); inspector.destroy(); conn.close();
+    clearInterval(follow); root.replaceChildren(); status.remove(); toast.remove(); inspector.destroy(); conn.close();
   } };
+}
+
+/**
+ * The status line, at the bottom left: the link to the server (live over WebSocket, or polling over HTTP: slower and
+ * without live signals), the state of the sequence, and the layout file with a dot when the page has unsaved changes.
+ */
+function createStatusBar(conn, state) {
+  const bar = document.createElement("div");
+  bar.className = "sp-status";
+  bar.setAttribute("role", "status");
+  bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;display:flex;gap:14px;align-items:center;padding:4px 12px;z-index:10;" +
+    "font:11px system-ui,-apple-system,sans-serif;color:var(--sp-muted);background:var(--sp-panel);border-top:1px solid var(--sp-line)";
+  const item = () => { const s = document.createElement("span"); bar.appendChild(s); return s; };
+  const link = item(), seq = item(), file = item(), keys = item();
+  document.body.appendChild(bar);
+  const NAMES = { 0: "stopped", 1: "running", 2: "paused" };
+  let seqState;
+  const hasSeq = conn.sources.some(s => s.id === "control:sequence");
+  const unsub = hasSeq ? conn.subscribe("control:sequence", v => { seqState = v; update(); }) : null;
+  function update() {
+    const http = conn.status === "http";
+    link.textContent = http ? "● polling (WebSocket unavailable)" : "● live";
+    link.style.color = http ? "var(--sp-bad)" : "";
+    link.title = http ? "The WebSocket port is not reachable: the page polls once a second, signals are not live" : "Connected over WebSocket";
+    seq.textContent = hasSeq && seqState !== undefined ? "sequence " + (NAMES[seqState] || seqState) : "";
+    const { info, dirty } = state();
+    const name = info && info.path ? info.path.split(/[\\/]/).pop() : null;
+    file.textContent = name ? `layout ${name}${info.auto && !info.exists ? " (not saved yet)" : ""}${dirty ? " •" : ""}`
+      : (info && info.auto ? "automatic layout" : "");
+    file.title = dirty ? "Changes made on the page are not saved (gear → Save layout)" : (info && info.path) || "";
+    file.style.color = dirty ? "var(--sp-text)" : "";
+    keys.textContent = hasSeq ? "? keyboard" : "";
+    keys.style.marginLeft = "auto";
+  }
+  return { update, remove() { if (unsub) unsub(); bar.remove(); } };
 }
 
 function copyText(text) {
@@ -178,7 +217,7 @@ function copyText(text) {
 function createToast() {
   const el = document.createElement("div");
   el.setAttribute("role", "status");
-  el.style.cssText = "position:fixed;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(640px,90vw);padding:6px 14px;" +
+  el.style.cssText = "position:fixed;left:50%;bottom:36px;transform:translateX(-50%);max-width:min(640px,90vw);padding:6px 14px;" +
     "border-radius:10px;font:12px system-ui,sans-serif;background:var(--sp-panel);color:var(--sp-text);border:1px solid var(--sp-line);" +
     "box-shadow:0 4px 18px rgba(0,0,0,.18);z-index:30;display:none;word-break:break-word";
   document.body.appendChild(el);

@@ -10,9 +10,22 @@ HERE = Path(__file__).parent
 
 
 @pytest.mark.skipif(not Path(JSC).exists(), reason="jsc (JavaScriptCore) not available")
-@pytest.mark.parametrize("name", ["logic_test.mjs", "control_test.mjs", "inspector_test.mjs", "view_test.mjs"])
+@pytest.mark.parametrize("name", ["logic_test.mjs", "control_test.mjs", "inspector_test.mjs", "view_test.mjs", "usage_test.mjs"])
 def test_sdk_logic(name):
     r = subprocess.run([JSC, "-m", str(HERE / "js" / name)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "FAIL" not in r.stdout, r.stdout + r.stderr
+    assert "all passed" in r.stdout
+
+
+NODE = shutil.which("node")
+
+
+@pytest.mark.skipif(Path(JSC).exists() or not NODE, reason="run with jsc above, or node is not available")
+@pytest.mark.parametrize("name", ["logic_test.mjs", "inspector_test.mjs", "usage_test.mjs"])
+def test_sdk_logic_with_node(name):
+    """Same tests where JavaScriptCore is missing (Linux), with Node.js and print() mapped to console.log."""
+    url = (HERE / "js" / name).as_uri()
+    r = subprocess.run([NODE, "-e", f"globalThis.print = console.log; import({url!r})"], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "FAIL" not in r.stdout, r.stdout + r.stderr
     assert "all passed" in r.stdout
 

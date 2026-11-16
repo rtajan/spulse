@@ -110,6 +110,8 @@
 .spulse .probe.on circle.pb{fill:var(--accent);stroke:var(--accent)}
 .spulse .probe.on circle.pd{fill:#fff}
 .spulse .probe.on circle.pr{animation:spulse-pulse 1.6s ease-out infinite}
+.spulse .probe.auto:not(.on):not(:hover):not(:focus-visible){opacity:.4}
+.spulse .probe.auto circle.pb,.spulse .probe.auto circle.pr{r:5}
 @keyframes spulse-pulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}/* probes: end */
 /* debug: begin */.spulse .node.dbg-next rect.card{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 4}
 .spulse .node.dbg-last rect.card{stroke:var(--accent);stroke-width:2.5}
@@ -887,6 +889,9 @@
     bar.appendChild(status.node);
     const counts = el("span", { class: "pill" });
     bar.appendChild(counts);
+    /* probes: begin */const probePill = el("span", { class: "pill", title: "Probes of the graph and what they cost the sequence, per frame" });
+    probePill.style.display = "none";
+    bar.appendChild(probePill);/* probes: end */
     const ratePills = el("span", { class: "rates" });  // rates declared with SequenceMonitor.add_rate
     bar.appendChild(ratePills);
     bar.appendChild(el("span", { class: "spacer" }));
@@ -1243,7 +1248,10 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         ng.addEventListener("pointerenter", evt => { if (selected == null) highlight(n.key); showTip(n, evt); });
         ng.addEventListener("pointermove", moveTip);
         ng.addEventListener("pointerleave", () => { tip.style.display = "none"; if (selected == null) highlight(null); });
-        ng.addEventListener("click", evt => { evt.stopPropagation(); select(selected === n.key ? null : n.key); });
+        ng.addEventListener("click", evt => {
+          evt.stopPropagation(); select(selected === n.key ? null : n.key);
+          /* debug: begin */if (opts.onTask) opts.onTask(n.members, evt);/* debug: end */
+        });
         ng.addEventListener("dblclick", evt => {
           evt.stopPropagation();
           if (!compact || n.gid == null) return;
@@ -1288,7 +1296,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           const pt = port(pr), id = pt.x + "," + pt.y, i = used.get(id) || 0;
           used.set(id, i + 1);
           const at = lr ? { x: pt.x - left + WIRE, y: pt.y - top + i * SPREAD } : { x: pt.x - left + i * SPREAD, y: pt.y - top + WIRE };
-          const g0 = svg("g", { class: "probe", transform: `translate(${at.x},${at.y})`, tabindex: "0", role: "button",
+          const g0 = svg("g", { class: pr.auto ? "probe auto" : "probe", transform: `translate(${at.x},${at.y})`, tabindex: "0", role: "button",
             "aria-label": `Probe ${pr.name}` }, nodes[key].g);
           svg("line", { class: "pw", x1: lr ? -WIRE : 0, y1: lr ? -i * SPREAD : -WIRE, x2: 0, y2: 0 }, g0);
           svg("circle", { class: "pr", r: 7 }, g0);
@@ -1298,8 +1306,11 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           g0.addEventListener("pointermove", moveTip);
           g0.addEventListener("pointerleave", () => { tip.style.display = "none"; });
           g0.addEventListener("click", evt => { evt.stopPropagation(); tip.style.display = "none"; opts.onProbe(pr, evt); });
+          // Space after a mouse click goes to the page (pause, see the sequence control); from the keyboard it opens the probe
+          g0.addEventListener("pointerdown", () => { g0._mouse = true; });
+          g0.addEventListener("blur", () => { g0._mouse = false; });
           g0.addEventListener("keydown", evt => {
-            if (evt.key === "Enter" || evt.key === " ") { evt.preventDefault(); evt.stopPropagation(); opts.onProbe(pr, evt); }
+            if (evt.key === "Enter" || (evt.key === " " && !g0._mouse)) { evt.preventDefault(); evt.stopPropagation(); opts.onProbe(pr, evt); }
           });
           probeEls[pr.id] = g0;
         });
@@ -1340,7 +1351,20 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
     }
 /* debug: end */
 
+    /** "N probes · +x per frame": the summed average duration of the tap tasks, i.e. what observing costs the sequence. */
+    function updateProbeCost() {
+      const list = (opts.onProbe && graph && graph.probes) || [];
+      if (!list.length || !last) { probePill.style.display = "none"; return; }
+      let total = 0;
+      for (const pr of list) { const t = last.tasks[pr.tap_task]; if (t && t.n_calls) total += t.avg_duration; }
+      const observed = list.filter(pr => opts.isObserving && opts.isObserving(pr.id)).length;
+      probePill.style.display = "";
+      probePill.innerHTML = `${list.length} probe${list.length > 1 ? "s" : ""}${observed ? ` · ${observed} observed` : ""} · ` +
+        `<b class="mono">+${formatDuration(total)}</b> / frame`;
+    }
+
     function updateProbes() {
+      if (typeof updateProbeCost === "function") updateProbeCost();
       for (const id in probeEls) probeEls[id].classList.toggle("on", !!(opts.isObserving && opts.isObserving(id)));
     }
 
@@ -1407,6 +1431,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         ctrls.sync(snap.controls);
         last = snap;
         status.set(runDot(snap), runLabel(snap));
+        /* probes: begin */updateProbeCost();/* probes: end */
         ratePills.innerHTML = (snap.rates || []).map(r =>
           `<span class="pill" title="${formatCount(r.total)} since the start">${esc(r.label)} ` +
           `<b class="mono">${formatRate(r.per_sec)}</b> / s</span>`).join("");
