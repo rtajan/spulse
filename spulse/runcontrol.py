@@ -21,10 +21,11 @@ NAMES = {STOPPED: "stopped", RUNNING: "running", PAUSED: "paused"}
 
 
 class RunControl:
-    def __init__(self, reset=None, sync=None, stepper=None):
+    def __init__(self, reset=None, sync=None, stepper=None, paused=False):
         """``reset()`` zeroes the statistics (called from ``gate``); ``sync(state)`` tells the
-        pages about a state the script itself chose (``stop``); ``stepper`` (``spulse.debug.Stepper``)
-        enables the debug mode: stepping while paused, see ``exec``."""
+        pages about a state the script itself chose (``stop``); ``stepper`` (``spulse.stepper.Stepper``)
+        enables the debug mode: stepping while paused, see ``exec``; ``paused``: start paused, so that no frame
+        runs before someone presses play."""
         self._reset = reset
         self._sync = sync or (lambda state: None)
         self._stepper = stepper
@@ -33,7 +34,7 @@ class RunControl:
         self._capture_pending = False
         self._exec_used = False
         self._cond = threading.Condition()
-        self._state = RUNNING
+        self._state = PAUSED if paused else RUNNING   # paused: the loop waits in gate() until a page (or the script) resumes it
         self._reset_pending = False
         self.gate_calls = 0
 
@@ -99,7 +100,10 @@ class RunControl:
         grant, self._granted = self._granted, None
         if grant is None:
             self._stepper.run_batch(seq, n)
-            self._stepper.publish(False, force=False)
+            if self._stepper.hit:
+                self._break()
+            else:
+                self._stepper.publish(False, force=False)
             return
         kind, count = grant
         try:
@@ -113,6 +117,34 @@ class RunControl:
             self._stepper.capture()
         finally:
             self._stepper.publish(True)
+
+    def _break(self):
+        """A breakpoint stopped the sequence while it ran: pause it where it is and tell the pages (on the thread of the loop)."""
+        with self._cond:
+            if self._state == RUNNING:
+                self._state = PAUSED
+        self._sync(PAUSED)
+        self._stepper.error = None
+        self._stepper.capture()
+        self._stepper.publish(True)
+
+    def set_breakpoints(self, items):
+        """Replace the breakpoints (see ``Stepper.set_breakpoints``) and tell the pages. Callable from any thread."""
+        if self._stepper is None:
+            raise ValueError("debug mode is not enabled")
+        self._stepper.set_breakpoints(items)
+        self._stepper.publish_state(self._state == PAUSED)
+
+    def add_breakpoint(self, task, condition="", socket=None, enabled=True, when="after"):
+        """Add a breakpoint on a task (its index, its ``Task``, or its name) and return its id. ``when``: ``"after"`` the task
+        has run (default) or ``"before"`` it runs. ``condition``: see ``spulse/breakpoints.py``; empty, it stops every time."""
+        if self._stepper is None:
+            raise ValueError("debug mode is not enabled")
+        idx = self._stepper.task_index(task)
+        items = [b.to_dict() for b in self._stepper.breakpoints]
+        items.append({"task": idx, "condition": condition, "socket": socket, "enabled": enabled, "when": when})
+        self.set_breakpoints(items)
+        return self._stepper.breakpoints[-1].id
 
     def request_step(self, kind, count=1):
         """Ask for a step (``STEP_TASK``, ``STEP_FRAME`` or ``STEP_N`` frames); only while paused, taken at the next ``gate``."""

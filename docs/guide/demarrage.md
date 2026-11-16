@@ -33,6 +33,8 @@ La page (`http://127.0.0.1:8050/`, ouverte toute seule depuis un terminal de la 
 | `firsts=[...]`, `n_threads=1` | tâches de départ (défaut : celles du script) et nombre de threads ; le pas à pas demande un seul thread |
 | `probes="all"` | une sonde inactive sur chaque socket de sortie : tout le graphe s'observe d'un clic (voir [taps](taps.md#des-sondes-partout--probesall)) |
 | `browser` | ouvrir la page au démarrage (défaut : depuis un terminal de cette machine, pas sous SSH) |
+| `port` | le port ; sans lui, la variable d'environnement `SPULSE_PORT`, sinon 8050 |
+| `paused` | démarrer la séquence en pause, jusqu'à ▶ sur la page (défaut : en pause quand la page s'ouvre toute seule, sinon elle tourne) |
 | autres | ceux de `SequenceMonitor` : `layout`, `port`, `period`, `host`, `ws_port`... |
 
 | Méthode | Rôle |

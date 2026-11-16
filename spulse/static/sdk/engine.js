@@ -106,10 +106,11 @@ export async function mount(root, opts = {}) {
   }
 
   // Settings panel of a widget: opened by the gear of its frame.
+  let panelTarget = null;  // set while the settings panel edits a probe panel of the graph, not a widget of the page
   const inspector = createInspector({
     sources: conn.sources,
-    onChange: entry => rebuild(entry),
-    onClose: () => { selected = null; for (const [id, el] of elements) place(entries.get(id), el); },
+    onChange: entry => panelTarget ? panelTarget.onChange(entry) : rebuild(entry),
+    onClose: () => { panelTarget = null; selected = null; for (const [id, el] of elements) place(entries.get(id), el); },
     saveInfo: () => info,
     onSave: save,
     onCopy: entry => toast.show(copyText(JSON.stringify(entry)) ? "Widget JSON copied" : "Copy refused by the browser"),
@@ -118,9 +119,30 @@ export async function mount(root, opts = {}) {
     const entry = entries.get(ev.detail.id);
     const cls = entry && widgetClass(entry.type);
     if (!cls) return;
+    panelTarget = null;
     selected = entry.id;
     for (const [id, el] of elements) place(entries.get(id), el);
     inspector.open(entry, cls.manifest, originals.get(entry.id));
+  });
+
+  // A widget changed its own properties (the explorer keeps how each socket is read): the page keeps them for "Save layout"
+  host.addEventListener("spulse-props", ev => {
+    const entry = entries.get(ev.detail.id);
+    if (!entry) return;
+    const props = { ...ev.detail.props };
+    for (const k of Object.keys(props)) if (props[k] === undefined || (typeof props[k] === "object" && props[k] !== null && !Object.keys(props[k]).length)) delete props[k];
+    entries.set(entry.id, { ...entry, props });
+    dirty = true; status.update();
+  });
+
+  // The gear of a widget in a probe panel of the graph: the same settings panel, applied to the probe panel
+  host.addEventListener("spulse-panel-settings", ev => {
+    const { entry, manifest, original, onChange } = ev.detail;
+    inspector.close();  // starts the form again: the viewer of the panel may have changed since
+    panelTarget = { onChange };
+    selected = null;
+    for (const [id, el] of elements) place(entries.get(id), el);
+    inspector.open(entry, manifest, original);
   });
 
   // A probe panel of the graph asks to become a widget of the page ("Pin").

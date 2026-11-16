@@ -5,7 +5,7 @@
     PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py [--port 8050]
 
 puis ouvrir http://127.0.0.1:8050/. Pour le pas à pas sur la chaîne ADSB (44 tâches) :
-`--layout adsb_debug` ; voir docs/guide/debug.md.
+`--layout adsb_debug` ; pour regarder les sockets (tableaux, graphiques) et poser des points d'arrêt : `--debug` ; voir docs/guide/debug.md.
 
 Ce qui est réel : la chaîne (`Frame_Synchronizer_ADSB` et son banc de filtres), donc le graphe, le top et les
 durées ; le curseur « Detection threshold », qui règle `frame_sync.threshold` comme dans app/adsb_radio.py.
@@ -25,11 +25,12 @@ import spulse
 parser = argparse.ArgumentParser()
 parser.add_argument("--port", type=int, default=8050)
 parser.add_argument("--layout", default=None, help="layout à afficher (défaut : examples/layouts/adsb_dashboard.json)")
+parser.add_argument("--debug", action="store_true", help="page de debug (graphe, explorateur de sockets avec graphiques, points d'arrêt), une sonde sur chaque socket, démarrage en pause")
 args = parser.parse_args()
 
 # --- chaîne de synchronisation (celle de example/monitor_synchro.py) -----------------------------
 frame_us = 120
-F = 8
+F = 20
 F2 = F // 2
 frame_spls = frame_us * F
 frame_sync = adsb._cpp.Frame_Synchronizer_ADSB_float32(F, 0.3)
@@ -70,7 +71,9 @@ def simulate():  # after every batch, on the loop thread
 
 
 # --- les mêmes déclarations que app/adsb_radio.py ------------------------------------------------
-pulse = spulse.SPUlse(port=args.port, layout=args.layout or "adsb_dashboard")  # layouts/adsb_dashboard.json
+# --debug: a probe on every socket, the debug page (graph, socket explorer, breakpoints), paused at start
+pulse = spulse.SPUlse(port=args.port, layout=args.layout or (None if args.debug else "adsb_dashboard"),
+                      probes="all" if args.debug else None, paused=True if args.debug else None)  # layouts/adsb_dashboard.json
 pulse.add_rate("detected", lambda: sim["detected"], label="Detected frames (simulated)")
 pulse.add_rate("crc_ok", lambda: sim["crc_ok"], label="CRC OK frames (simulated)")
 pulse.add_control("gain", sim["gain"], 0, 76, step=0.5, label="RX gain", unit="dB",

@@ -14,8 +14,8 @@ const CSS = `
 .sp-dbgi .empty{padding:14px 10px;color:var(--sp-muted)}
 `;
 
-const VIEWERS = ["socket-table", "iq-time", "periodogram", "waterfall", "constellation"];
-const VIEWER_LABELS = { "socket-table": "Table", "iq-time": "Time", periodogram: "Spectrum", waterfall: "Waterfall", constellation: "Constellation" };
+const VIEWERS = ["socket-table", "iq-time", "periodogram", "waterfall", "constellation", "histogram"];
+const VIEWER_LABELS = { "socket-table": "Table", "iq-time": "Time", periodogram: "Spectrum", waterfall: "Waterfall", constellation: "Constellation", histogram: "Histogram" };
 
 /**
  * The sockets of a task of the paused sequence. Choose the task (by default the one that just ran) and one of its

@@ -228,26 +228,35 @@ PROBES = """
   await wait(300);
   out.dockHidden = getComputedStyle(document.querySelector('.sp-graph-dock')).display === 'none';
 
-  click(probes()[0]); click(probes()[1]);                                      // both probes: panels stacked in the dock
+  click(probes()[0]); click(probes()[1]);                                      // both probes: one tab each in the dock
   await wait(1200);
   const dock = document.querySelector('.sp-graph-dock'), panels = [...dock.querySelectorAll('.sp-probe-panel')];
   const main = document.querySelector('.sp-graph-main').getBoundingClientRect(), d = dock.getBoundingClientRect();
-  const r0 = panels[0].getBoundingClientRect(), r1 = panels[1].getBoundingClientRect();
-  out.dock = [panels.length, d.left >= main.right - 1, r1.top >= r0.bottom - 1,   // right of the graph, one under the other
+  const tabs = () => [...dock.querySelectorAll('[role=tab]')];
+  const shown = () => panels.filter(p => getComputedStyle(p).display !== 'none').length;
+  out.dock = [panels.length, d.left >= main.right - 1, tabs().length,           // right of the graph, a tab per probe
               [...document.querySelectorAll('spulse-graph .probe')].every(p => p.classList.contains('on'))];
+  out.tabsNow = [tabs().map(t => t.textContent), tabs().map(t => t.getAttribute('aria-selected')), shown()];   // the last opened is shown
+  out.tapsTabs = await taps();                                                  // only the shown one copies
+  tabs()[0].click();                                                            // navigate to the first tab
+  await wait(1200);
+  out.tapsFirst = await taps();
+  tabs()[0].dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));   // and with the keyboard
+  await wait(1200);
+  out.arrow = [tabs().map(t => t.getAttribute('aria-selected')), (await taps())];
   out.graphStillDrawn = document.querySelectorAll('spulse-graph g.node').length;
   panels[0].querySelector('button.close').click();
   await wait(300);
   panels[1].querySelector('button.close').click();
   await wait(300);
-  out.dockGone = getComputedStyle(dock).display === 'none' && !dock.children.length;
+  out.dockGone = getComputedStyle(dock).display === 'none' && !dock.querySelector('.sp-probe-panel') && !dock.querySelector('[role=tab]');
   out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);
   return out;
 })()
 """
 
 
-@pytest.mark.parametrize("signals_url", [str(ROOT / "examples" / "layouts" / "probes.json")], indirect=True)
+@pytest.mark.parametrize("signals_url", [str(ROOT / "tests" / "data" / "probes.json")], indirect=True)
 def test_taps_are_probes_on_the_graph(signals_url):
     r, out = check_page(signals_url, PROBES)
     assert r.returncode == 0, r.stderr
@@ -258,17 +267,95 @@ def test_taps_are_probes_on_the_graph(signals_url):
     assert out["panels"] == 1 and out["on"] == [True, False]
     assert out["tapsWhileOpen"] == {"tone": True, "qpsk": False}            # observing = the tap copies, only that one
     assert out["viewer"] == "spulse-iq-time" and out["viewerFrame"] == "tap:tone"
-    assert out["viewerOptions"] == ["iq-time", "constellation", "periodogram", "waterfall", "socket-table"]
+    assert out["viewerOptions"] == ["iq-time", "constellation", "periodogram", "waterfall", "histogram", "socket-table"]
     assert out["viewer2"] == ["spulse-periodogram", True]
     assert out["closed"]
     assert out["keyboard"] == [1, True]
     assert out["dockHidden"]                                              # no panel: the graph has the whole widget
-    assert out["dock"] == [2, True, True, True] and out["graphStillDrawn"] == 4   # docked on the right, stacked, graph kept
+    assert out["dock"] == [2, True, 2, True] and out["graphStillDrawn"] == 4     # docked on the right, one tab per probe, graph kept
+    assert out["tabsNow"] == [["tone", "qpsk"], ["false", "true"], 1]            # the last opened is shown, one panel at a time
+    assert out["tapsTabs"] == {"tone": False, "qpsk": True}                      # a tab that is not shown does not make its tap copy
+    assert out["tapsFirst"] == {"tone": True, "qpsk": False}                     # click a tab: it takes over
+    assert out["arrow"] == [["false", "true"], {"tone": False, "qpsk": True}]    # ArrowRight on a tab goes to the next one
     assert out["dockGone"]
     assert out["errors"] == []
     time.sleep(1.5)
     taps = json.loads(urllib.request.urlopen(signals_url + "/api/taps", timeout=5).read())
     assert [t["enabled"] for t in taps] == [False, False]                   # the page is gone: both stopped
+
+
+PANEL_SETTINGS = """
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const insp = () => document.querySelector('.sp-inspector');
+  const field = id => insp().querySelector('#' + id);
+  const type = (el, value, ev = 'change') => { el.value = value; el.dispatchEvent(new Event(ev, {bubbles: true})); };
+  const probe = () => document.querySelector('spulse-graph .probe');
+  const out = {};
+  await wait(2500);
+  const r = probe().getBoundingClientRect();
+  probe().dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2}));
+  await wait(800);
+  const select = document.querySelector('.sp-probe-panel select');
+  select.value = 'periodogram'; select.dispatchEvent(new Event('change', {bubbles: true}));
+  await wait(1200);
+  const view = () => document.querySelector('.sp-probe-panel .view > *');
+  out.gear = !!document.querySelector('.sp-probe-panel .sp-gear') && getComputedStyle(document.querySelector('.sp-probe-panel .sp-gear')).display !== 'none';
+  document.querySelector('.sp-probe-panel .sp-gear').click();
+  await wait(300);
+  out.opened = !insp().hidden;
+  out.fields = ['sp-f-nfft', 'sp-f-fs', 'sp-f-avg'].map(id => !!field(id));
+  type(field('sp-f-nfft'), '256', 'input');
+  type(field('sp-f-fs'), '2000000');
+  type(field('sp-f-avg'), '1600');
+  await wait(1500);
+  out.props = [view().props.nfft, view().props.fs, view().props.avg, view().power.length];
+  out.sameViewer = document.querySelector('.sp-probe-panel select').value;
+  out.pageWidgets = document.querySelectorAll('.spulse-widget').length;
+
+  // the settings follow the panel when it is pinned
+  document.querySelector('.sp-probe-panel button.pin').click();
+  await wait(800);
+  const pinned = [...document.querySelectorAll('spulse-periodogram')].find(w => !w.closest('.sp-probe-panel'));
+  out.pinned = pinned ? [pinned.props.nfft, pinned.props.fs, pinned.props.avg] : null;
+  insp().querySelector('.close').click();
+
+  // another viewer: the settings it does not know are dropped, not reported as errors
+  select.value = 'waterfall'; select.dispatchEvent(new Event('change', {bubbles: true}));
+  await wait(1200);
+  out.waterfall = [view().localName, view().props.nfft, view().props.avg];
+  out.errors = [...document.querySelectorAll('.sp-probe-panel .sp-err:not([hidden])')].map(e => e.textContent);
+
+  // width of the dock: drag the handle to the left, then use the arrows, then double-click
+  const dock = document.querySelector('.sp-graph-dock'), handle = document.querySelector('.sp-graph-handle');
+  const w0 = dock.getBoundingClientRect().width, hr = handle.getBoundingClientRect();
+  handle.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerId: 1, clientX: hr.x + 3, clientY: hr.y + 20}));
+  handle.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerId: 1, clientX: hr.x - 100, clientY: hr.y + 20}));
+  handle.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1}));
+  await wait(200);
+  const w1 = dock.getBoundingClientRect().width;
+  handle.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+  await wait(100);
+  const w2 = dock.getBoundingClientRect().width;
+  handle.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+  await wait(100);
+  out.widths = [Math.round(w1 - w0), Math.round(w2 - w1), Math.round(dock.getBoundingClientRect().width - w0)];
+  return out;
+})()
+"""
+
+
+@pytest.mark.parametrize("signals_url", [str(ROOT / "tests" / "data" / "probes.json")], indirect=True)
+def test_probe_panel_settings_resize_and_pin(signals_url):
+    r, out = check_page(signals_url, PANEL_SETTINGS)
+    assert r.returncode == 0, r.stderr
+    assert out["gear"] and out["opened"] and out["fields"] == [True, True, True]
+    assert out["props"] == [256, 2000000, 1600, 256]                           # nfft, fs, avg: the spectrum follows (complex: nfft bins)
+    assert out["sameViewer"] == "periodogram"
+    assert out["pinned"] == [256, 2000000, 1600]                               # the pinned widget keeps the settings
+    assert out["waterfall"] == ["spulse-waterfall", 256, None]
+    assert out["errors"] == []
+    assert out["widths"][0] > 50 and out["widths"][1] < 0 and out["widths"][2] == 0   # wider, narrower by the arrow, back to the default
 
 
 TWO_PROBES = """
@@ -280,7 +367,7 @@ TWO_PROBES = """
 """
 
 
-@pytest.mark.parametrize("signals_url", [(str(ROOT / "examples" / "layouts" / "probes.json"), ["--double-tap"])], indirect=True)
+@pytest.mark.parametrize("signals_url", [(str(ROOT / "tests" / "data" / "probes.json"), ["--double-tap"])], indirect=True)
 def test_two_probes_on_one_socket_do_not_overlap(signals_url):
     r, out = check_page(signals_url, TWO_PROBES)
     assert r.returncode == 0, r.stderr

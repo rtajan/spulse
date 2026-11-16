@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .dot_parser import parse_sequence_dot
 from .layout import auto_layout, check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
-from .debug import Stepper
+from .stepper import Stepper
 from .runcontrol import PAUSED, RUNNING, STOPPED, RunControl
 from .sources import SourceRegistry
 from .tap import TapPump, created_taps
@@ -36,6 +36,7 @@ class SequenceMonitor:
     - ``/api/controls``   the controls (GET) and their update (POST ``{"name": ..., "value": ...}``),
     - ``/dashboard``      the page described by the layout (see ``docs/guide/layout.md``),
     - ``/api/layout``     the layout,
+    - ``/api/breakpoints`` the breakpoints of the debug mode (GET) and their replacement (POST),
     - ``/api/source``     the latest value of a source (``?id=``),
     - ``/api/info``       protocol version and WebSocket port,
     - ``/api/sources``    the typed sources (see ``docs/guide/sources.md``),
@@ -299,7 +300,7 @@ class SequenceMonitor:
             tap.enabled = (self._ws_demand.get(source_id, 0) > 0
                            or time.monotonic() - self._http_demand.get(source_id, -1e9) < 5.0)
 
-    def add_run_control(self, debug=True):
+    def add_run_control(self, debug=True, paused=False):
         """Let the pages start, pause and stop the sequence, reset its statistics and, with ``debug``, run it step by step.
 
         Returns a ``RunControl``: the loop that runs the sequence must call ``gate()`` before every batch and
@@ -307,14 +308,15 @@ class SequenceMonitor:
         ``spulse/runcontrol.py``. Declares the controls ``control:sequence`` (0 stopped, 1 running, 2 paused) and
         ``control:sequence_reset`` (an action), used by the ``sequence-control`` widget. Stopping is final.
         With ``debug`` the pages can also run the paused sequence one task, one frame or N frames at a time, and
-        look at the sockets of the task that ran (``spulse/debug.py``, ``docs/guide/debug.md``).
-        Declare it before ``start``.
+        look at the sockets of the task that ran (``spulse/stepper.py``, ``docs/guide/debug.md``).
+        ``paused`` starts the sequence paused: no frame runs until a page presses play (or the script calls
+        ``run.set_state(RUNNING)``), so none is missed while the page opens. Declare it before ``start``.
         """
         stepper = None
         if debug:
             stepper = Stepper(self.tasks, lambda state: self.sources.publish("state:debug", state), self._publish_debug_frames)
-        run = RunControl(reset=self.reset_stats, sync=self._sync_sequence, stepper=stepper)
-        self.add_control("sequence", RUNNING, STOPPED, PAUSED, step=1, label="Sequence", live=False,
+        run = RunControl(reset=self.reset_stats, sync=self._sync_sequence, stepper=stepper, paused=paused)
+        self.add_control("sequence", PAUSED if paused else RUNNING, STOPPED, PAUSED, step=1, label="Sequence", live=False,
                          hint="0 stopped, 1 running, 2 paused", on_change=run.set_state)
         self.add_control("sequence_reset", 0, 0, 1, label="Reset statistics", momentary=True,
                          on_change=lambda v: run.request_reset())
@@ -322,6 +324,19 @@ class SequenceMonitor:
         if debug:
             self._declare_debug(run, stepper)
         return run
+
+    def breakpoints(self):
+        """The breakpoints of the debug mode, with their counters (``GET /api/breakpoints``)."""
+        run = self.run_control
+        if run is None or run._stepper is None:
+            return []
+        return [b.to_dict() for b in run._stepper.breakpoints]
+
+    def set_breakpoints(self, items):
+        """Replace the breakpoints (``POST /api/breakpoints``): a list of ``{task, socket, condition, enabled, id}``."""
+        if self.run_control is None:
+            raise ValueError("no debug mode: call add_run_control() first")
+        self.run_control.set_breakpoints(items)
 
     def _publish_debug_frames(self, vector, complex_vector):
         self.sources.publish("debug:socket", vector)
@@ -780,6 +795,8 @@ def _make_handler(monitor):
                 return self._json({"id": sid, "seq": last[0] if last else 0, "data": last[1] if last else None})
             if path == "/api/taps":
                 return self._json(monitor.taps())
+            if path == "/api/breakpoints":
+                return self._json(monitor.breakpoints())
             if path == "/api/info":
                 # ws_same_port: the page opens the WebSocket on the address it was loaded from (works behind a tunnel)
                 return self._json({"protocol": 1, "ws_port": monitor.ws_port,
@@ -820,9 +837,24 @@ def _make_handler(monitor):
             except OSError as e:
                 return self._json({"error": f"cannot write the layout: {e}"}, 500)
 
+        def _set_breakpoints(self):
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if not 0 < length <= 65536:
+                    raise ValueError("missing or oversized body")
+                items = json.loads(self.rfile.read(length))
+                if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+                    raise ValueError("expected a list of breakpoints")
+                monitor.set_breakpoints(items)
+            except (ValueError, KeyError, TypeError) as e:
+                return self._json({"error": f"invalid breakpoints: {e}"}, 400)
+            return self._json(monitor.breakpoints())
+
         def do_POST(self):
             if urlparse(self.path).path == "/api/layout":
                 return self._save_layout()
+            if urlparse(self.path).path == "/api/breakpoints":
+                return self._set_breakpoints()
             if urlparse(self.path).path != "/api/controls":
                 return self._json({"error": "not found"}, 404)
             try:

@@ -115,7 +115,9 @@
 @keyframes spulse-pulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}/* probes: end */
 /* debug: begin */.spulse .node.dbg-next rect.card{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 4}
 .spulse .node.dbg-last rect.card{stroke:var(--accent);stroke-width:2.5}
-.spulse .dbg-tag{font:600 10px system-ui,sans-serif;fill:var(--accent)}/* debug: end */
+.spulse .dbg-tag{font:600 10px system-ui,sans-serif;fill:var(--accent)}
+.spulse .dbg-bp{fill:#d33;stroke:var(--card,#fff);stroke-width:1.5}.spulse .dbg-bp.off{fill:var(--card,#fff);stroke:#d33}.spulse .dbg-bp.cond{r:5}.spulse .dbg-bp.hit{filter:drop-shadow(0 0 4px #d33)}
+.spulse .node.dbg-hit rect.card{stroke:#d33;stroke-width:2.5}/* debug: end */
 .spulse .tip table{border-collapse:collapse;width:100%;margin-top:6px}
 .spulse .tip td{padding:1px 0}
 .spulse .tip td:last-child{text-align:right}
@@ -1253,6 +1255,11 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           evt.stopPropagation(); select(selected === n.key ? null : n.key);
           /* debug: begin */if (opts.onTask) opts.onTask(n.members, evt);/* debug: end */
         });
+        /* debug: begin */ng.addEventListener("contextmenu", evt => {   // right click: the host offers the breakpoints of the task
+          if (!opts.onTaskMenu) return;
+          evt.preventDefault(); evt.stopPropagation();
+          opts.onTaskMenu(n.members, evt, n);
+        });/* debug: end */
         ng.addEventListener("dblclick", evt => {
           evt.stopPropagation();
           if (!compact || n.gid == null) return;
@@ -1280,6 +1287,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       const WIRE = 12, SPREAD = 16;
       const perNode = new Map();
       for (const pr of graph.probes || []) {
+        if (opts.probeFilter && !opts.probeFilter(pr)) continue;   // the host hides some probes (declared taps only, or none)
         const n = vm.nodes.find(m => m.members.includes(pr.task));
         if (n) perNode.set(n.key, [...(perNode.get(n.key) || []), pr]);
       }
@@ -1329,9 +1337,27 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       const d = opts.debug();
       for (const key in nodes) {
         const g0 = nodes[key].g;
-        g0.classList.remove("dbg-next", "dbg-last");
+        g0.classList.remove("dbg-next", "dbg-last", "dbg-hit");
+        for (const old of g0.querySelectorAll(".dbg-bp")) old.remove();
         const tag = g0.querySelector(".dbg-tag");
         if (tag) tag.textContent = "";
+      }
+      if (d && d.breakpoints) {   // breakpoints: a dot at the top corner of the task, left for "before", right for "after" (hollow: disabled, bigger: with a condition)
+        const byNode = new Map();
+        for (const b of d.breakpoints) {
+          const n = vm.nodes.find(m => m.members.includes(b.task));
+          if (!n || !nodes[n.key]) continue;
+          const k = n.key + "|" + (b.when === "before" ? "before" : "after");
+          (byNode.get(k) || byNode.set(k, { key: n.key, before: b.when === "before", list: [] }).get(k)).list.push(b);
+        }
+        for (const { key, before, list } of byNode.values()) {
+          const isHit = d.hit && list.some(b => b.id === d.hit.id);
+          const c = svg("circle", { class: "dbg-bp" + (list.some(b => b.enabled) ? "" : " off") + (list.some(b => b.condition) ? " cond" : "") +
+            (isHit ? " hit" : ""), cx: before ? 0 : NODE_W, cy: 0, r: 4 }, nodes[key].g);
+          const t = svg("title", {}, c);
+          t.textContent = list.map(b => (b.enabled ? "" : "(off) ") + "break " + (before ? "before" : "after") + (b.condition ? " if " + b.condition : "")).join("\n");
+          if (isHit) nodes[key].g.classList.add("dbg-hit");
+        }
       }
       if (!d || !d.paused) return;
       const nodeOf = id => {

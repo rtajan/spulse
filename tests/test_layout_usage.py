@@ -64,7 +64,7 @@ def test_auto_layout_shows_every_declared_source_and_is_valid():
     assert by_source["tap:iq"] == "periodogram" and by_source["tap:x"] == "iq-time"
     assert "tap:auto.probe" not in by_source               # probes="all" ones are observed from the graph
     types = [w["type"] for w in layout["widgets"]]
-    assert {"sequence-control", "sequence-summary", "graph", "top", "debug-inspector"} <= set(types)
+    assert {"sequence-control", "sequence-summary", "graph", "top", "socket-explorer", "breakpoints"} <= set(types)
     # the controls of SPUlse itself have their own widgets
     assert "control:sequence" not in by_source and "control:debug_step" not in by_source
 

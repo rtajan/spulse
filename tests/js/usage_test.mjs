@@ -23,6 +23,7 @@ check("pinned id follows the schema", /^[A-Za-z][A-Za-z0-9_-]*$/.test(pinned.id)
 check("pinned source and viewer", pinned.source === "tap:iq raw" && pinned.type === "periodogram" && pinned.title === "iq raw");
 const again = pinnedEntry([...entries.values(), pinned], 12, { type: "iq-time", source: "tap:iq raw", title: "iq raw" });
 check("pinning twice gives another id, below", again.id === "pin_iq_raw_2" && again.y === 11);
+check("pinned keeps the settings of the panel", eq(pinnedEntry([], 12, { type: "periodogram", source: "tap:x", props: { nfft: 256 } }).props, { nfft: 256 }) && !("props" in pinned));
 check("pinned in a narrow grid", pinnedEntry([], 4, { type: "iq-time", source: "tap:x" }).w === 4);
 
 // keyboard

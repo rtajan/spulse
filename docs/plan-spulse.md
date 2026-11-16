@@ -71,7 +71,7 @@ Layout produit par l'éditeur (ou écrit à la main) :
  "widgets": [
   {"type": "graph", "x": 0, "y": 0, "w": 8, "h": 10},
   {"type": "slider", "x": 0, "y": 10, "w": 3, "h": 2, "source": "control:gain"},
-  {"type": "periodogram", "x": 3, "y": 10, "w": 9, "h": 6, "source": "tap:iq_raw", "props": {"nfft": 1024, "avg": 8}}]}
+  {"type": "periodogram", "x": 3, "y": 10, "w": 9, "h": 6, "source": "tap:iq_raw", "props": {"nfft": 1024, "avg": 400}}]}
 ```
 
 **Les taps.** Un tap observe une socket par un hook `post` de la tâche, comme dans AFF3CT-Visio : la copie se fait sur le thread qui vient d'exécuter la tâche, sans modifier le graphe. Il s'installe après la construction de l'exécution, donc à la volée depuis l'interface (clic sur une socket du graphe, puis « observer »). Ordre de grandeur mesuré par AFF3CT-Analyzers : environ 0,2 µs par exécution pour une copie de 4 Kio. Un « collector » (module inséré dans le flux) reste possible quand l'observation doit apparaître dans le graphe.
@@ -99,6 +99,7 @@ pulse.run(mode="debug")   # ou mode="fast" : découpage lu dans le layout
 
 **Points d'observation.** Breakpoint et trigger sont un seul objet : une condition évaluée par un hook à l'exécution d'une tâche, puis une action.
 
+- **Livré en avance (16 nov. 2026, [suivi](suivi/phase-2.md))** : point d'arrêt sur une tâche, avec ou sans condition sur les données (expression restreinte évaluée après la tâche, Alt + clic dans le graphe, widget `breakpoints`), explorateur de sockets (`socket-explorer`). Reste : conditions sur compteurs et durée, actions autres que l'arrêt, options de trigger.
 - **Conditions** : sur les données d'une socket (`max(abs(x)) > 0.8`, `x[0] == 0`, `any(isnan(x))`), sur les compteurs (`n_calls == 1000`, toutes les N exécutions), sur la durée (« la tâche dépasse 50 µs »).
 - **Actions** : arrêter (Debug uniquement), capturer les sockets et continuer, compter, journaliser dans une source `records`.
 - **Coût** : prédicats rapides en C++ (réductions, comparaisons, compteurs, durée), saisis comme une petite expression ; prédicats Python possibles, échantillonnés et signalés comme coûteux.

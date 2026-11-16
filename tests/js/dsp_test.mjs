@@ -1,5 +1,5 @@
 // Run with JavaScriptCore (jsc -m) by tests/test_js.py. Arguments after `--`: a JSON document of cases computed by numpy.
-import { fft, makeWindow, powerSpectrum, toDb, binFrequency, averagePower, isPowerOfTwo } from "../../spulse/static/sdk/dsp.js";
+import { fft, makeWindow, powerSpectrum, toDb, binFrequency, averagePower, averagePowerTime, isPowerOfTwo } from "../../spulse/static/sdk/dsp.js";
 import { niceTicks, formatSI, colormap, extent } from "../../spulse/static/sdk/plot.js";
 
 let failed = 0;
@@ -37,6 +37,10 @@ check("toDb has a floor and keeps dB", db[0] < -190 && Math.abs(db[1]) < 1e-6 &&
 check("binFrequency", binFrequency(0, 8, 8, true) === -4 && binFrequency(4, 8, 8, true) === 0 && binFrequency(4, 8, 8, false) === 4);
 check("averagePower", eq(Array.from(averagePower(new Float64Array([0, 4]), new Float64Array([4, 0]), 4)), [1, 3])
   && averagePower(null, new Float64Array([1]), 4)[0] === 1 && averagePower(new Float64Array([9]), new Float64Array([1]), 1)[0] === 1);
+check("averagePowerTime: same smoothing whatever the frame rate", (() => {
+  const run = dt => { let p = new Float64Array([0]); for (let t = 0; t < 1000; t += dt) p = averagePowerTime(p, new Float64Array([1]), 200, dt); return p[0]; };
+  return Math.abs(run(10) - run(100)) < 1e-9 && Math.abs(run(10) - (1 - Math.exp(-5))) < 1e-9;
+})() && averagePowerTime(new Float64Array([9]), new Float64Array([1]), 0, 50)[0] === 1);
 
 // plot helpers
 check("niceTicks", eq(niceTicks(0, 10, 5), [0, 2, 4, 6, 8, 10]) && eq(niceTicks(-0.5, 0.5, 4), [-0.4, -0.2, 0, 0.2, 0.4]));

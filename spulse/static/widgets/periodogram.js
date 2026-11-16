@@ -1,6 +1,7 @@
 import { registerWidget } from "../sdk/widget.js";
 import { drawAxes } from "../sdk/plot.js";
-import { SpectrumWidget, SPECTRUM_PROPS, averagePower } from "./spectrum-base.js";
+import { SpectrumWidget, SPECTRUM_PROPS } from "./spectrum-base.js";
+import { averagePowerTime } from "../sdk/dsp.js";
 import { SIGNAL_SOURCES } from "./canvas-base.js";
 
 /** Power spectrum of the latest frames, averaged: FFT computed in the browser. */
@@ -11,13 +12,16 @@ export class Periodogram extends SpectrumWidget {
     accepts: SIGNAL_SOURCES,
     props: { type: "object", properties: {
       ...SPECTRUM_PROPS,
-      avg: { type: "integer", minimum: 1, maximum: 1000, default: 4, description: "Trames moyennées (moyenne exponentielle)." } } },
+      avg: { type: "integer", minimum: 0, maximum: 10000, default: 200, "x-scale": "log", "x-logMin": 20,
+        description: "Constante de temps de la moyenne exponentielle, en ms (0 : pas de moyenne). Indépendante de la période de rafraîchissement : un rafraîchissement plus lent ne change pas le lissage." } } },
     size: { w: 6, h: 6, minW: 3, minH: 3 },
   };
 
   newFrame(frame) {
     const p = this.spectrum(frame);
-    this.power = averagePower(this.power, p, this.props.avg);
+    const now = performance.now();
+    this.power = averagePowerTime(this.power, p, this.props.avg, now - (this._tPower ?? now));
+    this._tPower = now;
   }
 
   draw(ctx, w, h, colors) {

@@ -136,8 +136,8 @@ def auto_layout(sources, title="SPUlse", cols=12):
 
     ``sources`` is the description of the sources (``SourceRegistry.describe()``). From top to bottom: a row
     of cards (sequence control, one tile per scalar, a gauge when it has bounds, one slider, toggle or button
-    per control), the summary of the sequence, the graph and the top side by side, one signal view per tap, then the socket inspector of
-    the debug mode.
+    per control), the summary of the sequence, the graph and the top side by side, one signal view per tap. With the debug mode the page is
+    the graph and the socket explorer side by side, then the top and the breakpoints.
     """
     by_id = {s["id"]: s for s in sources}
     widgets, ids = [], set()
@@ -188,7 +188,20 @@ def auto_layout(sources, title="SPUlse", cols=12):
         sm["y"] = y
         y += 2
 
-    if "graph" in by_id:
+    debug = "state:debug" in by_id
+    if "graph" in by_id and debug:  # the debug page: the graph and the socket explorer side by side, the top and the breakpoints under
+        g = add("graph", 7, 16, id="graph")
+        g["y"] = y
+        e = add("socket-explorer", 5, 16, id="explorer")
+        e["x"], e["y"] = 7, y
+        y += 16
+        if "task_stats" in by_id:
+            t = add("top", 7, 8, id="top")
+            t["y"] = y
+        b = add("breakpoints", 5, 8, id="breakpoints")
+        b["x"], b["y"] = 7, y
+        y += 8
+    elif "graph" in by_id:
         g = add("graph", 7, 12, id="graph")
         g["y"] = y
         t = add("top", 5, 12, id="top")
@@ -203,8 +216,8 @@ def auto_layout(sources, title="SPUlse", cols=12):
         e["x"], e["y"] = 6 * (i % 2), y + 7 * (i // 2)
     y += 7 * ((len(taps) + 1) // 2)
 
-    if "state:debug" in by_id:
-        d = add("debug-inspector", cols, 9, id="debug")
+    if debug and "graph" not in by_id:  # no graph (a bare source list): the explorer alone
+        d = add("socket-explorer", cols, 12, id="explorer")
         d["y"] = y
 
     for e in widgets:  # keep inside a narrower grid

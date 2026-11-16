@@ -75,17 +75,17 @@ def test_stepping_a_real_sequence(server):
     until(lambda: state(url)["paused"] and not state(url)["mid_frame"])    # at a frame boundary
 
     seen = []
-    for _ in range(6):                                                     # one frame, task by task: the tasks of the sequence in order
+    for _ in range(4):                                                     # one frame, task by task: the tasks of the sequence in order
         post(url, "debug_step", 1)
         s = until(lambda: state(url)["last"] is not None and (not seen or state(url)["last"] != seen[-1]) and state(url))
         seen.append(s["last"])
-    assert seen == [0, 1, 2, 3, 4, 5]                                      # the generators, their taps and their sinks
+    assert seen == [0, 2, 3, 5]                                            # the generators and their sinks: the tasks of the taps (1, 4) run on the way, they are not steps
     assert state(url)["next"] == 0 and not state(url)["mid_frame"]         # the frame is complete: the next one starts with task 0
     f0 = state(url)["frame"]
 
     post(url, "debug_step", 1)                                             # crosses the frame boundary in one step
     s = until(lambda: state(url)["frame"] == f0 + 1 and state(url))
-    assert s["last"] == 0 and s["next"] == 1
+    assert s["last"] == 0 and s["next"] == 2                          # next skips the tap of task 0
 
     post(url, "debug_step", 2)                                             # the rest of the frame
     s = until(lambda: state(url)["last"] == 5 and not state(url)["mid_frame"] and state(url))
@@ -118,3 +118,38 @@ def test_the_tasks_are_listed_with_their_names(server):
     assert sources["state:debug"]["type"] == "state"
     assert [t["name"] for t in sources["state:debug"]["tasks"]] == ["generate tone", "observe", "send", "generate qpsk", "observe", "send"]
     assert sources["debug:socket"]["type"] == "vector" and sources["debug:socket_iq"]["type"] == "complex_vector"
+
+
+def post_bp(url, items):
+    req = urllib.request.Request(url + "/api/breakpoints", json.dumps(items).encode(), {"Content-Type": "application/json"})
+    try:
+        return 200, json.load(urllib.request.urlopen(req, timeout=5))
+    except urllib.error.HTTPError as e:
+        return e.code, json.load(e)
+
+
+def test_breakpoints_on_a_real_sequence(server):
+    url = server
+    s = state(url)
+    tone = next(w for w in s["workspace"] if w["dir"] == "out" and w["elmts"] == 2048)["task"]
+    code, out = post_bp(url, [{"task": tone, "condition": "mean(abs(z)) > 1000"}])         # never true on a unit-amplitude signal
+    assert code == 200 and out[0]["condition"].startswith("mean")
+    time.sleep(0.6)
+    assert state(url)["paused"] is False and state(url)["hit"] is None
+    assert post_bp(url, [{"task": tone, "condition": "__import__('os')"}])[0] == 400          # refused, the previous list stays
+    assert post_bp(url, [{"task": 999}])[0] == 400
+    assert json.load(urllib.request.urlopen(url + "/api/breakpoints", timeout=5))[0]["condition"].startswith("mean")
+
+    code, out = post_bp(url, [{"task": tone, "condition": "max(abs(z)) > 0.5 and frame >= 3"}])   # true: a sinusoid of amplitude 1 plus noise
+    assert code == 200
+    s = until(lambda: state(url)["hit"] and state(url))
+    assert s["paused"] and s["hit"]["task"] == tone and s["last"] == tone and s["mid_frame"]
+    bp = s["breakpoints"][0]
+    assert bp["hits"] == 1 and bp["evals"] >= 1 and bp["avg_us"] > 0                           # the cost of the condition is measured
+    data = frame(url, "debug:socket")
+    d = np.asarray(data["data"])
+    assert data["n"] == 2048 and np.abs(d[0::2] + 1j * d[1::2]).max() > 0.5       # the data that satisfy the condition
+    assert state(url)["frame"] >= 3
+    post(url, "sequence", 1)                                                                   # resume: it stops again
+    again = until(lambda: state(url)["breakpoints"][0]["hits"] >= 2 and state(url))
+    assert again["paused"] and again["hit"]["task"] == tone

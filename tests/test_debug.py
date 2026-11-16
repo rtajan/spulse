@@ -1,4 +1,4 @@
-"""Stepping logic (spulse/debug.py, spulse/runcontrol.py) on a fake sequence that behaves like StreamPU's:
+"""Stepping logic (spulse/stepper.py, spulse/runcontrol.py) on a fake sequence that behaves like StreamPU's:
 ``exec_step`` runs one task and returns it, then returns None at the end of the frame."""
 import threading
 import time
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from spulse import frames
-from spulse.debug import Stepper
+from spulse.stepper import Stepper
 from spulse.runcontrol import PAUSED, RUNNING, STEP_FRAME, STEP_N, STEP_TASK, STOPPED, RunControl
 
 
@@ -256,3 +256,245 @@ def test_without_a_stepper_exec_is_exec_n_times():
     assert seq.log == ["batch 7"]
     with pytest.raises(ValueError):
         run.request_step(STEP_TASK)
+
+
+def test_workspace_lists_every_socket_with_min_and_max_of_the_outputs():
+    tasks, seq, st, states, _ = make()
+    tasks[1].sockets[0].direction = "IN"
+    st.step_task(seq)
+    st.publish(True)
+    ws = states[-1]["workspace"]
+    assert [(w["task"], w["name"], w["dir"], w["elmts"]) for w in ws] == [(0, "out", "out", 4), (1, "in", "in", 2), (1, "out", "out", 2)]
+    assert (ws[0]["min"], ws[0]["max"]) == (1.0, 4.0) and (ws[2]["min"], ws[2]["max"]) == (7.0, 8.0)
+    assert ws[1]["min"] is None                                  # an input only points to an output: no copy of its range
+    assert [(w["status"], w["tap"]) for w in ws] == [(False, False)] * 3   # flags the pages use to hide the status sockets and the taps
+    tasks[0].sockets[0].data[:] = [np.nan, 1, 2, 3]
+    st.publish(True)
+    assert states[-1]["workspace"][0]["min"] is None             # not finite: JSON could not carry it
+    st.publish(False)                                            # running: the stats of the last step are kept
+    assert states[-1]["workspace"][2]["max"] == 8.0
+
+
+# --- breakpoints ----------------------------------------------------------------------------------
+
+def test_breakpoint_on_a_task_stops_the_batch_right_after_it():
+    tasks, seq, st, states, _ = make()
+    st.set_breakpoints([{"task": 1}])
+    st.run_batch(seq, 100)
+    assert seq.log == ["A", "B"] and st.hit["task"] == 1 and (st.last, st.next, st.mid_frame) == (1, 2, True)
+    assert st.breakpoints[0].hits == 1
+    st.step_task(seq)
+    assert st.hit is None and seq.log == ["A", "B", "C"]                      # moving on clears the stop
+    st.run_batch(seq, 100)
+    assert seq.log[-2:] == ["A", "B"] and st.hit["task"] == 1                  # the next frame stops at B again
+    assert st.frame == 1
+
+
+def test_a_disabled_breakpoint_does_not_stop_and_the_batch_is_fast_again():
+    tasks, seq, st, _, _ = make()
+    st.set_breakpoints([{"task": 1, "enabled": False}])
+    st.run_batch(seq, 30)
+    assert seq.log == ["batch 30"] and st.hit is None
+
+
+def test_conditional_breakpoint_looks_at_the_data_of_the_task():
+    tasks, seq, st, _, _ = make()
+    st.set_breakpoints([{"task": 0, "condition": "max(x) > 100"}])
+    st.run_batch(seq, 5)
+    assert st.hit is None and seq.log.count("A") == 5 and st.frame == 5        # never true: the sequence ran its 5 frames
+    assert st.breakpoints[0].evals == 5 and st.breakpoints[0].hits == 0
+    tasks[0].sockets[0].data[2] = 500
+    st.run_batch(seq, 5)
+    assert st.hit["task"] == 0 and st.breakpoints[0].hits == 1 and st.mid_frame
+
+
+def test_condition_names_x_z_s_frame_and_n():
+    tasks, seq, st, _, _ = make()
+    tasks[1].sockets[0].direction = "IN"
+    # A.out = [1, 2, 3, 4]: z = [1+2j, 3+4j]; B has in = [5, 6], out = [7, 8]
+    ok = ["x[0] == 1 and n == 4", "abs(z[1]) == 5", "mean(x) == 2.5", "any(x > 3) and not any(isnan(x))"]
+    for cond in ok:
+        st.set_breakpoints([{"task": 0, "condition": cond}])
+        st.hit = None
+        st.run_batch(seq, 1)
+        assert st.hit is not None, cond
+        st.finish_frame(seq)
+    st.set_breakpoints([{"task": 1, "condition": "s[0][0] == 5 and frame >= 0"}])      # an input of the task, by index
+    st.hit = None
+    st.run_batch(seq, 1)
+    assert st.hit["task"] == 1
+    st.set_breakpoints([{"task": 1, "socket": 0, "condition": "x[1] == 6"}])             # the socket chosen as x
+    st.hit = None
+    st.run_batch(seq, 1)
+    assert st.hit["task"] == 1
+
+
+@pytest.mark.parametrize("cond", ["__import__('os')", "x.max() > 1", "open('f')", "x ** 2 > 1", "[0] * 10", "'a'", "lambda: 1", "x[0] = 1",
+                                  "unknown > 1", "(x for x in s)", "max(x, key=abs)", "x if 1 else 2", "y > 1", "a" * 400])
+def test_conditions_that_could_run_code_are_refused(cond):
+    tasks, seq, st, _, _ = make()
+    with pytest.raises(ValueError):
+        st.set_breakpoints([{"task": 0, "condition": cond}])
+    assert st.breakpoints == []                                                # nothing changed
+
+
+def test_a_condition_that_fails_stops_and_is_disabled_with_its_error():
+    tasks, seq, st, states, _ = make()
+    st.set_breakpoints([{"task": 0, "condition": "x[10] > 0"}])
+    st.run_batch(seq, 5)
+    bp = st.breakpoints[0]
+    assert st.hit["error"].startswith("IndexError") and not bp.enabled and bp.error
+    st.publish(True)
+    assert states[-1]["breakpoints"][0]["error"] == bp.error and states[-1]["hit"]["id"] == bp.id
+
+
+def test_counters_follow_a_breakpoint_that_keeps_its_id_and_cost_is_measured():
+    tasks, seq, st, _, _ = make()
+    st.set_breakpoints([{"task": 0, "condition": "max(x) > 100"}])
+    st.run_batch(seq, 20)
+    bp = st.breakpoints[0]
+    assert bp.evals == 20 and bp.to_dict()["avg_us"] > 0
+    st.set_breakpoints([{"id": bp.id, "task": 0, "condition": "max(x) > 100", "enabled": False}])
+    assert st.breakpoints[0].evals == 20                                       # same id, same condition: counters kept
+    st.set_breakpoints([{"id": bp.id, "task": 0, "condition": "max(x) > 200"}])
+    assert st.breakpoints[0].evals == 0                                        # another condition: counters start again
+    with pytest.raises(ValueError, match="no task 9"):
+        st.set_breakpoints([{"task": 9}])
+
+
+def test_stepping_n_frames_stops_at_a_breakpoint():
+    tasks, seq, st, _, _ = make()
+    st.set_breakpoints([{"task": 2}])
+    st.run_frames(seq, 50)
+    assert st.hit["task"] == 2 and seq.frames == 0 and seq.log == ["A", "B", "C"]
+    st.set_breakpoints([])
+    st.run_frames(seq, 50)
+    assert seq.frames == 50 and st.hit is None
+
+
+def test_a_running_loop_pauses_at_a_breakpoint_and_tells_the_pages():
+    tasks, seq, st, states, shots, run, loop = setup_loop()
+    try:
+        tasks[1].sockets[0].direction = "IN"
+        run.add_breakpoint("B", "x[0] > 6")                                    # B.out = [7, 8]; by name
+        assert wait_for(lambda: states[-1]["paused"] and states[-1]["hit"] is not None)
+        assert run.state == PAUSED and states[-1]["hit"]["task"] == 1 and states[-1]["last"] == 1
+        assert states[-1]["breakpoints"][0]["hits"] == 1
+        n = len(seq.log)
+        time.sleep(0.15)
+        assert len(seq.log) == n                                               # it really waits
+        assert shots and frames.decode(shots[-1][0])["data"].tolist()           # the data of the task that stopped are copied
+        run.set_state(RUNNING)
+        assert wait_for(lambda: states[-1]["hit"] is not None and len(seq.log) > n + 2)   # it runs on and stops again
+    finally:
+        loop.end()
+
+
+# --- breakpoints before a task ----------------------------------------------------------------------
+
+def test_a_breakpoint_before_a_task_stops_without_running_it_and_resumes_through_it():
+    tasks, seq, st, states, _ = make()
+    st.finish_frame(seq)                                                      # one frame: the order of the tasks is known
+    seq.log.clear()
+    st.set_breakpoints([{"task": 1, "when": "before"}])
+    st.run_batch(seq, 100)
+    assert seq.log == ["A"] and st.hit["task"] == 1 and st.hit["when"] == "before"
+    assert (st.last, st.next, st.mid_frame) == (0, 1, True)                    # B has not run; it is next
+    assert st.inspected() == 1                                                 # the pages look at the task about to run
+    st.run_batch(seq, 100)                                                     # resume: B runs now (no second stop at once)...
+    assert seq.log[:3] == ["A", "B", "C"]
+    assert st.hit["task"] == 1 and seq.log.count("B") == 1 and seq.log[-1] == "A"   # ...and the next frame stops before B again
+
+
+def test_stepping_stops_before_a_task_then_steps_through_it():
+    tasks, seq, st, _, _ = make()
+    st.finish_frame(seq)
+    seq.log.clear()
+    st.set_breakpoints([{"task": 1, "when": "before"}])
+    st.step_task(seq)                                                          # A
+    st.step_task(seq)                                                          # stops before B: nothing runs
+    assert seq.log == ["A"] and st.hit["when"] == "before"
+    st.step_task(seq)                                                          # B runs
+    assert seq.log == ["A", "B"] and st.hit is None
+
+
+def test_before_a_task_at_the_frame_boundary_and_the_first_frame_is_a_guess():
+    tasks, seq, st, _, _ = make()
+    st.set_breakpoints([{"task": 0, "when": "before"}])
+    st.run_batch(seq, 2)                                                       # the order of a frame is learned by the first one: no stop in it
+    assert seq.log == ["A", "B", "C"] and st.hit["task"] == 0 and st.frame == 1   # then it stops before A of the second frame
+    tasks, seq, st, _, _ = make()
+    st.finish_frame(seq)
+    seq.log.clear()
+    st.set_breakpoints([{"task": 0, "when": "before"}])
+    st.run_batch(seq, 5)                                                       # at a boundary: before the first task of the frame
+    assert seq.log == [] and st.hit["task"] == 0 and not st.mid_frame
+
+
+def test_a_condition_before_a_task_reads_its_inputs():
+    tasks, seq, st, _, _ = make()
+    tasks[1].sockets[0].direction = "IN"
+    st.finish_frame(seq)
+    st.set_breakpoints([{"task": 1, "when": "before", "condition": "x[0] == 5"}])      # B.in = [5, 6]: the input is the default x
+    st.run_batch(seq, 3)
+    assert st.hit["task"] == 1 and st.hit["when"] == "before"
+    st.set_breakpoints([{"task": 1, "when": "after", "condition": "x[0] == 7"}])       # after: the output [7, 8]
+    st.hit = None
+    st.run_batch(seq, 3)
+    assert st.hit["task"] == 1 and st.hit["when"] == "after" and seq.log[-1] == "B"
+    with pytest.raises(ValueError, match="when"):
+        st.set_breakpoints([{"task": 1, "when": "during"}])
+
+
+def test_workspace_flags_status_sockets_taps_and_reads_forward_sockets(monkeypatch):
+    import spulse.stepper as debug_module
+
+    tasks, seq, st, states, _ = make()
+    tasks[0].sockets.append(Socket("status", [0]))
+    tasks[2].sockets.append(Socket("out", [1, 2]))
+    tasks[1].sockets[1].direction = "directions.FWD"                       # a forward socket owns data like an output
+    monkeypatch.setattr(debug_module, "created_taps", lambda: [type("T", (), {"module": tasks[2].module})()])   # C is a tap's task
+    st.step_task(seq)
+    st.publish(True)
+    ws = {(w["task"], w["name"]): w for w in states[-1]["workspace"]}
+    assert ws[(0, "status")]["status"] is True and ws[(0, "out")]["status"] is False
+    assert ws[(1, "out")]["dir"] == "fwd" and ws[(1, "out")]["min"] == 7.0
+    assert all(w["tap"] for w in states[-1]["workspace"] if w["task"] == 2) and not ws[(0, "out")]["tap"]
+
+
+# --- the tasks of the taps are not steps ------------------------------------------------------------
+
+def test_stepping_skips_the_tasks_of_the_taps(monkeypatch):
+    import spulse.stepper as debug_module
+
+    tasks = [Task("A", [Socket("out", [1, 2])]), Task("tapA", [Socket("in", [1, 2])]), Task("B", [Socket("out", [3, 4])]), Task("C")]
+    seq = Sequence(tasks)
+    states = []
+    st = Stepper(tasks, states.append, lambda v, iq: None)
+    monkeypatch.setattr(debug_module, "created_taps", lambda: [type("T", (), {"module": tasks[1].module})()])
+    st.step_task(seq)                                                     # A
+    assert seq.log == ["A"] and st.state(True)["last"] == 0 and st.state(True)["next"] == 2   # the tap is not "next": B is
+    st.step_task(seq)                                                     # the tap runs on the way, then B: one step
+    assert seq.log == ["A", "tapA", "B"] and st.state(True)["last"] == 2 and st.state(True)["next"] == 3
+    st.step_task(seq); st.step_task(seq)                                  # C, then the next frame's A across the boundary
+    assert seq.log == ["A", "tapA", "B", "C", "A"] and st.state(True)["last"] == 0
+    # a tap that ends a frame: the position shows the task it observes
+    tasks2 = [Task("A", [Socket("out", [1])]), Task("tapA", [Socket("in", [1])])]
+    seq2, st2 = Sequence(tasks2), Stepper(tasks2, lambda s: None, lambda v, iq: None)
+    monkeypatch.setattr(debug_module, "created_taps", lambda: [type("T", (), {"module": tasks2[1].module})()])
+    st2.step_task(seq2); st2.step_task(seq2)
+    assert st2.state(True)["last"] == 0 and st2.inspected() == 0          # "ran A", not "ran the tap"
+
+
+def test_a_breakpoint_before_a_task_ignores_the_taps_between(monkeypatch):
+    import spulse.stepper as debug_module
+
+    tasks = [Task("A", [Socket("out", [1, 2])]), Task("tapA", [Socket("in", [1, 2])]), Task("B", [Socket("in", [3, 4])])]
+    seq, st = Sequence(tasks), Stepper(tasks, lambda s: None, lambda v, iq: None)
+    monkeypatch.setattr(debug_module, "created_taps", lambda: [type("T", (), {"module": tasks[1].module})()])
+    st.finish_frame(seq)
+    seq.log.clear()
+    st.set_breakpoints([{"task": 2, "when": "before"}])
+    st.step_task(seq)                                                     # A
+    st.step_task(seq)                                                     # the tap runs, then the stop before B
+    assert seq.log == ["A", "tapA"] and st.hit["task"] == 2 and st.state(True)["next"] == 2

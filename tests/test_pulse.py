@@ -132,3 +132,25 @@ def test_tasks_from_follows_the_data_once_per_task():
     found = tasks_from([a], candidates=[d, lone, c, b, a])
     assert {t.name for t in found} == {"a", "b", "c", "d"} and found[0] is a
     assert found.index(b) < found.index(d)
+
+
+def test_starting_paused_runs_no_frame_until_play():
+    seq = FakeSequence()
+    pulse = spulse.SPUlse(seq, port=_port(), ws_port=False, browser=False, paused=True).start(n=1, sleep=0.001)
+    try:
+        time.sleep(0.3)
+        assert seq.frames == 0 and pulse.run_control.state_name == "paused"           # nothing ran before play
+        assert next(c for c in pulse.monitor.controls() if c["name"] == "sequence")["value"] == 2                      # and the page sees "paused"
+        pulse.set_control("sequence", 1)                                                # play
+        assert _wait(lambda: seq.frames > 0)
+    finally:
+        pulse.stop()
+
+
+def test_paused_at_start_is_the_default_only_when_the_page_opens_by_itself():
+    seq = FakeSequence()
+    pulse = spulse.SPUlse(seq, port=_port(), ws_port=False, browser=False).start(n=1, sleep=0.001)    # a test or a service: it runs
+    try:
+        assert _wait(lambda: seq.frames > 0)
+    finally:
+        pulse.stop()

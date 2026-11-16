@@ -67,7 +67,7 @@ def test_adsb_dashboard_runs_on_the_adsb_chain(adsb_url):
     r, out = check_page(adsb_url, CHECK)
     assert r.returncode == 0, r.stderr
     assert out["errors"] == []
-    assert out["widgets"] == ["kpi", "kpi", "gauge", "slider", "slider", "slider", "graph", "top"]
+    assert out["widgets"] == ["kpi", "kpi", "gauge", "slider", "slider", "slider", "sequence-summary", "graph", "top"]
     assert out["nodes"] == 17 and out["rows"] == 17   # the boxes and rows of /graph and /top for this chain
     assert out["kpiHasValue"]
     assert out["threshold"] == 0.55

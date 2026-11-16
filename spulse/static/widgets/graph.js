@@ -1,6 +1,7 @@
 import { registerWidget } from "../sdk/widget.js";
 import { SequenceView, SEQUENCE_SOURCES, VIEW_PROPS } from "./legacy.js";
 import { ProbePanel, createSplit } from "./probe-panel.js";
+import { openTaskMenu } from "./task-menu.js";
 
 /** Graph of the sequence: tasks, links, colored by share of compute time. */
 export class GraphWidget extends SequenceView {
@@ -11,12 +12,15 @@ export class GraphWidget extends SequenceView {
     sources: { ...SEQUENCE_SOURCES, debug: { accepts: ["state"], default: "state:debug", required: false, label: "Position (debug)" } },
     props: { type: "object", properties: {
       ...VIEW_PROPS,
-      direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Sens du graphe : gauche à droite ou haut en bas." } } },
+      direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Sens du graphe : gauche à droite ou haut en bas." },
+      panels: { type: "string", enum: ["tabs", "stack"], default: "tabs", description: "Sondes observées : un onglet par sonde (un seul affiché à la fois, les autres ne copient pas), ou tous les panneaux empilés dans la colonne." },
+      probes: { type: "string", enum: ["all", "declared", "none"], default: "all",
+        description: "Sondes dessinées : toutes (celles de probes=\"all\" et les taps déclarés), seulement les taps déclarés, ou aucune. Cache les sondes, ne les retire pas de la séquence (probes=False au démarrage)." } } },
     size: { w: 7, h: 14, minW: 4, minH: 6 },
   };
   /** The graph is drawn in the left part; the right part (the dock) holds the panels of the observed probes. */
   mountTarget() {
-    const { main, dock } = createSplit(this.body);
+    const { main, dock } = createSplit(this.body, { tabs: this.props.panels !== "stack" });
     this.dock = dock;
     return main;
   }
@@ -27,11 +31,57 @@ export class GraphWidget extends SequenceView {
       controls: false, rankdir: this.props.direction,
       // taps are drawn as probes: a click opens (or closes) a panel observing the tap
       onProbe: probe => this.toggleProbe(probe),
+      probeFilter: probe => this.props.probes === "all" || (this.props.probes === "declared" && !probe.auto),
       isObserving: id => this.panels.has(id),
       debug: () => this._debug,   // where the step-by-step mode is: the graph marks the next and the last task
       // paused: a click on a task shows its sockets in the inspector (the debug-inspector widget follows control:debug_task)
-      onTask: members => this.inspectTask(members),
+      onTaskMenu: (members, evt, node) => this.taskMenu(members, evt, node),
+      onTask: (members, evt) => evt && evt.altKey ? this.toggleBreakpoint(members, evt.shiftKey ? "before" : "after") : this.inspectTask(members),
     };
+  }
+
+  /** Right click on a task: a menu to add a breakpoint before or after it (with a condition), or remove its breakpoints. */
+  taskMenu(members, evt, node) {
+    const d = this._debug;
+    if (!d || !members || !members.length || !this.conn.sources.some(s => s.id === "state:debug")) return;
+    const names = (this.meta("debug").tasks || []).filter(t => members.includes(t.id));
+    const title = names.length ? (names.length > 1 ? `${names[0].module} · ${names[0].name} ×${names.length}` : `#${names[0].id} ${names[0].module} · ${names[0].name}`) : "Task";
+    openTaskMenu({
+      x: evt.clientX, y: evt.clientY, title,
+      have: (d.breakpoints || []).filter(b => members.includes(b.task)),
+      onAdd: async (when, condition) => {
+        const next = [...this._bpItems(), ...members.map(task => ({ task, when, ...(condition ? { condition } : {}) }))];
+        return this._saveBreakpoints(next, true);
+      },
+      onRemove: id => this._saveBreakpoints(this._bpItems().filter(b => b.id !== id)),
+    });
+  }
+
+  _bpItems() {
+    return ((this._debug && this._debug.breakpoints) || []).map(b => ({ id: b.id, task: b.task, when: b.when, socket: b.socket ?? undefined, condition: b.condition || undefined, enabled: b.enabled }));
+  }
+
+  /** Send the list of breakpoints. Resolves with the reason when the server refuses it and `quiet` (the caller shows it). */
+  async _saveBreakpoints(next, quiet = false) {
+    try {
+      const r = await fetch(this.conn.server + "/api/breakpoints", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) });
+      if (!r.ok) throw new Error((await r.json()).error || `HTTP ${r.status}`);
+      return "";
+    } catch (e) {
+      if (quiet) return e.message;
+      this.showError(e.message);
+      return e.message;
+    }
+  }
+
+  /** Alt-click on a task: a breakpoint after it (Alt+Shift: before it) on every task of a group, or none if it already has one without condition. */
+  async toggleBreakpoint(members, when = "after") {
+    const d = this._debug;
+    if (!d || !members || !members.length) return;
+    const items = this._bpItems();
+    const plain = items.filter(b => members.includes(b.task) && !b.condition && (b.when || "after") === when);
+    const next = plain.length ? items.filter(b => !plain.includes(b)) : [...items, ...members.map(task => ({ task, when }))];
+    await this._saveBreakpoints(next);
   }
 
   inspectTask(members) {

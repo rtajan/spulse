@@ -15,5 +15,8 @@ import "./iq-time.js";
 import "./constellation.js";
 import "./periodogram.js";
 import "./waterfall.js";
+import "./histogram.js";
 import "./socket-table.js";
 import "./debug-inspector.js";
+import "./socket-explorer.js";
+import "./breakpoints.js";

@@ -54,10 +54,12 @@ class SPUlse:
     probes. ``probes="all"`` puts an idle tap on every output socket (see ``spulse.tap.probe_all``): every socket
     of the graph can then be observed with a click, for about 0.2 us per probe and per frame (shown in the graph).
     Other keywords go to ``SequenceMonitor`` (``layout``, ``port``, ``period``...). ``browser``: open the page at
-    start (default: when run from a terminal of this machine).
+    start (default: when run from a terminal of this machine). ``paused``: start with the sequence paused, so that no frame
+    runs before the page is open and play is pressed; by default it is paused when the page opens by itself (a person at
+    a terminal) and runs otherwise (a test, a service, SSH).
     """
 
-    def __init__(self, sequence=None, *, firsts=None, n_threads=1, probes=None, browser=None, **options):
+    def __init__(self, sequence=None, *, firsts=None, n_threads=1, probes=None, browser=None, paused=None, **options):
         unknown = set(options) - set(_MONITOR_OPTIONS)
         if unknown:
             raise TypeError(f"unknown option(s): {', '.join(sorted(unknown))}")
@@ -66,10 +68,13 @@ class SPUlse:
         if probes and sequence is not None:
             raise ValueError('probes="all" needs SPUlse to build the sequence: give firsts=... (or nothing), not a sequence')
         self._sequence = sequence
+        self._paused = paused
         self._firsts = firsts
         self.n_threads = n_threads
         self.probes = probes
         self.browser = browser
+        if "port" not in options and os.environ.get("SPULSE_PORT"):   # the port without a line of code (a second script, a test)
+            options["port"] = int(os.environ["SPULSE_PORT"])
         self.options = options
         self._pending = []        # declarations made before start, replayed on the monitor
         self.monitor = None
@@ -145,15 +150,19 @@ class SPUlse:
         self._pending.clear()
         if debug is None:
             debug = self.n_threads == 1 and len(seq.get_tasks_per_threads()) == 1
-        self.run_control = self.monitor.add_run_control(debug=debug)
+        opens = bool(self.browser or (self.browser is None and _auto_browser()))
+        paused = opens if self._paused is None else bool(self._paused)
+        self.run_control = self.monitor.add_run_control(debug=debug, paused=paused)
         self.monitor.start()
+        if paused:
+            print("spulse: paused at start, press play on the page (no frame is lost)", flush=True)
         if self.probe_taps:
             print(f"spulse: {len(self.probe_taps)} probes (idle until observed; their cost is shown in the graph)", flush=True)
         if loop:
             self._finished.clear()
             self._worker = threading.Thread(target=self._loop, args=(n, sleep, each), name="SPUlse-loop", daemon=True)
             self._worker.start()
-        if self.browser or (self.browser is None and _auto_browser()):
+        if opens:
             threading.Thread(target=webbrowser.open, args=(self.monitor.url + "/",), daemon=True).start()
         return self
 
@@ -227,3 +236,23 @@ class SPUlse:
         if monitor is not None and not name.startswith("_"):
             return getattr(monitor, name)
         raise AttributeError(name)
+
+
+def debug(sequence=None, *, probes=True, paused=True, n=1, sleep=0.005, **options):
+    """The debug page for the sequence of the script, in one call: every socket can be observed (a probe on each),
+    the sequence starts paused, and the page has the graph, the socket explorer (tables, plots, how to read a socket)
+    and the breakpoints. Not for real time: stepping and probes slow the sequence down.
+
+        import spulse
+        ...                  # the StreamPU modules of the script, bound as usual
+        spulse.debug()
+
+    ``sequence``: a built ``spu.Sequence`` (then no probes: they are added when SPUlse builds the sequence).
+    ``probes=False``: no probe on the sockets. ``paused=False``: run at once. ``n``, ``sleep``: frames per batch and
+    seconds between batches (a frame every few milliseconds by default, so that the page can follow). The other
+    keywords go to ``SPUlse`` (``layout``, ``port``, ``firsts``, ``n_threads``...). Blocks until Ctrl-C; returns the
+    ``SPUlse``. The page (graph settings) can hide the probes, not remove them.
+    """
+    pulse = SPUlse(sequence, probes="all" if probes and sequence is None else None, paused=paused, **options)
+    pulse.run(n=n, sleep=sleep)
+    return pulse

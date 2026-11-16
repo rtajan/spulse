@@ -85,6 +85,19 @@ export function binFrequency(k, nfft, fs, complex) {
   return complex ? (k - nfft / 2) * fs / nfft : k * fs / nfft;
 }
 
+/**
+ * Exponential average of power spectra over time: `tau` ms is the time constant, `dt` ms the time since the previous
+ * spectrum. The smoothing depends on time, not on the number of frames, so changing the refresh period (fewer frames
+ * received) does not change how much the spectrum is smoothed.
+ */
+export function averagePowerTime(previous, current, tau, dt) {
+  if (!previous || previous.length !== current.length || !(tau > 0) || !(dt > 0)) return current;
+  const a = 1 - Math.exp(-dt / tau);
+  const out = new Float64Array(current.length);
+  for (let k = 0; k < out.length; k++) out[k] = previous[k] + a * (current[k] - previous[k]);
+  return out;
+}
+
 /** Exponential average of power spectra: `avg` frames weigh as many as the past (avg <= 1: no memory). */
 export function averagePower(previous, current, avg) {
   if (!previous || previous.length !== current.length || avg <= 1) return current;

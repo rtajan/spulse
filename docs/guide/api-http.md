@@ -13,6 +13,7 @@ Serveur du `SequenceMonitor`. CORS ouvert (`*`), pas de cache.
 | POST | `/api/layout` | un layout complet : vérifié puis écrit dans le fichier (ancien gardé en `.bak`) ; renvoie `/api/layout/info`. 400 layout invalide, 403 hors de la machine locale, 409 pas de fichier (layout donné en dict) |
 | GET | `/api/source?id=<source>` | `{id, seq, data}` : dernière valeur d'une source (404 si inconnue ; `seq` 0 et `data` null avant la première) ; pour un tap, la trame binaire (`application/octet-stream`, en-tête `X-Spulse-Seq`) |
 | GET | `/spulse/...` | modules du SDK (`/spulse/sdk/engine.js`, `/spulse/sdk/widget.js`) et widgets |
+| GET, POST | `/api/breakpoints` | les [points d'arrêt](debug.md#points-darrêt) du mode debug : `[{id, task, when, socket, condition, enabled, hits, evals, avg_us, error}]` (`when` : `after` ou `before`) ; POST remplace toute la liste (`[{task, when?, socket?, condition?, enabled?, id?}]`), 400 avec la raison si une condition ou une tâche est refusée (rien ne change) |
 | GET | `/api/taps` | état des [taps](taps.md) : `enabled`, `calls`, `captured`, `published` |
 | GET | `/api/info` | `{"protocol": 1, "ws_port": <port ou null>, "ws_same_port": <bool>}` ; avec `ws_same_port`, le WebSocket est sur le port HTTP et la page l'ouvre sur sa propre adresse (`/ws`), voir [accès à distance](acces-distant.md) |
 | GET | `/api/sources` | description des [sources typées](sources.md) |

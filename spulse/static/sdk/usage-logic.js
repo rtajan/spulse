@@ -22,6 +22,7 @@ export function pinnedEntry(entries, cols, detail, w = 6, h = 7) {
   while (ids.has(id)) id = `${base}_${k++}`;
   const entry = { id, type: detail.type, x: 0, y: bottom, w: Math.min(w, cols), h, source: detail.source };
   if (detail.title) entry.title = detail.title;
+  if (detail.props && Object.keys(detail.props).length) entry.props = { ...detail.props };
   return entry;
 }
 
