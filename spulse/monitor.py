@@ -245,12 +245,19 @@ class SequenceMonitor:
         if mtime == self._layout_mtime:
             return False
         self._layout_mtime = mtime
-        try:
-            self._layout = load_layout(p)
-            self._layout_error = None
-        except (ValueError, OSError) as e:  # JSONDecodeError is a ValueError
-            msg = str(e)
-            self._layout_error = msg if p.name in msg else f"{p.name}: {msg}"
+        for attempt in range(3):  # an editor may still be writing it: read again before calling it broken
+            try:
+                self._layout = load_layout(p)
+                self._layout_error = None
+                break
+            except (ValueError, OSError) as e:  # JSONDecodeError is a ValueError
+                msg = str(e)
+                self._layout_error = msg if p.name in msg else f"{p.name}: {msg}"
+                time.sleep(0.1)
+                try:
+                    self._layout_mtime = p.stat().st_mtime_ns
+                except OSError:
+                    pass
         self._layout_version += 1
         return True
 
