@@ -136,7 +136,7 @@ def auto_layout(sources, title="SPUlse", cols=12):
 
     ``sources`` is the description of the sources (``SourceRegistry.describe()``). From top to bottom: a row
     of cards (sequence control, one tile per scalar, a gauge when it has bounds, one slider, toggle or button
-    per control), the graph and the top side by side, one signal view per tap, then the socket inspector of
+    per control), the summary of the sequence, the graph and the top side by side, one signal view per tap, then the socket inspector of
     the debug mode.
     """
     by_id = {s["id"]: s for s in sources}
@@ -182,6 +182,11 @@ def auto_layout(sources, title="SPUlse", cols=12):
         c["x"], c["y"] = x, y
         x += c["w"]
     y = y + 2 if cards else 0
+
+    if "task_stats" in by_id:  # uptime, frames, rates, time per frame, load, socket memory
+        sm = add("sequence-summary", cols, 2, id="summary")
+        sm["y"] = y
+        y += 2
 
     if "graph" in by_id:
         g = add("graph", 7, 12, id="graph")

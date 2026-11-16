@@ -64,14 +64,14 @@ def test_auto_layout_shows_every_declared_source_and_is_valid():
     assert by_source["tap:iq"] == "periodogram" and by_source["tap:x"] == "iq-time"
     assert "tap:auto.probe" not in by_source               # probes="all" ones are observed from the graph
     types = [w["type"] for w in layout["widgets"]]
-    assert {"sequence-control", "graph", "top", "debug-inspector"} <= set(types)
+    assert {"sequence-control", "sequence-summary", "graph", "top", "debug-inspector"} <= set(types)
     # the controls of SPUlse itself have their own widgets
     assert "control:sequence" not in by_source and "control:debug_step" not in by_source
 
 
 def test_auto_layout_of_a_bare_sequence_is_graph_and_top():
     layout = auto_layout(SOURCES[:2])
-    assert [w["type"] for w in layout["widgets"]] == ["graph", "top"]
+    assert [w["type"] for w in layout["widgets"]] == ["sequence-summary", "graph", "top"]
 
 
 def test_auto_layout_ids_are_unique_and_follow_the_schema():

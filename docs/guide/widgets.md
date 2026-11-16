@@ -157,6 +157,22 @@ Les plots (`iq-time`, `periodogram`, `waterfall`, `constellation`) se zooment et
 Hors du cadre du tracé (graduations), la molette fait défiler la page normalement. Un repère « zoomed · double-click to reset » apparaît tant que la vue n'est pas automatique. Dans `iq-time`, zoomer sur le temps ré-ajuste l'échelle verticale aux échantillons visibles (sauf si vous l'avez déplacée ou fixée). La vue n'est pas mémorisée : elle revient à l'automatique si le widget est reconstruit (changement de réglage).
 - Essayer : `.venv/bin/python examples/signals.py --layout examples/layouts/signal.json` ([signals.py](../../examples/signals.py)).
 
+## Résumé de la séquence
+
+Le widget `sequence-summary` affiche les chiffres de toute la séquence en tuiles : durée de fonctionnement (`uptime`), trames traitées (`frames`), trames par seconde (`fps`), un débit par `add_rate` (`rates`), temps de séquence par trame (`perframe`), charge de calcul avec sa jauge (`load`), niveau de la FIFO radio (`fifo`, seulement s'il y en a une) et mémoire des sockets (`mem`). Ce sont les tuiles que le `top` affichait au-dessus de son tableau, calculées de la même façon ; dans un dashboard, le `top` ne les montre plus (`"props": {"summary": true}` les remet).
+
+| Propriété | Défaut | Rôle |
+| --- | --- | --- |
+| `items` | toutes | tuiles affichées, dans l'ordre de la liste ; `"rates"` donne un débit par tuile, `"rate:<nom>"` un seul débit. Dans l'engrenage : une case à cocher par tuile |
+| `labels` | – | libellés à changer, par tuile : `{"fps": "Trames / s", "rate:crc_ok": "CRC OK"}` |
+| `columns` | 0 | tuiles par ligne (0 : selon la largeur) |
+
+```json
+{"id": "summary", "type": "sequence-summary", "x": 0, "y": 4, "w": 12, "h": 2,
+ "props": {"items": ["fps", "rate:crc_ok", "load"], "labels": {"fps": "Trames / s"}}}
+```
+Sources : `task_stats` (rôle `stats`) et `graph` (rôle `graph`, pour la mémoire des sockets), trouvées seules.
+
 ## Contrôle de séquence
 
 Le widget est une barre de boutons ronds comme dans un lecteur : ⏸ / ▶ (pause et reprise), ■ (arrêt : **deux clics** — le premier transforme le bouton en pastille rouge « ✓ Confirm » pendant 3 s, y compris sous la souris ; le second arrête), ↺ (remise à zéro des statistiques), puis l'état (Running, Paused, Stopped). Les pastilles d'état des widgets `graph` et `top` suivent aussi : « paused » ou « stopped » au lieu de « running » (StreamPU ne sait pas que la boucle a cessé d'appeler la séquence : l'état vient du contrôle de séquence). Chaque bouton a une infobulle et un `aria-label` ; tous sont grisés une fois la séquence arrêtée.

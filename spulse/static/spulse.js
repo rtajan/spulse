@@ -579,6 +579,7 @@
       meterEls[m.key] = d;
     }
     root.appendChild(meters);
+    if (opts.summary === false) meters.style.display = "none";  // the dashboard shows them in the sequence-summary widget
     // One meter per rate declared by the server (SequenceMonitor.add_rate), after the fixed ones.
     let rateNames = "";
     function setRates(rates) {

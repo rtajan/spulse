@@ -121,3 +121,17 @@ PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python scripts/measure_probes.
 3. En pause, **cliquer sur une tâche** du graphe : l'inspecteur debug (en bas) passe sur cette tâche.
 4. Reprendre (Espace), cliquer sur une sonde pâle : un panneau s'ouvre à droite du graphe ; **Pin** ajoute la vue en bas de la page, la ligne d'état montre « • » ; Save layout (engrenage) l'enregistre.
 5. Ctrl-C quitte proprement. La mesure ADSB donne le coût des sondes sur une vraie chaîne : à reporter ici.
+
+
+# Widget « Résumé de la séquence » (16 novembre)
+
+Demande : les tuiles du haut du top (durée, trames, trames par seconde, temps par trame, charge, mémoire des sockets) deviennent un widget à part, dont on choisit les tuiles et les libellés.
+
+- **Widget `sequence-summary`** ([widgets/sequence-summary.js](../../spulse/static/widgets/sequence-summary.js), calculs dans [sdk/summary.js](../../spulse/static/sdk/summary.js), sans DOM et testés) : mêmes chiffres que le top, plus un débit par `add_rate` et la FIFO radio quand elle existe. Propriétés `items` (tuiles et ordre, `rate:<nom>` pour un débit), `labels` (libellés), `columns`.
+- **Le top** n'affiche plus ses tuiles dans un dashboard (propriété `summary`, faux par défaut) ; la page `/top` d'origine les garde.
+- **L'engrenage** sait éditer une liste de choix : une case à cocher par tuile (type « checks » de l'inspecteur, pour un tableau dont les éléments ont `enum` ou `x-choices`). Les valeurs hors liste (`rate:crc_ok`) et l'ordre sont gardés.
+- **Layout automatique** : le résumé occupe une ligne entre les cartes et le graphe. Le dashboard ADSB d'exemple l'a aussi (graphe et top descendus de deux lignes).
+
+**Vérifié** : `tests/js/summary_test.mjs` (14 vérifications : chiffres, ordre, libellés, FIFO, premier échantillon, cases à cocher) ; dans Chrome sur `signals.py` (StreamPU 1.3.0) : tuiles affichées, top sans tuiles, deux tuiles décochées et `fps` renommé depuis l'engrenage ; toute la suite : 102 réussis.
+
+**Comment vérifier** : `.venv/bin/python examples/signals.py` puis `http://127.0.0.1:8050/` ; la ligne de tuiles est au-dessus du graphe ; engrenage du widget → décocher `uptime`, écrire `{"fps": "Trames / s"}` dans `labels` → la tuile change ; Save layout pour garder.

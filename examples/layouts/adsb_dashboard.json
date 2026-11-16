@@ -13,7 +13,8 @@
     {"id": "gain", "type": "slider", "x": 0, "y": 2, "w": 4, "h": 2, "source": "control:gain"},
     {"id": "threshold", "type": "slider", "x": 4, "y": 2, "w": 4, "h": 2, "source": "control:threshold"},
     {"id": "f", "type": "slider", "x": 8, "y": 2, "w": 4, "h": 2, "source": "control:F"},
-    {"id": "graph", "type": "graph", "x": 0, "y": 4, "w": 7, "h": 14},
-    {"id": "top", "type": "top", "x": 7, "y": 4, "w": 5, "h": 14}
+    {"id": "summary", "type": "sequence-summary", "x": 0, "y": 4, "w": 12, "h": 2},
+    {"id": "graph", "type": "graph", "x": 0, "y": 6, "w": 7, "h": 14},
+    {"id": "top", "type": "top", "x": 7, "y": 6, "w": 5, "h": 14}
   ]
 }

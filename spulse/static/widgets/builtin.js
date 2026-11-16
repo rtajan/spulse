@@ -2,6 +2,7 @@
 import "./source-view.js";
 import "./graph.js";
 import "./top.js";
+import "./sequence-summary.js";
 import "./slider.js";
 import "./field.js";
 import "./toggle.js";

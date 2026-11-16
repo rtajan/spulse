@@ -4,7 +4,7 @@
  * every change of the page to the layout file, otherwise reloading the page brings the layout back.
  */
 import { manifestRoles } from "./logic.js";
-import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource,
+import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource, toggleChoice,
   hasSlider, sliderPosition, sliderValue, SLIDER_STEPS } from "./inspector-logic.js";
 
 const CSS = `
@@ -35,6 +35,8 @@ const CSS = `
 .sp-inspector .problems:empty{display:none}
 .sp-inspector .note{margin-top:14px;color:var(--sp-muted);font-size:11px;word-break:break-word}
 .sp-inspector .note.bad{color:var(--sp-bad)}
+.sp-inspector .checks{display:flex;flex-wrap:wrap;gap:4px 12px}
+.sp-inspector label.check{display:inline-flex;align-items:center;gap:4px;font-weight:400;margin:0}
 .sp-inspector .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .sp-inspector button.primary{background:var(--sp-accent);border-color:var(--sp-accent);color:#fff}
 .sp-inspector button:disabled{opacity:.5;cursor:default}
@@ -78,6 +80,7 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
   }
 
   function fieldRow(field) {
+    if (field.kind === "checks") return checksRow(field);
     const row = h("div", { class: "field" });
     const id = "sp-f-" + field.key;
     row.appendChild(h("label", { for: id }, field.label));
@@ -129,6 +132,28 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
       wrap.append(slider, input);
       row.append(wrap, err);
     } else row.append(input, err);
+    if (field.description) row.appendChild(h("div", { class: "desc" }, field.description));
+    return row;
+  }
+
+  /** A list of check boxes: which tiles, columns... to show. Off-list values in the layout are kept. */
+  function checksRow(field) {
+    const row = h("div", { class: "field" });
+    row.appendChild(h("label", {}, field.label));
+    const box = h("div", { class: "checks" });
+    for (const opt of field.options) {
+      const id = `sp-c-${field.key}-${opt}`;
+      const item = h("label", { for: id, class: "check" });
+      const cb = h("input", { type: "checkbox", id });
+      cb.checked = ((current.props || {})[field.key] ?? field.default ?? []).includes(opt);
+      cb.addEventListener("change", () => {
+        const r = toggleChoice(field, (current.props || {})[field.key], opt, cb.checked);
+        apply(withProp(current, field.key, r.unset ? undefined : r.value));
+      });
+      item.append(cb, document.createTextNode(" " + opt));
+      box.appendChild(item);
+    }
+    row.appendChild(box);
     if (field.description) row.appendChild(h("div", { class: "desc" }, field.description));
     return row;
   }

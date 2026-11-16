@@ -7,20 +7,23 @@ import { manifestRoles } from "./logic.js";
 /**
  * The fields of the form for the `props` schema of a manifest.
  * Each field: `{key, kind, label, description, default, min, max, step, options}` where kind is
- * "select" (an enum), "integer", "number", "boolean", "text" or "json" (arrays and objects).
+ * "select" (an enum), "integer", "number", "boolean", "text", "checks" (an array of strings picked from a list:
+ * `items.enum` or `items["x-choices"]`, which also accepts values off the list) or "json" (other arrays and objects).
  */
 export function fieldsFor(schema) {
   const out = [];
   for (const [key, def] of Object.entries((schema && schema.properties) || {})) {
     let kind;
+    const choices = def.type === "array" && def.items && (def.items.enum || def.items["x-choices"]);
     if (def.enum) kind = "select";
+    else if (choices) kind = "checks";
     else if (def.type === "integer") kind = "integer";
     else if (def.type === "number") kind = "number";
     else if (def.type === "boolean") kind = "boolean";
     else if (def.type === "string") kind = "text";
     else kind = "json";
     out.push({ key, kind, label: key, description: def.description || "", default: def.default,
-      min: def.minimum, max: def.maximum, step: def.type === "integer" ? 1 : "any", options: def.enum || null,
+      min: def.minimum, max: def.maximum, step: def.type === "integer" ? 1 : "any", options: def.enum || choices || null,
       scale: def["x-scale"] || "linear", logMin: def["x-logMin"] });
   }
   return out;
@@ -54,6 +57,23 @@ export function readField(field, raw) {
       try { return { value: JSON.parse(raw) }; } catch (e) { return { error: "not valid JSON" }; }
     }
   }
+}
+
+/**
+ * The list of a "checks" field once `option` is ticked (`on`) or unticked: the order of the list is kept, a ticked
+ * option goes where it stands among the options, values off the list (`"rate:crc_ok"`) stay. Returns `{value}`, or
+ * `{unset: true}` when the list is back to the default.
+ */
+export function toggleChoice(field, current, option, on) {
+  const list = [...(current ?? field.default ?? [])];
+  let next = list.filter(v => v !== option);
+  if (on) {
+    const rank = field.options.indexOf(option);
+    const at = next.findIndex(v => field.options.includes(v) && field.options.indexOf(v) > rank);
+    if (at < 0) next.push(option); else next.splice(at, 0, option);
+  }
+  if (field.default && JSON.stringify(next) === JSON.stringify(field.default)) return { unset: true };
+  return { value: next };
 }
 
 /** Text to show in a field for the current value (`undefined` means unset). */
