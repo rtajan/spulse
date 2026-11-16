@@ -9,6 +9,9 @@ description = "Observation et pilotage web des séquences StreamPU"
 requires-python = ">=3.9"
 dependencies = ["websockets>=13"]
 
+[project.scripts]
+spulse = "spulse.cli:main"
+
 [tool.setuptools.packages.find]
 include = ["spulse*"]
 

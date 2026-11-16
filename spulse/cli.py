@@ -1,0 +1,97 @@
+"""The ``spulse`` command (also ``python -m spulse``).
+
+    spulse demo [--port 8050] [--probes] [--layout FILE] [--no-browser]
+    spulse check LAYOUT.json [...]
+    spulse --version
+"""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+from .layout import check_layout
+
+WIDGETS_DIR = Path(__file__).parent / "static" / "widgets"
+
+
+def builtin_widgets():
+    """Types of the widgets shipped with SPUlse, read from their manifests (``type: "...", label``)."""
+    types = set()
+    for f in WIDGETS_DIR.glob("*.js"):
+        types.update(re.findall(r'type: "([a-z][a-z0-9-]*)", label', f.read_text(encoding="utf-8")))
+    return types
+
+
+def check_file(path, known=None):
+    """Problems of a layout file, as text lines (empty: valid). Unknown widget types are reported too: a plugin
+    widget is unknown here, so they are warnings, not errors."""
+    try:
+        layout = json.loads(Path(path).read_text(encoding="utf-8"))
+    except OSError as e:
+        return [f"cannot read: {e.strerror or e}"], []
+    except json.JSONDecodeError as e:
+        return [f"not valid JSON: {e.msg} (line {e.lineno}, column {e.colno})"], []
+    errors = check_layout(layout)
+    warnings = []
+    known = builtin_widgets() if known is None else known
+    if isinstance(layout, dict) and isinstance(layout.get("widgets"), list):
+        for i, w in enumerate(layout["widgets"]):
+            if isinstance(w, dict) and isinstance(w.get("type"), str) and w["type"] not in known:
+                name = w.get("id", f"widgets[{i}]")
+                warnings.append(f"{name}: widget type {w['type']!r} is not a built-in one (a plugin?)")
+    return errors, warnings
+
+
+def _version():
+    try:
+        from importlib.metadata import version
+        return version("spulse")
+    except Exception:
+        return "dev"
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="spulse", description="Observe and drive StreamPU sequences from the browser.")
+    p.add_argument("--version", action="version", version=f"spulse {_version()}")
+    sub = p.add_subparsers(dest="command", metavar="command")
+
+    d = sub.add_parser("demo", help="two synthetic signals observed by SPUlse (needs StreamPU)")
+    d.add_argument("--port", type=int, default=8050)
+    d.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to reach the page from another machine")
+    d.add_argument("--probes", action="store_true", help="a probe on every socket, observable with a click in the graph")
+    d.add_argument("--layout", help="layout file (default: spulse-demo.layout.json in this folder, generated page)")
+    d.add_argument("--no-browser", action="store_true", help="do not open the page")
+
+    c = sub.add_parser("check", help="check layout files (structure, grid, ids, widget types)")
+    c.add_argument("layouts", nargs="+", metavar="LAYOUT")
+
+    args = p.parse_args(argv)
+    if args.command == "demo":
+        try:
+            import streampu  # noqa: F401
+        except ImportError:
+            print("spulse demo needs StreamPU in this Python environment (not on PyPI: see docs/guide/demarrage.md)",
+                  file=sys.stderr)
+            return 2
+        from .demo import run
+        run(port=args.port, host=args.host, layout=args.layout, probes=args.probes,
+            browser=False if args.no_browser else None)
+        return 0
+    if args.command == "check":
+        known, bad = builtin_widgets(), 0
+        for path in args.layouts:
+            errors, warnings = check_file(path, known)
+            print(f"{path}: {'ok' if not errors else f'{len(errors)} problem(s)'}")
+            for e in errors:
+                print(f"  error: {e}")
+            for w in warnings:
+                print(f"  warning: {w}")
+            bad += bool(errors)
+        return 1 if bad else 0
+    p.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
