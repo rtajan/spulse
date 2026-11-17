@@ -2,7 +2,7 @@
 
     .venv/bin/python examples/monitor_streampu.py
 
-Then open http://127.0.0.1:8050/ (page described by a layout, option --layout; generated without it), /graph and /top. Ctrl+C to stop.
+Then open http://127.0.0.1:8050/ (the debugger and profiler page; --layout for another), /graph and /top. Ctrl+C to stop.
 A "Load" slider sets the time spent idle between two batches.
 """
 import argparse
@@ -15,7 +15,7 @@ import spulse
 N = 2048
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--layout", help="layout: path or name (e.g. monitor, taps); default: automatic")
+parser.add_argument("--layout", help="layout: path or name; default: the debugger and profiler page of the package")
 parser.add_argument("--port", type=int, default=8050, help="HTTP port (the WebSocket takes the next one)")
 parser.add_argument("--no-ws", action="store_true", help="disable the WebSocket (pages poll over HTTP)")
 args = parser.parse_args()

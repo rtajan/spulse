@@ -9,7 +9,7 @@ import { widgetClass } from "./widget.js";
 import { buildWidget } from "./build.js";
 import { gridPlacement } from "./logic.js";
 import { createInspector } from "./inspector.js";
-import { layoutToSave, pinnedEntry } from "./usage-logic.js";
+import { layoutToSave, pinnedEntry, tabFromHash } from "./usage-logic.js";
 import "../widgets/builtin.js";
 
 const THEME_CSS = `
@@ -43,6 +43,8 @@ export async function mount(root, opts = {}) {
   const server = opts.server || location.origin;
   const conn = await new Connection(server).open();
   conn.onRestart = () => location.reload();
+  conn.settings = await fetch(server + "/api/settings", { cache: "no-store" }).then(r => r.json()).catch(() => null);   // spulse/settings.py
+  if (!opts.theme && conn.settings) injectTheme(conn.settings.values["page.theme"]);
   const getJSON = async path => (await fetch(server + path, { cache: "no-store" })).json();
   let layout = opts.layout || await getJSON("/api/layout");
   let info = opts.layout ? null : await getJSON("/api/layout/info").catch(() => null);
@@ -51,6 +53,37 @@ export async function mount(root, opts = {}) {
   const entries = new Map(), elements = new Map(), originals = new Map(), generated = new Set();
   let selected = null;
   const place = (entry, el) => { Object.assign(el.style, gridPlacement(entry)); el.classList.toggle("sp-selected", entry.id === selected); };
+
+  let active = layout.tabs ? tabFromHash(layout.tabs, location.hash) : 0;   // the tab on show (layouts with tabs)
+  const bar = document.createElement("div");
+  bar.className = "sp-tabs";
+  bar.setAttribute("role", "tablist");
+  bar.style.cssText = "display:flex;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--sp-line);" +
+    "font:13px system-ui,-apple-system,sans-serif;position:sticky;top:0;z-index:5;background:var(--sp-bg)";
+  /** The tab bar: only for a layout with tabs. */
+  function drawTabs() {
+    bar.replaceChildren();
+    bar.style.display = layout.tabs ? "flex" : "none";
+    (layout.tabs || []).forEach((t, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "tab"); b.textContent = t.title; b.dataset.tab = t.id || t.title;
+      b.setAttribute("aria-selected", i === active ? "true" : "false");
+      b.style.cssText = "border:0;border-bottom:2px solid " + (i === active ? "var(--sp-accent)" : "transparent") + ";background:none;" +
+        "padding:6px 14px;cursor:pointer;font:inherit;color:" + (i === active ? "var(--sp-text)" : "var(--sp-muted)") +
+        ";font-weight:" + (i === active ? "600" : "400");
+      b.addEventListener("click", () => showTab(i));
+      bar.appendChild(b);
+    });
+  }
+  /** Show another tab: the widgets of the one left are dropped (they stop observing), its edits are kept in the layout. */
+  function showTab(i) {
+    if (!layout.tabs || i === active) return;
+    layout = layoutToSave(layout, entries, generated, active);
+    active = i;
+    history.replaceState(null, "", "#" + encodeURIComponent(layout.tabs[i].id || layout.tabs[i].title));
+    inspector.close();
+    render();
+  }
 
   let dirty = false;   // changes made on the page and not saved
   function render() {
@@ -62,8 +95,11 @@ export async function mount(root, opts = {}) {
     if (layout.title) document.title = layout.title;
     for (const el of elements.values()) el.remove();
     entries.clear(); elements.clear(); originals.clear(); generated.clear();
-    layout.widgets.forEach((raw, i) => {
-      const entry = { id: `w${i}`, ...raw };
+    if (layout.tabs && active >= layout.tabs.length) active = 0;
+    drawTabs();
+    const shown = layout.tabs ? layout.tabs[active].widgets : layout.widgets;
+    shown.forEach((raw, i) => {
+      const entry = { id: layout.tabs ? `t${active}w${i}` : `w${i}`, ...raw };
       if (raw.id === undefined) generated.add(entry.id);
       const el = buildWidget(conn, entry, conn.sources);
       place(entry, el);
@@ -92,7 +128,7 @@ export async function mount(root, opts = {}) {
 
   /** Write every change made on the page to the layout file. */
   async function save() {
-    const next = layoutToSave(layout, entries, generated);
+    const next = layoutToSave(layout, entries, generated, active);
     const r = await fetch(server + "/api/layout", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(next) });
     const body = await r.json().catch(() => ({}));
@@ -105,6 +141,17 @@ export async function mount(root, opts = {}) {
     return body;
   }
 
+  /** "Save as default": the properties set on this widget become the default of every widget of its type (project settings file). */
+  async function onSaveDefaults(entry) {
+    const set = Object.fromEntries(Object.entries(entry.props || {}).map(([k, v]) => [`${entry.type}.${k}`, v]));
+    if (!Object.keys(set).length) throw new Error("no property set on this widget");
+    const r = await fetch(server + "/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ set }) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+    conn.settings = body;
+    return `${Object.keys(set).join(", ")} saved to ${body.path}`;
+  }
+
   // Settings panel of a widget: opened by the gear of its frame.
   let panelTarget = null;  // set while the settings panel edits a probe panel of the graph, not a widget of the page
   const inspector = createInspector({
@@ -114,6 +161,7 @@ export async function mount(root, opts = {}) {
     saveInfo: () => info,
     onSave: save,
     onCopy: entry => toast.show(copyText(JSON.stringify(entry)) ? "Widget JSON copied" : "Copy refused by the browser"),
+    onSaveDefaults,
   });
   host.addEventListener("spulse-settings", ev => {
     const entry = entries.get(ev.detail.id);
@@ -159,7 +207,7 @@ export async function mount(root, opts = {}) {
     toast.show(info && info.writable ? `Pinned ${entry.title || entry.id}: Save layout (gear) to keep it` : `Pinned ${entry.title || entry.id}`);
   });
 
-  root.replaceChildren(host);
+  root.replaceChildren(bar, host);
   host.style.paddingBottom = "28px";  // room for the status bar
   conn.onStatus = () => status.update();
   status.update();

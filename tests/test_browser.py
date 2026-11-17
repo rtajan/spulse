@@ -87,7 +87,7 @@ def test_graph_and_top_widgets_match_the_legacy_pages(monitor_url):
     probes = count("/dashboard", settled(".spulse.graph .probe"))
     assert probes == 2
     assert count("/dashboard", graph_nodes) + probes == legacy_nodes
-    assert count("/dashboard", top_rows) == legacy_rows
+    assert count("/dashboard#profiler", top_rows) == legacy_rows      # the top is on the Profiler tab
 
 
 INTERACT = """
@@ -122,7 +122,7 @@ INTERACT = """
 """
 
 
-@pytest.mark.parametrize("monitor_url", [["--layout", str(ROOT / "examples" / "layouts" / "controls.json")]], indirect=True)
+@pytest.mark.parametrize("monitor_url", [["--layout", str(ROOT / "tests" / "layouts" / "controls.json")]], indirect=True)
 def test_control_widgets_drive_the_sequence(monitor_url):
     r, out = check_page(monitor_url, INTERACT)
     assert r.returncode == 0, r.stderr
@@ -174,7 +174,7 @@ SEQUENCE = """
 """
 
 
-@pytest.mark.parametrize("monitor_url", [["--layout", str(ROOT / "examples" / "layouts" / "controls.json")]], indirect=True)
+@pytest.mark.parametrize("monitor_url", [["--layout", str(ROOT / "tests" / "layouts" / "controls.json")]], indirect=True)
 def test_sequence_control_pauses_resets_and_stops(monitor_url):
     r, out = check_page(monitor_url, SEQUENCE)
     assert r.returncode == 0, r.stderr
@@ -183,7 +183,7 @@ def test_sequence_control_pauses_resets_and_stops(monitor_url):
                    "disabled": True, "errors": []}
 
 
-TAPS = ROOT / "examples" / "layouts" / "taps.json"
+TAPS = ROOT / "tests" / "layouts" / "taps.json"
 TAP_CHECK = """
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -245,7 +245,7 @@ STOP_STYLE = ("(() => { const b = document.querySelector('button[data-action=sto
               " return [b.textContent.trim(), c.backgroundColor, b.matches(':hover')]; })()")
 
 
-@pytest.mark.parametrize("monitor_url", [["--layout", str(ROOT / "examples" / "layouts" / "controls.json")]], indirect=True)
+@pytest.mark.parametrize("monitor_url", [["--layout", str(ROOT / "tests" / "layouts" / "controls.json")]], indirect=True)
 def test_stop_shows_its_confirmation_and_the_stopped_state_with_real_clicks(monitor_url):
     """With a real mouse the pointer stays on the button after the first click: the confirmation must still be
     visible (the hover style once hid it), and once stopped every pill must say so."""

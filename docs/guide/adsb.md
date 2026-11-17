@@ -1,6 +1,6 @@
 # The ADSB dashboard
 
-The ADSB receiver dashboard is described by [examples/layouts/adsb_dashboard.json](../../examples/layouts/adsb_dashboard.json): no line of JavaScript, nothing ADSB in the widgets' code. The domain lives only in the source identifiers and the labels declared on the Python side.
+The ADSB receiver has no page of its own: it uses the page of the package ([default.json](../../spulse/layouts/default.json), a Debugger tab and a Profiler tab), which names no chain. The *Controls* widget lists what the script declares (the detection threshold, the gain, the quantities); nothing ADSB is in the widgets' code. The domain lives only in the source identifiers and the labels declared on the Python side.
 
 | Widget | Source | Declared by (`app/adsb_radio.py`) |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ In `app/adsb_radio.py`, two changes (the ADSB repository is not modified by SPUl
 ```python
 import spulse
 ...
-monitor = spulse.SequenceMonitor(seq, period=1.0, port=8050, layout="path/to/adsb_dashboard.json")
+monitor = spulse.SequenceMonitor(seq, period=1.0, port=8050)
 ```
 instead of `adsb.SequenceMonitor(...)`, and SPUlse installed in the same environment (`pip install -e /Users/rtajan/workspace/spulse`). The rest (`add_rate`, `add_control`, `start`) does not change. The page is then at `http://127.0.0.1:8050/dashboard`; `/graph` and `/top` remain available.
 

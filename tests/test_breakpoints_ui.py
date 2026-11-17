@@ -12,7 +12,7 @@ pytestmark = [
     pytest.mark.skipif(not Path(CHROME).exists(), reason="Chrome not found (CHROME=...)"),
 ]
 
-LAYOUT = str(ROOT / "examples" / "layouts" / "breakpoints.json")
+LAYOUT = str(ROOT / "tests" / "layouts" / "breakpoints.json")
 
 SNAP = """(() => {
   const q = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];

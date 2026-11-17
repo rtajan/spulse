@@ -61,7 +61,7 @@ async def measure(url, ws_port, scenario, seconds):
 async def main(args):
     port = random.randint(20000, 40000)
     proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "signals.py"), "--fast", "--port", str(port),
-                             "--layout", str(ROOT / "examples" / "layouts" / "probes.json")],
+                             "--layout", str(ROOT / "tests" / "layouts" / "probes.json")],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     url = f"http://127.0.0.1:{port}"
     try:

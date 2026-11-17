@@ -56,7 +56,7 @@ function h(tag, attrs = {}, text) {
  * (`/api/layout/info`: `path`, `writable`, `why`), `onSave()` saves the page (a promise), `onCopy(entry)` copies
  * the entry of the widget. Returns `{open(entry, manifest), close, isOpenFor(id)}`.
  */
-export function createInspector({ sources, onChange, onClose = () => {}, saveInfo = () => null, onSave = null, onCopy = null }) {
+export function createInspector({ sources, onChange, onClose = () => {}, saveInfo = () => null, onSave = null, onCopy = null, onSaveDefaults = null }) {
   if (!document.getElementById("spulse-inspector-css")) {
     const s = h("style", { id: "spulse-inspector-css" }, CSS);
     document.head.appendChild(s);
@@ -229,6 +229,17 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
         save.disabled = false;
       });
       actions.appendChild(save);
+    }
+    if (onSaveDefaults) {
+      const def = h("button", { type: "button", title: "Write the properties set on this widget as the default of every widget of this type, in the project settings file (.spulse/settings.json)" }, "Save as default");
+      def.addEventListener("click", async () => {
+        def.disabled = true;
+        status.classList.remove("bad");
+        try { status.textContent = await onSaveDefaults(current); }
+        catch (e) { status.textContent = `Not saved: ${e.message}`; status.classList.add("bad"); }
+        def.disabled = false;
+      });
+      actions.appendChild(def);
     }
     if (onCopy) {
       const copy = h("button", { type: "button", title: "Copy the JSON of this widget, to paste into a layout file" }, "Copy JSON");

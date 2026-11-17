@@ -1,6 +1,6 @@
 """Two synthetic signal sources (StreamPU only) observed by taps: the signal widgets.
 
-    .venv/bin/python examples/signals.py [--port 8050] [--layout examples/layouts/signal.json] [--no-ws]
+    .venv/bin/python examples/signals.py [--port 8050] [--no-ws]
 
 Then open http://127.0.0.1:8050/. A sequence with two branches:
 - "Tone source": two sinusoids (+0.125 and -0.3 cycle per sample) in noise, tap `tone`;
@@ -15,7 +15,7 @@ import spulse
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--port", type=int, default=8050)
-parser.add_argument("--layout", default=None, help="layout: path or name (e.g. signal, debug); default: signals.layout.json if it exists, otherwise automatic")
+parser.add_argument("--layout", default=None, help="layout: path or name; default: signals.layout.json if it exists, otherwise the debugger and profiler page")
 parser.add_argument("--fast", action="store_true", help="loop at full speed, without pause (to measure throughput)")
 parser.add_argument("--double-tap", action="store_true", help="a second tap on the sinusoid socket (two probes on the same point)")
 parser.add_argument("--probes", action="store_true", help="an inactive probe on every output socket (observable with one click in the graph)")

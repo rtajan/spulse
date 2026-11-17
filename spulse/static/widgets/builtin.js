@@ -20,3 +20,4 @@ import "./socket-table.js";
 import "./debug-inspector.js";
 import "./socket-explorer.js";
 import "./breakpoints.js";
+import "./controls.js";

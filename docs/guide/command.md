@@ -19,8 +19,8 @@ Without `--layout`, the page is generated; **Save layout** saves it to `spulse-d
 Checks layout files: valid JSON, structure, grid (overflows, overlaps), unique identifiers. A widget type that is not built into SPUlse is reported as a warning (it may be a plugin).
 
 ```
-$ spulse check examples/layouts/signal.json my_layout.json trial.json
-examples/layouts/signal.json: ok
+$ spulse check spulse/layouts/default.json my_layout.json trial.json
+spulse/layouts/default.json: ok
 my_layout.json: ok
   warning: typo_type: widget type 'nope' is not a built-in one (a plugin?)
 trial.json: 1 problem(s)

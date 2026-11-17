@@ -66,13 +66,15 @@ Then open `http://127.0.0.1:8050/`: without a layout, the page is generated from
 
 | Parameter | Default | Role |
 | --- | --- | --- |
+The defaults of the table below are the **settings** (`server.period`, `server.port`...): a user file, a project file `.spulse/settings.json`, and the arguments you give win in that order; see [settings](settings.md).
+
 | `period` | 1.0 | seconds between two samples |
 | `window` | `period` | window (s) of the averages, time shares and rates |
 | `host`, `port` | 127.0.0.1, 8050 | address of the HTTP server |
 | `ws_port` | the HTTP port | WebSocket on the HTTP port; a number: a port of its own; `False` disables it (see [remote access](remote-access.md)) |
 | `history` | 120 | number of samples kept |
 | `isolate` | auto | modules counted separately (by default those with `fifo_level`) |
-| `layout` | `<script>.layout.json` or automatic | dict, path or name (`"signal"` finds `layouts/signal.json` next to the script); see [layout](layout.md) |
+| `layout` | `<script>.layout.json`, else the page of the package | dict, path or name (`"mine"` finds `layouts/mine.json` next to the script); see [layout](layout.md) |
 | `stats` | `True` | enables `stats` (and resets) on tasks that were not measuring; `False` leaves them alone |
 
 ## Controls and rates

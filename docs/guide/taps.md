@@ -44,7 +44,7 @@ monitor = spulse.SequenceMonitor(seq)       # publishes the sequence's taps: not
 - **Tooltip** on hover: name, type, observed socket, "one frame out of N", at most `fps` per second, and the measured cost of the tap per frame (or "idle: nobody observes it").
 - The tap's task ("Tap <name>", `observe`) is no longer a box of the graph, but it stays in the **top**: that is where its cost can be read.
 - Only the `graph` widget draws probes: the original `/graph` and `/top` pages keep their boxes.
-- Example: `.venv/bin/python examples/signals.py --layout examples/layouts/probes.json`.
+- Example: `.venv/bin/python examples/signals.py --probes`, then click a probe of the graph.
 
 On the Python side, nothing to do: the Monitor fills in the graph (`probes` in `/api/graph`: observed task and socket, tap task).
 
@@ -57,7 +57,7 @@ pulse.run(n=100)
 SPUlse places an **inactive probe on every output socket** reachable from the starting tasks: there is no need to plan in advance what will be observed, every socket of the graph opens with a click. Automatic probes are more discreet in the graph (smaller, paler) until they are hovered or observed.
 
 - **Cost**: an inactive probe only counts frames (one Python codelet per frame, with the GIL). The graph permanently shows the total, "N probes · +x / frame": the sum of the average durations of the probe tasks, i.e. what the probes cost the sequence. Measure again on your chain: `scripts/measure_probes.py` (see below).
-- **No probe** on: sockets already observed by a declared tap (the tap is enough, with its possible I/Q reading), modules with `n_frames != 1`, `Switcher`s (control flow), the taps themselves, and tasks linked only by a control link (`Task.bind`), which the data traversal does not see.
+- **No probe** on: sockets already observed by a declared tap (the tap is enough, with its possible I/Q reading), modules with `n_frames != 1`, the taps themselves, and tasks linked only by a control link (`Task.bind`), which the data traversal does not see.
 - **Names**: `<module>.<task>.<socket>` (characters outside `[A-Za-z0-9_.-]` replaced by `_`), hence sources `tap:<module>.<task>.<socket>`.
 - **Reading**: an automatic probe is a `vector` (real values). To read a socket as I/Q (constellation), declare a tap with `complex=True`, or use the debug-mode inspector, which can read I/Q pairs.
 - `probes="all"` requires SPUlse to build the sequence (no `SPUlse(sequence)`). Underlying function: `spulse.probe_all(firsts)`.
@@ -84,4 +84,4 @@ Measured with [scripts/measure_refresh.py](../../scripts/measure_refresh.py): `e
 
 - `GET /api/taps`: for each tap, `enabled`, `calls` (frames seen), `captured` (copied), `published` (sent to the pages).
 - The `source-view` widget bound to `tap:<name>` shows the size, extremes and first values of the last frame. The signal widgets (IQ, constellation, periodogram, waterfall, table) arrive in the next step.
-- Example: `.venv/bin/python examples/monitor_streampu.py --layout examples/layouts/taps.json`, then `http://127.0.0.1:8050/dashboard`.
+- Example: `.venv/bin/python examples/monitor_streampu.py`, then `http://127.0.0.1:8050/` (click a probe of the graph).

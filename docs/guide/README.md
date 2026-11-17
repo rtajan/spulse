@@ -6,10 +6,12 @@ User documentation, fed at each step of the project. For the architecture and th
 | --- | --- |
 | [Getting started](getting-started.md) | install, run the Monitor on a sequence |
 | [The ADSB dashboard](adsb.md) | the complete example: layout, sources, trial without a radio, use with the radio |
-| [Layout format](layout.md) | describe a page in JSON |
+| [Settings](settings.md) | every option of SPUlse in a VS Code style JSON file (generated list) |
+| [Layout format](layout.md) | describe a page in JSON, with tabs |
 | [Widgets and manifest](widgets.md) | what a widget declares |
 | [Debug mode](debug.md) | step-by-step execution, position in the graph, sockets of the current task |
 | [Taps](taps.md) | copy a socket to display it |
+| [Turbo demodulation](turbo.md) | a sequence with a loop (pyaff3ct), second environment `.venv314` |
 | [Typed sources](sources.md) | the data model: graph, task_stats, control, scalar |
 | [WebSocket protocol](protocol.md) | messages and frames |
 | [HTTP API](api-http.md) | server endpoints |

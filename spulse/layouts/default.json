@@ -1,28 +1,20 @@
 {
+  "$schema": "../schemas/layout.schema.json",
   "version": 1,
-  "title": "Monitor",
-  "grid": {
-    "cols": 12,
-    "rowHeight": 40,
-    "gap": 8
-  },
-  "widgets": [
-    {
-      "id": "graph",
-      "type": "graph",
-      "x": 0,
-      "y": 0,
-      "w": 7,
-      "h": 14
-    },
-    {
-      "id": "top",
-      "type": "top",
-      "x": 7,
-      "y": 0,
-      "w": 5,
-      "h": 14
-    }
-  ],
-  "$schema": "../../schemas/layout.schema.json"
+  "title": "SPUlse",
+  "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
+  "tabs": [
+    {"id": "debugger", "title": "Debugger", "widgets": [
+      {"id": "run", "type": "sequence-control", "x": 0, "y": 0, "w": 7, "h": 2},
+      {"id": "controls", "type": "controls", "x": 7, "y": 0, "w": 5, "h": 2},
+      {"id": "graph", "type": "graph", "x": 0, "y": 2, "w": 7, "h": 24},
+      {"id": "explorer", "type": "socket-explorer", "x": 7, "y": 2, "w": 5, "h": 16},
+      {"id": "breakpoints", "type": "breakpoints", "x": 7, "y": 18, "w": 5, "h": 8}
+    ]},
+    {"id": "profiler", "title": "Profiler", "widgets": [
+      {"id": "summary", "type": "sequence-summary", "x": 0, "y": 0, "w": 12, "h": 2},
+      {"id": "profile_graph", "type": "graph", "x": 0, "y": 2, "w": 7, "h": 16},
+      {"id": "top", "type": "top", "x": 7, "y": 2, "w": 5, "h": 16}
+    ]}
+  ]
 }

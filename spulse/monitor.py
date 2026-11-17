@@ -11,9 +11,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from . import settings as _settings
 from .dot_parser import align_to_tasks, parse_sequence_dot
 from .structures import find_structures
-from .layout import auto_layout, check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
+from .layout import check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
 from .stepper import Stepper
 from .runcontrol import PAUSED, RUNNING, STOPPED, RunControl
 from .sources import SourceRegistry
@@ -21,6 +22,9 @@ from .tap import TapPump, created_taps
 
 STATIC_DIR = Path(__file__).parent / "static"
 DEFAULT_LAYOUT = Path(__file__).parent / "layouts" / "default.json"
+
+
+_UNSET = object()   # an argument that was not given: the settings decide
 
 
 class SequenceMonitor:
@@ -76,8 +80,20 @@ class SequenceMonitor:
     declared with ``add_control`` is drawn as a slider.
     """
 
-    def __init__(self, sequence, period=1.0, host="127.0.0.1", port=8050, history=120, isolate=None, window=None,
-                 ws_port=None, layout=None, stats=True):
+    def __init__(self, sequence, period=_UNSET, host=_UNSET, port=_UNSET, history=_UNSET, isolate=_UNSET, window=_UNSET,
+                 ws_port=_UNSET, layout=None, stats=_UNSET):
+        # An argument left out is the setting in force (``spulse/settings.py``: user and project files, then the defaults)
+        st = _settings.effective()
+        self.settings = st
+        values = st["values"]
+        period = values["server.period"] if period is _UNSET else period
+        host = values["server.host"] if host is _UNSET else host
+        port = values["server.port"] if port is _UNSET else port
+        history = values["server.history"] if history is _UNSET else history
+        isolate = (values["server.isolate"] or None) if isolate is _UNSET else isolate
+        window = values["server.window"] if window is _UNSET else window
+        ws_port = values["server.wsPort"] if ws_port is _UNSET else ws_port
+        stats = values["server.stats"] if stats is _UNSET else stats
         self.sequence = sequence
         if stats:
             for ltsk in sequence.get_tasks_per_threads():
@@ -217,11 +233,20 @@ class SequenceMonitor:
 
     @property
     def layout(self):
-        """The layout the pages show: the file's, or one generated from the declared sources."""
+        """The layout the pages show: the file's, or else the one of the package (debugger and profiler tabs), which
+        does not depend on the sequence: its widgets bind to what the script declares."""
         if self._layout is not None:
             return self._layout
-        title = self._layout_path.name.split(".")[0] if self._layout_path else "SPUlse"
-        return auto_layout(self.sources.describe(), title=title)
+        return load_layout(DEFAULT_LAYOUT)
+
+    def settings_info(self, writable=True):
+        """What ``GET /api/settings`` shows: the settings in force, the layer each value comes from, the problems of the files
+        and where the project file is (the pages read the defaults of the properties of the widgets here)."""
+        st = _settings.effective()
+        return {"values": st["values"], "where": st["where"], "problems": st["problems"],
+                "project": str(_settings.project_path()), "user": str(_settings.user_path()),
+                "writable": bool(writable and os.access(_settings.project_path().parent if _settings.project_path().parent.exists()
+                                                         else Path.cwd(), os.W_OK))}
 
     def layout_info(self):
         """Where the layout comes from, whether it can be saved, and its version (pages poll it to reload)."""
@@ -798,6 +823,8 @@ def _make_handler(monitor):
                 return self._json(monitor._graph_value())
             if path == "/api/layout":
                 return self._json(monitor.layout)
+            if path == "/api/settings":
+                return self._json(monitor.settings_info(self._local()))
             if path == "/api/layout/info":
                 info = monitor.layout_info()
                 if not self._local():
@@ -865,6 +892,24 @@ def _make_handler(monitor):
             except OSError as e:
                 return self._json({"error": f"cannot write the layout: {e}"}, 500)
 
+        def _save_settings(self):
+            if not self._local():
+                return self._json({"error": "only a page on the same machine can write the settings"}, 403)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if not 0 < length <= 65536:
+                    raise ValueError("missing or oversized body")
+                req = json.loads(self.rfile.read(length))
+                if not isinstance(req, dict):
+                    raise ValueError('expected {"set": {key: value}, "unset": [key]}')
+                path = _settings.save_project(req.get("set") or {}, req.get("unset") or ())
+            except (ValueError, TypeError) as e:
+                return self._json({"error": f"invalid settings: {e}"}, 400)
+            except OSError as e:
+                return self._json({"error": f"cannot write the settings: {e}"}, 500)
+            monitor.settings = _settings.effective()
+            return self._json({**monitor.settings_info(True), "path": str(path)})
+
         def _set_breakpoints(self):
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -883,6 +928,8 @@ def _make_handler(monitor):
                 return self._save_layout()
             if urlparse(self.path).path == "/api/breakpoints":
                 return self._set_breakpoints()
+            if urlparse(self.path).path == "/api/settings":
+                return self._save_settings()
             if urlparse(self.path).path != "/api/controls":
                 return self._json({"error": "not found"}, 404)
             try:

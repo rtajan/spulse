@@ -4,13 +4,22 @@
  */
 
 /** The layout as saved: the widgets as they are now on the page, without the ids the engine generated. */
-export function layoutToSave(layout, entries, generated) {
+export function layoutToSave(layout, entries, generated, active = 0) {
   const widgets = [...entries.values()].map(e => {
     if (!generated.has(e.id)) return e;
     const { id, ...rest } = e;
     return rest;
   });
-  return { ...layout, widgets };
+  if (!layout.tabs) return { ...layout, widgets };
+  // with tabs, `entries` holds the tab on show: the others keep what the layout says
+  return { ...layout, tabs: layout.tabs.map((t, i) => (i === active ? { ...t, widgets } : t)) };
+}
+
+/** The tab to show for an address hash (`#debugger`): its index, else `fallback`. A tab is named by its `id`, else its title. */
+export function tabFromHash(tabs, hash, fallback = 0) {
+  const name = decodeURIComponent(String(hash || "").replace(/^#/, ""));
+  const i = tabs.findIndex(t => (t.id || t.title) === name);
+  return i >= 0 ? i : fallback;
 }
 
 /** Where a pinned widget goes: under everything, at the left, `w` columns wide. */

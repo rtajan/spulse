@@ -33,7 +33,7 @@ while run.gate():                    # pause, stop, reset, and the step requests
 
 ## In the page
 
-Example layout: [examples/layouts/debug.json](../../examples/layouts/debug.json); trial: `.venv/bin/python examples/signals.py --layout examples/layouts/debug.json`.
+The **Debugger** tab of the page of the package ([default.json](../../spulse/layouts/default.json)) has all of it, for any chain: the step bar, the controls the script declared, the graph, the socket explorer and the breakpoints. Trial: `.venv/bin/python examples/signals.py`, then `http://127.0.0.1:8050/`.
 
 1. **Pause** (⏸). The step buttons are only enabled while paused.
 2. **Advance** with the buttons to the right of the play bar (`sequence-control` widget):
@@ -46,7 +46,7 @@ Example layout: [examples/layouts/debug.json](../../examples/layouts/debug.json)
    | ▶ | resumes normal running (the current frame is finished first) |
 
    With the keyboard: **Space** pauses or resumes, **→** runs the next task, **Shift+→** the rest of the frame, **N** launches N frames; **?** shows the help (also the "?" button of the bar). Shortcuts are ignored while typing in a field.
-3. **Read the position**: the bar's text gives "frame n · next *task* · ran *task*", and the graph marks the task that ran last (solid outline, "ran") and the one that will run at the next step (dashed, "next"). A tap is not a box of the graph: its mark goes on the task it observes.
+3. **Read the position**: the bar's text gives "frame n · next *task* · ran *task*", and the graph marks the task that ran last (solid outline, "ran") and the one that will run at the next step (dashed, "next"). A tap is not a box of the graph: its mark goes on the task it observes. The same goes for the `Switcher` and `Iterator` tasks of a loop or a condition while the graph draws it as a [block](turbo.md#control-flow-blocks) (the **Structures** button, on by default): a step runs them on the way and stops on the next task you can see, and the bar never names them. With the button off they are steps like the others. Inside a `for` block, one step after another walks the body, then starts it again at the next iteration (the "next" shown at the end of the body is a guess: the exit test is only known when it runs).
 4. **See the data** with the `debug-inspector` widget: **clicking a task in the graph** (while paused) shows it in the inspector; or choose the task in its list (by default the one that has just run) and one of its sockets (inputs and outputs), read them as values or as interleaved I/Q pairs, and choose the display (table, time signal, spectrum, waterfall, constellation). During normal running the marks disappear and the step buttons are greyed out.
 
 ## Starting paused
@@ -85,14 +85,14 @@ Stop the running sequence **right after** or **right before** a task, always or 
 
 ## Trial on the ADSB chain
 
-With the explorer and the breakpoints: `PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py --debug` (`--debug`: a probe on every socket, the generated debug page, start paused; the demonstration's default layout, `adsb_dashboard`, has no widget that shows a socket) (generated page: graph, explorer, top, breakpoints). Verified on 16 November 2026 on the 44 tasks: the list shows 53 output sockets out of 162 (inputs, `status` and taps are hidden); the frame synchronizer's sockets (12 inputs, `out` 448 values, `sync_val`, `pos`, `path`) can be read with their min and max; a breakpoint *before* `Frame_Synchronizer_ADSB · synchronize` (task no. 43) with the condition `max(x) > 0` stops the sequence without running it (the task announced "next" is no. 43), the conditions `max(abs(z)) > 0.5`, `x[0] == 0` and `any(isnan(x))` are accepted and `x.max()` is refused. The values are in a row; the `out` output is probably I/Q pairs: tick "Complex" to read it as complex values.
+With the explorer and the breakpoints: `PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py --debug` (`--debug`: a probe on every socket, start paused; the Debugger tab has the graph, the explorer and the breakpoints, the Profiler tab the top). Verified on 16 November 2026 on the 44 tasks: the list shows 53 output sockets out of 162 (inputs, `status` and taps are hidden); the frame synchronizer's sockets (12 inputs, `out` 448 values, `sync_val`, `pos`, `path`) can be read with their min and max; a breakpoint *before* `Frame_Synchronizer_ADSB · synchronize` (task no. 43) with the condition `max(x) > 0` stops the sequence without running it (the task announced "next" is no. 43), the conditions `max(abs(z)) > 0.5`, `x[0] == 0` and `any(isnan(x))` are accepted and `x.max()` is refused. The values are in a row; the `out` output is probably I/Q pairs: tick "Complex" to read it as complex values.
 
 The original test (without the new widgets) remains valid:
 
 The ADSB frame synchronization chain (44 tasks, 17 boxes in the graph) can be stepped through without a radio:
 
 ```
-PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py --layout examples/layouts/adsb_debug.json
+PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py
 ```
 then `http://127.0.0.1:8050/dashboard`. The demonstration ([adsb_dashboard_demo.py](../../examples/adsb_dashboard_demo.py)) goes through `SPUlse.run`, which owns the loop. The groups of parallel branches ("×4") carry the mark of the task they contain; the inspector reads the sockets of the input filter, the delays, the energy or the synchronizer (interleaved complex values: choose "I/Q pairs"). Over 44 steps, the task announced "next" is each time the one that runs.
 

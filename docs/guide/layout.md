@@ -1,6 +1,6 @@
 # Layout format
 
-A layout is a JSON file that describes a page: a grid and the widgets placed on it. It is written by hand; the editor (phase 5) will produce the same format. Schema: [spulse/schemas/layout.schema.json](../../spulse/schemas/layout.schema.json). Examples: [examples/layouts/](../../examples/layouts/).
+A layout is a JSON file that describes a page: a grid and the widgets placed on it. It is written by hand; the editor (phase 5) will produce the same format. Schema: [spulse/schemas/layout.schema.json](../../spulse/schemas/layout.schema.json). The page you get without writing anything is [spulse/layouts/default.json](../../spulse/layouts/default.json): two tabs, *Debugger* and *Profiler*, whose widgets name no chain (they bind by themselves to what the script declares). Write a layout only to change it: give `layout="mine.json"`, or save from the page (the gear of a widget, *Save layout*) to create `<script>.layout.json`.
 
 ```json
 {
@@ -24,7 +24,19 @@ A layout is a JSON file that describes a page: a grid and the widgets placed on 
 | `grid.cols` | no (12) | number of columns, from 1 to 48 |
 | `grid.rowHeight` | no (40) | height of a row in pixels |
 | `grid.gap` | no (8) | space between widgets in pixels |
-| `widgets` | yes | list of widgets |
+| `widgets` | one of the two | list of widgets (a single page) |
+| `tabs` | one of the two | list of tabs, each `{"id", "title", "widgets"}` (see below) |
+
+## Tabs
+
+`tabs` replaces `widgets`: each tab has a `title`, an optional `id` (the address of the page becomes `#id`, so a link opens that tab) and its own grid of widgets. Widget ids are unique across all the tabs. Only the tab on show is built: the widgets of the others do not observe anything, so a tap behind a tab you are not looking at copies nothing. Save from the page keeps the other tabs as they are.
+
+```json
+{"version": 1, "tabs": [
+  {"id": "debugger", "title": "Debugger", "widgets": [{"id": "graph", "type": "graph", "x": 0, "y": 0, "w": 12, "h": 12}]},
+  {"id": "profiler", "title": "Profiler", "widgets": [{"id": "top", "type": "top", "x": 0, "y": 0, "w": 12, "h": 12}]}
+]}
+```
 
 ## Widget
 

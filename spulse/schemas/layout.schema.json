@@ -4,22 +4,80 @@
   "title": "Layout SPUlse",
   "description": "Page of widgets: a grid and the list of widgets placed on it.",
   "type": "object",
-  "required": ["version", "widgets"],
+  "required": [
+    "version"
+  ],
   "additionalProperties": false,
   "properties": {
-    "$schema": {"type": "string"},
-    "version": {"const": 1, "description": "Layout format version."},
-    "title": {"type": "string", "description": "Page title."},
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1,
+      "description": "Layout format version."
+    },
+    "title": {
+      "type": "string",
+      "description": "Page title."
+    },
     "grid": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "cols": {"type": "integer", "minimum": 1, "maximum": 48, "default": 12},
-        "rowHeight": {"type": "integer", "minimum": 8, "default": 40, "description": "Height of a row, in pixels."},
-        "gap": {"type": "integer", "minimum": 0, "default": 8, "description": "Space between widgets, in pixels."}
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 48,
+          "default": 12
+        },
+        "rowHeight": {
+          "type": "integer",
+          "minimum": 8,
+          "default": 40,
+          "description": "Height of a row, in pixels."
+        },
+        "gap": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 8,
+          "description": "Space between widgets, in pixels."
+        }
       }
     },
-    "widgets": {"type": "array", "items": {"$ref": "#/$defs/widget"}}
+    "widgets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/widget"
+      }
+    },
+    "tabs": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Pages shown as tabs, in place of widgets. Each has its own grid of widgets; a tab that is not shown costs nothing (its widgets are not built).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "widgets"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Name of the tab in the address of the page (#id). Default: its title."
+          },
+          "title": {
+            "type": "string"
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/widget"
+            }
+          }
+        }
+      }
+    }
   },
   "$defs": {
     "sourceId": {
@@ -29,24 +87,72 @@
     },
     "widget": {
       "type": "object",
-      "required": ["type", "x", "y", "w", "h"],
+      "required": [
+        "type",
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "description": "Unique identifier in the page (generated if missing)."},
-        "type": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Widget type, the one of its manifest."},
-        "title": {"type": "string"},
-        "x": {"type": "integer", "minimum": 0},
-        "y": {"type": "integer", "minimum": 0},
-        "w": {"type": "integer", "minimum": 1},
-        "h": {"type": "integer", "minimum": 1},
-        "source": {"$ref": "#/$defs/sourceId", "description": "Shortcut for `sources: {\"source\": ...}`."},
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "description": "Unique identifier in the page (generated if missing)."
+        },
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Widget type, the one of its manifest."
+        },
+        "title": {
+          "type": "string"
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "$ref": "#/$defs/sourceId",
+          "description": "Shortcut for `sources: {\"source\": ...}`."
+        },
         "sources": {
           "type": "object",
-          "additionalProperties": {"$ref": "#/$defs/sourceId"},
+          "additionalProperties": {
+            "$ref": "#/$defs/sourceId"
+          },
           "description": "Manifest role -> source identifier."
         },
-        "props": {"type": "object", "description": "Widget properties, validated by its manifest schema."}
+        "props": {
+          "type": "object",
+          "description": "Widget properties, validated by its manifest schema."
+        }
       }
     }
-  }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "widgets"
+      ]
+    },
+    {
+      "required": [
+        "tabs"
+      ]
+    }
+  ]
 }

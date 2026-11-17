@@ -9,7 +9,7 @@ import urllib.request
 import pytest
 
 import spulse
-from spulse.layout import auto_layout, check_layout, dump_layout, load_layout, resolve_layout, save_layout
+from spulse.layout import check_layout, dump_layout, load_layout, resolve_layout, save_layout
 from fake_sequence import FakeSequence
 
 LAYOUT = {"version": 1, "title": "T", "grid": {"cols": 12},
@@ -50,39 +50,15 @@ def test_resolve_unknown_name_gives_where_it_would_be_created(tmp_path):
     assert resolve_layout("nouveau", base=tmp_path) == ((tmp_path / "nouveau.json").resolve(), False)
 
 
-# --- automatic layout ----------------------------------------------------------------------------
+# --- the layout of the package ---------------------------------------------------------------------
 
-def test_auto_layout_shows_every_declared_source_and_is_valid():
-    layout = auto_layout(SOURCES)
-    assert check_layout(layout) == []
-    by_source = {w.get("source"): w["type"] for w in layout["widgets"]}
-    assert by_source["scalar:crc_ok"] == "kpi"
-    assert by_source["scalar:fifo"] == "gauge"          # bounds: a gauge
-    assert by_source["control:gain"] == "slider"
-    assert by_source["control:go"] == "button"          # momentary: an action
-    assert by_source["control:on"] == "toggle"          # 0 or 1
-    assert by_source["tap:iq"] == "periodogram" and by_source["tap:x"] == "iq-time"
-    assert "tap:auto.probe" not in by_source               # probes="all" ones are observed from the graph
-    types = [w["type"] for w in layout["widgets"]]
-    assert {"sequence-control", "sequence-summary", "graph", "top", "socket-explorer", "breakpoints"} <= set(types)
-    # the controls of SPUlse itself have their own widgets
-    assert "control:sequence" not in by_source and "control:debug_step" not in by_source
-
-
-def test_auto_layout_of_a_bare_sequence_is_graph_and_top():
-    layout = auto_layout(SOURCES[:2])
-    assert [w["type"] for w in layout["widgets"]] == ["sequence-summary", "graph", "top"]
-
-
-def test_auto_layout_ids_are_unique_and_follow_the_schema():
-    jsonschema = pytest.importorskip("jsonschema")
-    from spulse.layout import SCHEMA_DIR
-    schema = json.loads((SCHEMA_DIR / "layout.schema.json").read_text())
-    many = SOURCES + [{"id": "scalar:crc.ok", "type": "scalar"}, {"id": "scalar:crc_ok2", "type": "scalar", "label": "x"}, {"id": "scalar:1st", "type": "scalar"}]
-    layout = auto_layout(many)
-    jsonschema.validate(layout, schema)
-    ids = [w["id"] for w in layout["widgets"]]
-    assert len(ids) == len(set(ids))
+def test_without_a_layout_file_the_pages_show_the_layout_of_the_package():
+    from spulse.layout import PACKAGE_LAYOUTS
+    from spulse.monitor import SequenceMonitor
+    m = SequenceMonitor.__new__(SequenceMonitor)
+    m._layout = None
+    assert m.layout == load_layout(PACKAGE_LAYOUTS / "default.json")
+    assert [t["title"] for t in m.layout["tabs"]] == ["Debugger", "Profiler"]
 
 
 # --- saving --------------------------------------------------------------------------------------
@@ -110,7 +86,7 @@ def test_save_refuses_an_invalid_layout_and_writes_nothing(tmp_path):
 
 def test_dump_layout_round_trips_the_example_layouts():
     from pathlib import Path
-    for path in (Path(__file__).parent.parent / "examples" / "layouts").glob("*.json"):
+    for path in (Path(__file__).parent / "layouts").glob("*.json"):
         layout = json.loads(path.read_text())
         assert json.loads(dump_layout(layout)) == layout, path
 
@@ -166,12 +142,12 @@ def test_root_serves_the_dashboard_and_embed_the_old_page(make_monitor):
     assert b"SPUlse.mountGraph" in body
 
 
-def test_without_layout_the_page_shows_the_declared_sources():
+def test_without_layout_the_page_shows_the_package_layout_whatever_the_script_declares():
     mon = spulse.SequenceMonitor(FakeSequence(), ws_port=False)
     mon.add_control("gain", 10, 0, 60)
     mon.add_rate("crc_ok", lambda: 0)
-    types = {w.get("source"): w["type"] for w in mon.layout["widgets"]}
-    assert types["control:gain"] == "slider" and types["scalar:crc_ok"] == "kpi"
+    assert [t["title"] for t in mon.layout["tabs"]] == ["Debugger", "Profiler"]   # the same page for every chain
+    assert any(w["type"] == "controls" for t in mon.layout["tabs"] for w in t["widgets"])   # the declared controls go there
 
 
 def test_save_from_the_page_then_reload_after_an_edit_on_disk(make_monitor, tmp_path):

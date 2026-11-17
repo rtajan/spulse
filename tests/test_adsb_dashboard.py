@@ -1,4 +1,4 @@
-"""The ADSB dashboard layout on the real frame-synchronization chain (no radio), in Chrome.
+"""The debugger and profiler page on the real frame-synchronization chain (no radio), in Chrome.
 
 Needs the Python of the ADSB environment (the compiled `adsb` package): ADSB_PYTHON=... to change it.
 """
@@ -46,10 +46,11 @@ CHECK = """
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const out = {};
+  out.tabs = [...document.querySelectorAll('[role=tab]')].map(b => b.textContent);
   out.widgets = [...document.querySelectorAll('spulse-dashboard > *')].map(e => e.localName.replace('spulse-', ''));
+  out.controls = [...document.querySelectorAll('spulse-controls .sp-controls > *')].map(e => e.localName.replace('spulse-', ''));
   out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);
   out.nodes = document.querySelectorAll('.spulse.graph svg g.node').length;
-  out.rows = document.querySelectorAll('.spulse.top tbody tr').length;
   const kpi = document.querySelector('spulse-kpi .v').textContent;
   out.kpiHasValue = /[0-9]/.test(kpi);
   const s = document.querySelector('spulse-slider input[aria-label="Detection threshold"]');
@@ -58,19 +59,27 @@ CHECK = """
   s.dispatchEvent(new Event('change', {bubbles: true}));
   await wait(800);
   out.threshold = (await (await fetch('/api/controls')).json()).find(c => c.name === 'threshold').value;
+  document.querySelector('[data-tab=profiler]').click();   // the other tab: the top
+  await wait(1500);
+  out.profiler = [...document.querySelectorAll('spulse-dashboard > *')].map(e => e.localName.replace('spulse-', ''));
+  out.rows = document.querySelectorAll('.spulse.top tbody tr').length;
   return out;
 })()
 """
 
 
-def test_adsb_dashboard_runs_on_the_adsb_chain(adsb_url):
+def test_adsb_runs_in_the_debugger_and_profiler_page(adsb_url):
     r, out = check_page(adsb_url, CHECK)
     assert r.returncode == 0, r.stderr
     assert out["errors"] == []
-    assert out["widgets"] == ["kpi", "kpi", "gauge", "slider", "slider", "slider", "sequence-summary", "graph", "top"]
-    assert out["nodes"] == 17 and out["rows"] == 17   # the boxes and rows of /graph and /top for this chain
+    assert out["tabs"] == ["Debugger", "Profiler"]
+    assert out["widgets"] == ["sequence-control", "controls", "graph", "socket-explorer", "breakpoints"]
+    # what the script declares, whatever the chain: two tiles, a gauge and three sliders
+    assert out["controls"] == ["kpi", "kpi", "gauge", "slider", "slider", "slider"]
+    assert out["nodes"] == 17                          # the boxes of the graph for this chain
     assert out["kpiHasValue"]
     assert out["threshold"] == 0.55
+    assert out["profiler"] == ["sequence-summary", "graph", "top"] and out["rows"] == 17
 
 
 def _post(url, name, value):

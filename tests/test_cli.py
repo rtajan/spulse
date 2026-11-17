@@ -21,7 +21,7 @@ def test_builtin_widgets_are_read_from_the_manifests():
 
 
 def test_check_example_layouts_and_exit_code(capsys):
-    layouts = sorted(str(p) for p in (ROOT / "examples" / "layouts").glob("*.json"))
+    layouts = sorted(str(p) for p in (ROOT / "tests" / "layouts").glob("*.json")) + [str(ROOT / "spulse" / "layouts" / "default.json")]
     assert main(["check", *layouts]) == 0
     out = capsys.readouterr().out
     assert out.count(": ok") == len(layouts)
@@ -68,3 +68,11 @@ def test_demo_serves_two_signals(tmp_path):
     finally:
         proc.terminate()
         proc.wait(timeout=10)
+
+
+def test_check_reads_the_widgets_of_every_tab(tmp_path, capsys):
+    f = tmp_path / "tabs.json"
+    f.write_text(json.dumps({"version": 1, "tabs": [{"title": "A", "widgets": [{"id": "a", "type": "kpi", "x": 0, "y": 0, "w": 2, "h": 2}]},
+                                                    {"title": "B", "widgets": [{"id": "b", "type": "mystery", "x": 0, "y": 0, "w": 2, "h": 2}]}]}))
+    assert main(["check", str(f)]) == 0
+    assert "mystery" in capsys.readouterr().out

@@ -12,7 +12,7 @@ pytestmark = [
     pytest.mark.skipif(not Path(CHROME).exists(), reason="Chrome not found (CHROME=...)"),
 ]
 
-LAYOUT = str(ROOT / "examples" / "layouts" / "explorer.json")
+LAYOUT = str(ROOT / "tests" / "layouts" / "explorer.json")
 
 EXPLORE = """(async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));

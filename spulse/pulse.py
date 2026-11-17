@@ -17,6 +17,7 @@ import traceback
 import webbrowser
 
 from .monitor import SequenceMonitor
+from . import settings
 from .tap import Tap, probe_all
 
 _MONITOR_OPTIONS = ("period", "host", "port", "history", "isolate", "window", "ws_port", "layout", "stats")
@@ -59,10 +60,17 @@ class SPUlse:
     a terminal) and runs otherwise (a test, a service, SSH).
     """
 
-    def __init__(self, sequence=None, *, firsts=None, n_threads=1, probes=None, browser=None, paused=None, **options):
+    def __init__(self, sequence=None, *, firsts=None, n_threads=None, probes=None, browser=None, paused=None, **options):
         unknown = set(options) - set(_MONITOR_OPTIONS)
         if unknown:
             raise TypeError(f"unknown option(s): {', '.join(sorted(unknown))}")
+        # What the code does not say comes from the settings (user and project files, then the defaults): see spulse/settings.py
+        values = settings.effective()["values"]
+        n_threads = values["launch.threads"] if n_threads is None else n_threads
+        browser = values["launch.browser"] if browser is None else browser
+        paused = values["launch.paused"] if paused is None else paused
+        if probes is None and sequence is None and values["launch.probes"] == "all":
+            probes = "all"
         if probes not in (None, "all"):
             raise ValueError('probes must be None or "all"')
         if probes and sequence is not None:

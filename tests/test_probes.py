@@ -55,7 +55,8 @@ def test_spulse_builds_the_sequence_with_probes_and_a_page_observes_one():
         probes = graph.get("probes", [])
         assert len(probes) == 4 and all(p["auto"] for p in probes)
         layout = json.loads(_get(pulse.url + "/api/layout"))
-        assert not any(w.get("source", "").startswith("tap:") for w in layout["widgets"])  # probes are not all put on the page
+        widgets = [w for t in layout["tabs"] for w in t["widgets"]]
+        assert not any(w.get("source", "").startswith("tap:") for w in widgets)  # probes are not all put on the page
         sid = probes[0]["id"]
         _get(pulse.url + "/api/source?id=" + sid)            # a page polls it: the tap copies
         for _ in range(50):

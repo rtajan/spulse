@@ -12,7 +12,7 @@ pytestmark = [
     pytest.mark.skipif(not Path(CHROME).exists(), reason="Chrome not found (CHROME=...)"),
 ]
 
-LAYOUT = str(ROOT / "examples" / "layouts" / "debug.json")
+LAYOUT = str(ROOT / "tests" / "layouts" / "debug.json")
 
 SNAPSHOT = """(() => {
   const marked = c => [...document.querySelectorAll('spulse-graph g.node.' + c)].map(n => n.textContent.replace(/\\s+/g, ' ').trim().slice(0, 48));

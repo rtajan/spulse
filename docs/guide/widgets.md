@@ -97,7 +97,8 @@ A widget you write benefits from it without code: its manifest only needs to des
 
 | Type | Sources (role: type) | Properties | Role |
 | --- | --- | --- | --- |
-| `graph` | `graph`: graph, `stats`: task_stats | `mode` (`compact` / `detail`), `aggregate` (`sum` / `mean`), `direction` (`LR` / `TB`, default `LR`) | task graph, colored by share of time; search, zoom, groups |
+| `graph` | `graph`: graph, `stats`: task_stats | `mode` (`compact` / `detail`), `aggregate` (`sum` / `mean`), `direction` (`LR` / `TB`, default `LR`), `structures` (boolean, default: on, in the gear) | task graph, colored by share of time; search, zoom, groups; loops and conditions as blocks (see [Control flow](turbo.md#control-flow-blocks)) |
+| `controls` | none (reads every declared source) | none | every control and quantity the script declared (`add_control`, `add_scalar`, `add_rate`), each in the widget that suits it: slider, toggle, button, gauge or tile; what makes the page independent of the chain |
 | `top` | `graph`: graph, `stats`: task_stats | `mode`, `aggregate` | htop-style task table, with counters (frames, rate, load, memory) |
 | `slider` | `source`: control | `label` | slider between `min` and `max`; a `live` control is sent while dragging, the others on release |
 | `field` | `source`: control | `label` | number field, sent on Enter or on loss of focus |
@@ -158,7 +159,7 @@ The plots (`iq-time`, `periodogram`, `waterfall`, `constellation`) zoom and pan 
 | two fingers | pinch: horizontal zoom |
 
 Outside the plot frame (tick marks), the wheel scrolls the page normally. A "zoomed · double-click to reset" marker appears as long as the view is not automatic. In `iq-time`, zooming on time refits the vertical scale to the visible samples (unless you moved or fixed it). The view is not remembered: it returns to automatic if the widget is rebuilt (settings change).
-- Try it: `.venv/bin/python examples/signals.py --layout examples/layouts/signal.json` ([signals.py](../../examples/signals.py)).
+- Try it: `.venv/bin/python examples/signals.py` (click a probe of the graph to open the widget that suits it) ([signals.py](../../examples/signals.py)).
 
 ## Sequence summary
 

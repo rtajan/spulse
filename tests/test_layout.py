@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from spulse.layout import SCHEMA_DIR, check_layout, load_layout
+from spulse.layout import PACKAGE_LAYOUTS, SCHEMA_DIR, check_layout, load_layout
 
 jsonschema = pytest.importorskip("jsonschema")
 ROOT = Path(__file__).resolve().parent.parent
-EXAMPLES = sorted((ROOT / "examples" / "layouts").glob("*.json"))
+EXAMPLES = sorted((ROOT / "tests" / "layouts").glob("*.json")) + [PACKAGE_LAYOUTS / "default.json"]
 
 
 def schema(name):
@@ -26,7 +26,39 @@ def test_schemas_are_valid_json_schemas():
 @pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.name)
 def test_example_layouts_are_valid(path):
     jsonschema.validate(json.loads(path.read_text()), schema("layout.schema.json"))
-    assert load_layout(path)["widgets"]
+    layout = load_layout(path)
+    assert layout.get("widgets") or all(t["widgets"] for t in layout["tabs"])
+
+
+def tabbed(*tabs):
+    return {"version": 1, "tabs": [{"title": t, "widgets": ws} for t, ws in tabs]}
+
+
+def kpi(id, x=0):
+    return {"id": id, "type": "kpi", "x": x, "y": 0, "w": 2, "h": 2}
+
+
+def test_tabs_each_have_their_own_grid_and_share_the_ids():
+    assert check_layout(tabbed(("A", [kpi("a")]), ("B", [kpi("b")]))) == []
+    assert check_layout(tabbed(("A", [kpi("a")]), ("B", [kpi("c")]), ("C", [kpi("d")]))) == []   # the same place in each tab is fine
+    assert "duplicate id" in " ".join(check_layout(tabbed(("A", [kpi("a")]), ("B", [kpi("a")]))))
+    assert "overlaps" in " ".join(check_layout(tabbed(("A", [kpi("a"), kpi("b")]))))
+    assert "use either" in " ".join(check_layout({**tabbed(("A", [kpi("a")])), "widgets": []}))
+    assert check_layout({"version": 1, "tabs": []}) == ["tabs must be a non-empty list"]
+
+
+def test_the_schema_accepts_tabs_and_refuses_both_forms_at_once():
+    v = jsonschema.Draft202012Validator(schema("layout.schema.json"))
+    assert list(v.iter_errors(tabbed(("A", [kpi("a")])))) == []
+    assert list(v.iter_errors({**tabbed(("A", [kpi("a")])), "widgets": []}))
+
+
+def test_the_package_layout_is_one_debugger_and_profiler_page_that_names_no_chain():
+    layout = load_layout(PACKAGE_LAYOUTS / "default.json")
+    assert [t["title"] for t in layout["tabs"]] == ["Debugger", "Profiler"]
+    for tab in layout["tabs"]:
+        for w in tab["widgets"]:   # bound by themselves to what the script declares: no source named
+            assert "source" not in w and "sources" not in w, w
 
 
 def test_schema_rejects_bad_layouts():

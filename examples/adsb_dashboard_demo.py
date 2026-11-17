@@ -1,17 +1,17 @@
-"""The ADSB dashboard (examples/layouts/adsb_dashboard.json) on the frame synchronization chain, without a radio.
+"""The ADSB frame synchronization chain, without a radio, in the debugger and profiler page.
 
 Run it with the Python of the ADSB environment (the compiled `adsb` package is there):
 
     PYTHONPATH=. /Users/rtajan/workspace/adsb/env/bin/python examples/adsb_dashboard_demo.py [--port 8050]
 
 then open http://127.0.0.1:8050/. For step-by-step on the ADSB chain (44 tasks):
-`--layout adsb_debug`; to look at the sockets (tables, plots) and set breakpoints: `--debug`; see docs/guide/debug.md.
+`--debug` starts paused with a probe on every socket (a click on a task steps, the explorer shows the sockets, the breakpoints stop the chain); see docs/guide/debug.md.
 
 What is real: the chain (`Frame_Synchronizer_ADSB` and its filter bank), hence the graph, the top and the
 durations; the "Detection threshold" slider, which sets `frame_sync.threshold` as in app/adsb_radio.py.
 What is simulated, for lack of a USRP radio: the gain, the FIFO level, the detected frames and those with a correct CRC,
 and the restart requested by "F". The labels say so. The source identifiers are those of
-app/adsb_radio.py, which is why the same layout works with the real radio.
+app/adsb_radio.py, which is why the same page works with the real radio: the Controls widget lists them whatever the chain.
 """
 import argparse
 import math
@@ -24,7 +24,7 @@ import spulse
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--port", type=int, default=8050)
-parser.add_argument("--layout", default=None, help="layout to display (default: examples/layouts/adsb_dashboard.json)")
+parser.add_argument("--layout", default=None, help="layout to display (default: the debugger and profiler page of the package)")
 parser.add_argument("--debug", action="store_true", help="debug page (graph, socket explorer with plots, breakpoints), a probe on every socket, starts paused")
 args = parser.parse_args()
 
@@ -72,8 +72,8 @@ def simulate():  # after every batch, on the loop thread
 
 # --- the same declarations as app/adsb_radio.py ------------------------------------------------
 # --debug: a probe on every socket, the debug page (graph, socket explorer, breakpoints), paused at start
-pulse = spulse.SPUlse(port=args.port, layout=args.layout or (None if args.debug else "adsb_dashboard"),
-                      probes="all" if args.debug else None, paused=True if args.debug else None)  # layouts/adsb_dashboard.json
+pulse = spulse.SPUlse(port=args.port, layout=args.layout,
+                      probes="all" if args.debug else None, paused=True if args.debug else None)
 pulse.add_rate("detected", lambda: sim["detected"], label="Detected frames (simulated)")
 pulse.add_rate("crc_ok", lambda: sim["crc_ok"], label="CRC OK frames (simulated)")
 pulse.add_control("gain", sim["gain"], 0, 76, step=0.5, label="RX gain", unit="dB",

@@ -21,7 +21,7 @@ pytestmark = [
 @pytest.fixture
 def signals_url(request):
     port = random.randint(20000, 40000)
-    param = getattr(request, "param", str(ROOT / "examples" / "layouts" / "signal.json"))
+    param = getattr(request, "param", str(ROOT / "tests" / "layouts" / "signal.json"))
     layout, extra = (param, []) if isinstance(param, str) else param   # a layout, or (layout, extra arguments)
     proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "signals.py"), "--port", str(port), "--layout", layout, *extra],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -460,7 +460,7 @@ VALUE_AT = ("(()=>{const w=document.querySelector('spulse-periodogram'), p=w.plo
             " return p.xr[0]+(x-p.box.x)/p.box.w*(p.xr[1]-p.xr[0]);})()")
 
 
-@pytest.mark.parametrize("signals_url", [str(ROOT / "examples" / "layouts" / "signal.json")], indirect=True)
+@pytest.mark.parametrize("signals_url", [str(ROOT / "tests" / "layouts" / "signal.json")], indirect=True)
 def test_plots_zoom_pan_and_reset_with_the_mouse(signals_url):
     """Real wheel, drag and double-click events (DevTools protocol) on the four plots."""
     time.sleep(4)  # frames reach the widgets
@@ -516,7 +516,7 @@ def test_plots_zoom_pan_and_reset_with_the_mouse(signals_url):
     assert all(back[t]["view"] == {"x": None, "y": None} for t in back)             # a double-click on each: automatic again
 
 
-@pytest.mark.parametrize("signals_url", [str(ROOT / "examples" / "layouts" / "signal.json")], indirect=True)
+@pytest.mark.parametrize("signals_url", [str(ROOT / "tests" / "layouts" / "signal.json")], indirect=True)
 def test_plots_zoom_and_pan_with_the_keyboard(signals_url):
     keys = lambda *ks: ("(()=>{const w=document.querySelector('spulse-periodogram'); w.canvas.focus();"
                         + "".join(f"w.canvas.dispatchEvent(new KeyboardEvent('keydown',{{key:{k!r},bubbles:true}}));" for k in ks)

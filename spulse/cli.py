@@ -35,8 +35,15 @@ def check_file(path, known=None):
     errors = check_layout(layout)
     warnings = []
     known = builtin_widgets() if known is None else known
-    if isinstance(layout, dict) and isinstance(layout.get("widgets"), list):
-        for i, w in enumerate(layout["widgets"]):
+    pages = []
+    if isinstance(layout, dict):
+        if isinstance(layout.get("widgets"), list):
+            pages.append(layout["widgets"])
+        for t in layout.get("tabs") if isinstance(layout.get("tabs"), list) else []:
+            if isinstance(t, dict) and isinstance(t.get("widgets"), list):
+                pages.append(t["widgets"])
+    for widgets in pages:
+        for i, w in enumerate(widgets):
             if isinstance(w, dict) and isinstance(w.get("type"), str) and w["type"] not in known:
                 name = w.get("id", f"widgets[{i}]")
                 warnings.append(f"{name}: widget type {w['type']!r} is not a built-in one (a plugin?)")

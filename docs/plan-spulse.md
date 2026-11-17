@@ -32,7 +32,8 @@ Architecture (diagram in the living document):
 
 SPUlse reads the task counters and the taps, then serves the graph, the layout and the streams to the browser; the edit mode sends the modified layout back to SPUlse, which writes it to the JSON file.
 
-- **Declarative layout**: a JSON file (grid, widgets, sources, properties) saved next to the script; editable by hand as well as in the editor.
+- **Declarative layout**: a JSON file (grid, widgets, sources, properties) saved next to the script; editable by hand as well as in the editor. *Decision of 17 November 2026*: a single page ships with the package (Debugger and Profiler tabs, bound to whatever the script declares); a layout file is only written to change it. The chains live in `examples/`, not their pages.
+- **Settings**: every option (server, launch, the properties of every widget) is listed in a JSON schema and set in dotted-key files, VS Code style: defaults, user, project, then the arguments of the code (`docs/guide/settings.md`).
 - **No build**: ES modules and libraries in `vendor/`, served by the Python package; `pip install` is enough, no Node.js.
 - **One Web Component per widget**: each widget is isolated, and a plugin is a simple `.js` file dropped in.
 - **Transport**: REST for the metadata (graph, layout, controls), WebSocket for the streams, as binary `Float32Array` frames for vectors. The current `ThreadingHTTPServer` does not handle WebSockets.
