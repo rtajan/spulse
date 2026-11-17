@@ -85,6 +85,15 @@
 .spulse .node:hover rect.card{stroke:var(--accent)}
 .spulse .cluster rect{fill:var(--cluster);stroke:var(--cluster-line);stroke-dasharray:4 4}
 .spulse .cluster text{fill:var(--muted);font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
+/* control flow blocks (opts.structures): loops, conditions and their branches */
+.spulse .cluster.block rect{fill:color-mix(in srgb,var(--blk) 7%,var(--cluster));stroke:var(--blk);stroke-dasharray:none;stroke-width:1.4}
+.spulse .cluster.block text{fill:var(--blk);text-transform:none;font-size:12px;letter-spacing:0}
+.spulse .cluster.block.for,.spulse .cluster.block.while{--blk:#b07a1f}
+.spulse .cluster.block.if,.spulse .cluster.block.switch{--blk:#7a52c7}
+.spulse .cluster.block.path{--blk:var(--muted)}
+.spulse .cluster.block.path rect{fill:transparent;stroke-dasharray:3 3;stroke-width:1}
+.spulse .cluster.block.path text{font-size:10.5px;font-weight:500}
+.spulse .cluster.block .loopback{stroke:var(--blk);stroke-width:1.4;stroke-dasharray:4 3}
 .spulse.focus .node{opacity:.25}
 .spulse.focus .edge{opacity:.12}
 .spulse.focus .node.hi,.spulse.focus .edge.hi{opacity:1}
@@ -406,6 +415,7 @@
       node,
       sync(list) {
         if (!list) return;
+        list = list.filter(c => c.name !== "structures");   // set from the gear of the graph widget, not from here
         const sh = shapeOf(list);
         if (sh !== shape) { shape = sh; build(list); return; }
         for (const c of list) {
@@ -881,6 +891,8 @@
     const feed = feedOf(opts);
     let compact = opts.mode ? opts.mode !== "detail" : getStoredMode("spulse-graph-mode");
     let agg = opts.aggregate ? (opts.aggregate === "mean" ? "mean" : "sum") : getStoredAgg();
+    let showStruct = opts.structures == null || !!opts.structures;  // loops and conditions drawn as blocks (the gear of the graph widget)
+    let rawGraph = null, blocks = null;
     injectCss();
     const root = el("div", { class: "spulse graph" });
     container.appendChild(root);
@@ -1139,14 +1151,30 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       counts.title = "Socket memory: output buffers, all frames";
 
       const g = new dagre.graphlib.Graph({ compound: true, multigraph: false });
-      g.setGraph({ rankdir: opts.rankdir, nodesep: 16, ranksep: 56, edgesep: 8, marginx: 24, marginy: 52 });
+      // Control flow blocks (see setGraph) replace the sub-sequence clusters: a loop or a branch drawn around its tasks.
+      const blockById = new Map((blocks || []).map(b => [b.id, b]));
+      const blockOf = {};
+      for (const b of blocks || []) for (const id of b.tasks) blockOf[id] = b.id;
+      const present = new Set();
+      for (const n of vm.nodes) {
+        for (let b = blockOf[n.members[0]]; b != null && !present.has(b); b = blockById.get(b).parent) present.add(b);
+      }
+      const useBlocks = present.size > 0;
+      const blockRects = new Map();
+      const liveParent = b => { let p = blockById.get(b).parent; while (p != null && !present.has(p)) p = blockById.get(p).parent; return p; };
+      g.setGraph({ rankdir: opts.rankdir, nodesep: useBlocks ? 40 : 16, ranksep: 56, edgesep: 8, marginx: 24, marginy: 52 });
       g.setDefaultEdgeLabel(() => ({}));
       const subseqs = new Set(vm.nodes.map(n => n.task.subsequence));
-      const useClusters = subseqs.size > 1;
+      const useClusters = !useBlocks && subseqs.size > 1;
       if (useClusters) for (const ss of subseqs) g.setNode("ss" + ss, {});
+      if (useBlocks) {
+        for (const id of present) g.setNode("blk" + id, {});
+        for (const id of present) { const p = liveParent(id); if (p != null) g.setParent("blk" + id, "blk" + p); }
+      }
       for (const n of vm.nodes) {
         g.setNode(n.key, { width: NODE_W, height: NODE_H });
         if (useClusters) g.setParent(n.key, "ss" + n.task.subsequence);
+        else if (useBlocks && blockOf[n.members[0]] != null) g.setParent(n.key, "blk" + blockOf[n.members[0]]);
       }
       for (const e of vm.edges) g.setEdge(e.source, e.target, { width: 0, height: 0 });
       dagre.layout(g);
@@ -1167,6 +1195,42 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           const label = svg("text", { x: c.x - c.width / 2 + 14, y: top + 18 }, cg);
           label.textContent = `Subsequence ${ss}` + (depth[ss] ? " · branch" : "");
           svg("title", {}, cg).textContent = `Subsequence ${ss}, depth ${depth[ss] || 0}`;
+        }
+      }
+      if (useBlocks) {
+        // dagre ignores the padding of a cluster: each block is the box of what it holds (boxes of its tasks and of the
+        // blocks inside it), plus a margin and a header band for the label, computed from the inside out.
+        const PAD = 12, HEAD = 26, rects = blockRects;
+        const rectOf = id => {
+          if (rects.has(id)) return rects.get(id);
+          const boxes = [];
+          for (const n of vm.nodes) if (blockOf[n.members[0]] === id) {
+            const p = g.node(n.key);
+            boxes.push([p.x - NODE_W / 2, p.y - NODE_H / 2, p.x + NODE_W / 2, p.y + NODE_H / 2]);
+          }
+          for (const c of present) if (liveParent(c) === id) boxes.push(rectOf(c));
+          const r = boxes.length ? [Math.min(...boxes.map(b => b[0])) - PAD, Math.min(...boxes.map(b => b[1])) - PAD - HEAD,
+                                     Math.max(...boxes.map(b => b[2])) + PAD, Math.max(...boxes.map(b => b[3])) + PAD] : null;
+          rects.set(id, r);
+          return r;
+        };
+        const depthOf = id => { let d = 0; for (let p = liveParent(id); p != null; p = liveParent(p)) d++; return d; };
+        const glyph = { for: "↻ ", while: "↻ ", if: "◇ ", switch: "◇ " };
+        for (const id of [...present].sort((a, b) => depthOf(a) - depthOf(b))) {
+          const b = blockById.get(id), r = rectOf(id);
+          if (!r) continue;
+          const cg = svg("g", { class: "cluster block " + b.kind }, clusterLayer);
+          svg("rect", { x: r[0], y: r[1], width: r[2] - r[0], height: r[3] - r[1], rx: 12 }, cg);
+          svg("text", { x: r[0] + 12, y: r[1] + 17 }, cg).textContent = (glyph[b.kind] || "") + b.label;
+          if (b.kind === "for" || b.kind === "while") {   // the way back: from the end of the body to its start
+            const lr0 = opts.rankdir === "LR", m = 14;
+            const d = lr0 ? `M${r[2] - m},${r[3]} C${r[2] - m},${r[3] + 22} ${r[0] + m},${r[3] + 22} ${r[0] + m},${r[3]}`
+                          : `M${r[2]},${r[3] - m} C${r[2] + 22},${r[3] - m} ${r[2] + 22},${r[1] + HEAD + m} ${r[2]},${r[1] + HEAD + m}`;
+            svg("path", { class: "loopback", d, fill: "none", "marker-end": "url(#spulse-arrow)" }, cg);
+          }
+          svg("title", {}, cg).textContent = ({ for: "Counted loop: the body runs for each iteration (Switcher and Iterator hidden)",
+            while: "Loop with a condition (Switcher hidden)", if: "Condition: one branch runs per frame (Switcher hidden)",
+            switch: "Switch: one branch runs per frame (Switcher hidden)", path: "Branch" })[b.kind] || b.kind;
         }
       }
 
@@ -1269,7 +1333,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         });
         nodes[n.key] = { g: ng, dur, heatBar, data: n };
       }
-      /* probes: begin */drawProbes(g, anchors, lr);/* probes: end */
+      /* probes: begin */drawProbes(g, anchors, lr, blockRects, blockById, nodeLayer);/* probes: end */
       /* debug: begin */updateDebug();/* debug: end */
       if (selected != null && nodes[selected]) { const s0 = selected; selected = null; select(s0); }
       applySearch();
@@ -1282,7 +1346,27 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
      * in the middle of the output side. Several probes on one port are spread along the side.
      * It lights up while something observes it (opts.isObserving), and a click calls opts.onProbe(probe, event).
      */
-    function drawProbes(g, anchors, lr) {
+    /* A probe: a round glyph at (x, y) of ``parent``, at the end of a wire that comes from (x + wx, y + wy). */
+    function probeGlyph(pr, parent, x, y, wx, wy) {
+      const g0 = svg("g", { class: pr.auto ? "probe auto" : "probe", transform: `translate(${x},${y})`, tabindex: "0", role: "button",
+        "aria-label": `Probe ${pr.name}` }, parent);
+      svg("line", { class: "pw", x1: wx, y1: wy, x2: 0, y2: 0 }, g0);
+      svg("circle", { class: "pr", r: 7 }, g0);
+      svg("circle", { class: "pb", r: 7 }, g0);
+      svg("circle", { class: "pd", r: 2.5 }, g0);
+      g0.addEventListener("pointerenter", evt => { evt.stopPropagation(); showProbeTip(pr, evt); });
+      g0.addEventListener("pointermove", moveTip);
+      g0.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+      g0.addEventListener("click", evt => { evt.stopPropagation(); tip.style.display = "none"; opts.onProbe(pr, evt); });
+      // Space after a mouse click goes to the page (pause, see the sequence control); from the keyboard it opens the probe
+      g0.addEventListener("pointerdown", () => { g0._mouse = true; });
+      g0.addEventListener("blur", () => { g0._mouse = false; });
+      g0.addEventListener("keydown", evt => {
+        if (evt.key === "Enter" || (evt.key === " " && !g0._mouse)) { evt.preventDefault(); evt.stopPropagation(); opts.onProbe(pr, evt); }
+      });
+      return g0;
+    }
+    function drawProbes(g, anchors, lr, blockRects, blockById, nodeLayer) {
       if (!opts.onProbe) return;
       const WIRE = 12, SPREAD = 16;
       const perNode = new Map();
@@ -1305,23 +1389,25 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           const pt = port(pr), id = pt.x + "," + pt.y, i = used.get(id) || 0;
           used.set(id, i + 1);
           const at = lr ? { x: pt.x - left + WIRE, y: pt.y - top + i * SPREAD } : { x: pt.x - left + i * SPREAD, y: pt.y - top + WIRE };
-          const g0 = svg("g", { class: pr.auto ? "probe auto" : "probe", transform: `translate(${at.x},${at.y})`, tabindex: "0", role: "button",
-            "aria-label": `Probe ${pr.name}` }, nodes[key].g);
-          svg("line", { class: "pw", x1: lr ? -WIRE : 0, y1: lr ? -i * SPREAD : -WIRE, x2: 0, y2: 0 }, g0);
-          svg("circle", { class: "pr", r: 7 }, g0);
-          svg("circle", { class: "pb", r: 7 }, g0);
-          svg("circle", { class: "pd", r: 2.5 }, g0);
-          g0.addEventListener("pointerenter", evt => { evt.stopPropagation(); showProbeTip(pr, evt); });
-          g0.addEventListener("pointermove", moveTip);
-          g0.addEventListener("pointerleave", () => { tip.style.display = "none"; });
-          g0.addEventListener("click", evt => { evt.stopPropagation(); tip.style.display = "none"; opts.onProbe(pr, evt); });
-          // Space after a mouse click goes to the page (pause, see the sequence control); from the keyboard it opens the probe
-          g0.addEventListener("pointerdown", () => { g0._mouse = true; });
-          g0.addEventListener("blur", () => { g0._mouse = false; });
-          g0.addEventListener("keydown", evt => {
-            if (evt.key === "Enter" || (evt.key === " " && !g0._mouse)) { evt.preventDefault(); evt.stopPropagation(); opts.onProbe(pr, evt); }
-          });
+          const g0 = probeGlyph(pr, nodes[key].g, at.x, at.y, lr ? -WIRE : 0, lr ? -i * SPREAD : -WIRE);
           probeEls[pr.id] = g0;
+        });
+      }
+      // Probes on the sockets of tasks that a block stands for (loop counter, Switcher): on the header of the block.
+      const owners = (rawGraph && rawGraph.structures && rawGraph.structures.owners) || {};
+      const perBlock = new Map();
+      for (const pr of graph.probes || []) {
+        if (opts.probeFilter && !opts.probeFilter(pr)) continue;
+        if (graph.byId[pr.task] || owners[pr.task] == null) continue;
+        let b = owners[pr.task];
+        while (b != null && !blockRects.has(b)) b = blockById.get(b) ? blockById.get(b).parent : null;
+        if (b != null) perBlock.set(b, [...(perBlock.get(b) || []), pr]);
+      }
+      for (const [b, list] of perBlock) {
+        const r = blockRects.get(b);
+        list.forEach((pr, i) => {
+          probeEls[pr.id] = probeGlyph(pr, nodeLayer, r[2] - 16 - i * 18, r[1] + 13, 0, 0);
+          probeEls[pr.id].classList.add("on-block");
         });
       }
       updateProbes();
@@ -1427,6 +1513,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
 
     let stop = () => {}, reloading = false;
     const setGraph = g => {
+      rawGraph = g;
       graph = g;
 /* probes: begin */      // Taps (g.probes, see SequenceMonitor.add_tap) are drawn as probes on the task they observe, not as boxes.
       // Only when the caller handles clicks on probes (opts.onProbe): the plain /graph page keeps its boxes.
@@ -1437,7 +1524,23 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           edges: g.edges.filter(e => !hidden.has(e.source) && !hidden.has(e.target)),
         });
       }
-/* probes: end */      graph.byId = Object.fromEntries(graph.tasks.map(t => [t.id, t]));
+/* probes: end */
+      // Control flow (g.structures, see spulse/structures.py): the Switcher and Iterator tasks give way to blocks.
+      const st = g.structures;
+      blocks = null;
+      if (st) postJSON(opts.server + "/api/controls", { name: "structures", value: showStruct ? 1 : 0 }).catch(() => {});  // the step by step follows what is drawn
+      if (st && showStruct) {
+        const gone = new Set(st.hidden);
+        const hide = new Set(graph.tasks.filter(t => gone.has(t.id)).map(t => t.id));
+        const live = new Set(graph.tasks.map(t => t.id));
+        graph = Object.assign({}, graph, {
+          tasks: graph.tasks.filter(t => !hide.has(t.id)),
+          edges: graph.edges.filter(e => !gone.has(e.source) && !gone.has(e.target))
+            .concat(st.edges.filter(e => live.has(e.source) && live.has(e.target))),
+        });
+        blocks = st.blocks;
+      }
+      graph.byId = Object.fromEntries(graph.tasks.map(t => [t.id, t]));
       groups = findRepeatedGroups(graph);
       expanded = new Set(); last = null;
       tip.style.display = "none";

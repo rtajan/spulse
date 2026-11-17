@@ -498,3 +498,28 @@ def test_a_breakpoint_before_a_task_ignores_the_taps_between(monkeypatch):
     st.step_task(seq)                                                     # A
     st.step_task(seq)                                                     # the tap runs, then the stop before B
     assert seq.log == ["A", "tapA"] and st.hit["task"] == 2 and st.state(True)["next"] == 2
+
+
+# --- the hidden tasks of the control flow blocks are not steps either ---------------------------------
+
+def test_stepping_skips_the_switcher_tasks_drawn_as_blocks():
+    tasks = [Task("src"), Task("select"), Task("body"), Task("commute"), Task("sink")]
+    seq = Sequence(tasks)
+    st = Stepper(tasks, lambda s: None, lambda v, iq: None)
+    st.structure_hidden = {1, 3}                                           # select and commute: a for block around "body"
+    st.step_task(seq)                                                      # src
+    assert seq.log == ["src"] and st.state(True)["next"] == 2             # the next visible task is the body, not select
+    st.step_task(seq)                                                      # select runs on the way, then the body
+    assert seq.log == ["src", "select", "body"] and st.state(True)["last"] == 2 and st.state(True)["next"] == 4
+    st.step_task(seq)                                                      # commute on the way, then the sink
+    assert seq.log == ["src", "select", "body", "commute", "sink"]
+
+
+def test_with_the_blocks_off_every_task_is_a_step():
+    tasks = [Task("src"), Task("select"), Task("body")]
+    seq = Sequence(tasks)
+    st = Stepper(tasks, lambda s: None, lambda v, iq: None)
+    st.structure_hidden = {1}
+    st.show_structures = False                                             # the graph shows the plain view
+    st.step_task(seq); st.step_task(seq)
+    assert seq.log == ["src", "select"] and st.state(True)["last"] == 1

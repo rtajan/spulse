@@ -11,7 +11,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .dot_parser import parse_sequence_dot
+from .dot_parser import align_to_tasks, parse_sequence_dot
+from .structures import find_structures
 from .layout import auto_layout, check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
 from .stepper import Stepper
 from .runcontrol import PAUSED, RUNNING, STOPPED, RunControl
@@ -103,8 +104,11 @@ class SequenceMonitor:
         self.tasks = list(sequence.get_tasks_per_threads()[0])
         self._split_parts(isolate)
         self.dot = self._export_dot()
-        self.graph = parse_sequence_dot(self.dot)
+        self.graph = align_to_tasks(parse_sequence_dot(self.dot), self.tasks)
         self._add_socket_types()
+        structures = find_structures(self.graph, self.tasks)  # loops and conditions, drawn as blocks (optional)
+        if structures:
+            self.graph["structures"] = structures
         # Changes when the monitored process restarts: pages then reload the graph.
         self.graph["id"] = uuid.uuid4().hex
         self.sources.add("graph", "graph")
@@ -121,6 +125,7 @@ class SequenceMonitor:
         self._ws_demand = {}    # source id -> number of WebSocket subscribers
         self.sources.on_demand(self._on_demand)
         self._declare_fifo_scalars()
+        self._declare_structures()
         all_tasks = [t for ltsk in sequence.get_tasks_per_threads() for t in ltsk]
         for tap in created_taps():  # the taps of this sequence: no add_tap needed
             if any(tap.task is t for t in all_tasks):
@@ -315,6 +320,10 @@ class SequenceMonitor:
         stepper = None
         if debug:
             stepper = Stepper(self.tasks, lambda state: self.sources.publish("state:debug", state), self._publish_debug_frames)
+        if stepper is not None:
+            stepper.structure_hidden = set(getattr(self, "_structure_hidden", ()))
+            ctrl = self._controls.get("structures")
+            stepper.show_structures = not ctrl or bool(ctrl[0]["value"])
         run = RunControl(reset=self.reset_stats, sync=self._sync_sequence, stepper=stepper, paused=paused)
         self.add_control("sequence", PAUSED if paused else RUNNING, STOPPED, PAUSED, step=1, label="Sequence", live=False,
                          hint="0 stopped, 1 running, 2 paused", on_change=run.set_state)
@@ -337,6 +346,25 @@ class SequenceMonitor:
         if self.run_control is None:
             raise ValueError("no debug mode: call add_run_control() first")
         self.run_control.set_breakpoints(items)
+
+    def _declare_structures(self):
+        """The control ``structures``: whether the graph draws loops and conditions as blocks (spulse/structures.py).
+        The step by step follows it: with blocks, a step does not stop on the hidden Switcher and Iterator tasks."""
+        hidden = set((self.graph.get("structures") or {}).get("hidden", []))
+        if not hidden:
+            return
+        self._structure_hidden = hidden
+        self.add_control("structures", 1, 0, 1, label="Structures", hint="1: loops and conditions drawn as blocks; steps skip their tasks",
+                         on_change=self._set_structures)
+
+    def _set_structures(self, value):
+        stepper = getattr(self.run_control, "_stepper", None) if self.run_control is not None else None
+        if stepper is not None:
+            stepper.show_structures = bool(value)
+            try:
+                stepper.publish(self.run_control.state_name == "paused")  # the position names visible tasks only
+            except Exception:
+                pass
 
     def _publish_debug_frames(self, vector, complex_vector):
         self.sources.publish("debug:socket", vector)

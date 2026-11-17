@@ -13,6 +13,7 @@ export class GraphWidget extends SequenceView {
     props: { type: "object", properties: {
       ...VIEW_PROPS,
       direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Graph direction: left to right or top to bottom." },
+      structures: { type: "boolean", default: true, description: "Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too." },
       panels: { type: "string", enum: ["tabs", "stack"], default: "tabs", description: "Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column." },
       probes: { type: "string", enum: ["all", "declared", "none"], default: "all",
         description: "Probes drawn: all (those of probes=\"all\" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup)." } } },
@@ -28,7 +29,7 @@ export class GraphWidget extends SequenceView {
   extraOptions() {
     this.panels = new Map();  // probe id -> its open panel
     return {
-      controls: false, rankdir: this.props.direction,
+      controls: false, rankdir: this.props.direction, structures: this.props.structures,
       // taps are drawn as probes: a click opens (or closes) a panel observing the tap
       onProbe: probe => this.toggleProbe(probe),
       probeFilter: probe => this.props.probes === "all" || (this.props.probes === "declared" && !probe.auto),

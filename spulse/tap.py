@@ -258,8 +258,7 @@ def probe_all(firsts, every=1, max_elmts=4096, fps=20, skip=None):
     """Put an idle tap on every output socket reachable from ``firsts`` and return the taps.
 
     Must run before the sequence is built. An idle tap only counts frames (about 0.2 us per frame, with
-    the GIL); it copies while a page observes it. Skipped: the sockets a tap already observes, the ``status`` sockets (return code of a task), modules with ``n_frames != 1``, the switchers
-    (control flow), the taps themselves, and the tasks for which ``skip(task)`` is true.
+    the GIL); it copies while a page observes it. Skipped: the sockets a tap already observes, the ``status`` sockets (return code of a task), modules with ``n_frames != 1``, the taps themselves, and the tasks for which ``skip(task)`` is true.
     """
     used = {t.name for t in created_taps()}
     # sockets a declared tap already observes: no second probe on them
@@ -267,7 +266,7 @@ def probe_all(firsts, every=1, max_elmts=4096, fps=20, skip=None):
     taps = []
     for tsk in tasks_from(firsts):
         mdl = tsk.module
-        if getattr(mdl, "n_frames", 1) != 1 or type(mdl).__name__ == "Switcher":
+        if getattr(mdl, "n_frames", 1) != 1:
             continue
         if any(t.module is mdl for t in created_taps()) or (skip is not None and skip(tsk)):
             continue

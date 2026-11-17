@@ -143,3 +143,62 @@ def parse_sequence_dot(text):
     edges = [{"source": s, "target": t, "sockets": socks} for (s, t), socks in merged.items()]
     tasks.sort(key=lambda t: t["id"])
     return {"tasks": tasks, "edges": edges, "subsequences": subsequences}
+
+
+def align_to_tasks(graph, tasks):
+    """Renumber ``graph`` so that a task id is its index in ``tasks`` (``get_tasks_per_threads()[0]``).
+
+    The ``id = N`` of the dot is the order of the sub-sequences, then the order inside each one. It matches the list of
+    tasks only for a sequence without sub-sequences; with a ``Switcher`` or an ``Iterator`` (a loop) the two differ, so
+    ids taken from the dot would designate other tasks (stats, sockets, taps, stepping). Tasks are paired by module and
+    task name; identical candidates are told apart by what feeds their input sockets, then by order. If the sequence
+    cannot be read this way the graph is returned unchanged.
+    """
+    try:
+        names = [(t.module.name, t.name) for t in tasks]
+        feed = []  # per task: {input socket name: index of the task whose output feeds it}
+        index = {id(t): i for i, t in enumerate(tasks)}
+        for t in tasks:
+            f = {}
+            for sck in t.sockets:
+                if str(sck.direction).endswith("IN"):
+                    src = sck.get_bound_socket()
+                    if src is not None and id(src.task) in index:
+                        f[sck.name] = index[id(src.task)]
+            feed.append(f)
+    except Exception:  # a fake sequence, another version of StreamPU
+        return graph
+    dots = graph["tasks"]
+    if len(dots) != len(tasks):
+        return graph
+    feeders = {}  # dot id -> {input socket name: dot id of the feeding task}
+    for e in graph["edges"]:
+        for out, inp in e["sockets"]:
+            feeders.setdefault(e["target"], {})[inp] = e["source"]
+    cand = {d["id"]: [i for i, n in enumerate(names) if n == (d["module"], d["name"])] for d in dots}
+    if any(not c for c in cand.values()):
+        return graph
+    changed = True
+    while changed:
+        changed = False
+        taken = {c[0] for c in cand.values() if len(c) == 1}
+        for did, c in cand.items():
+            keep = [i for i in c if (len(c) == 1 or i not in taken)]
+            for inp, src in feeders.get(did, {}).items():
+                if len(cand[src]) == 1:
+                    keep = [i for i in keep if feed[i].get(inp, cand[src][0]) == cand[src][0]]
+            if keep != c and keep:
+                cand[did], changed = keep, True
+    mapping, used = {}, set()
+    for did in sorted(cand):  # what is left: by order
+        free = [i for i in cand[did] if i not in used]
+        if not free:
+            return graph
+        mapping[did] = free[0]
+        used.add(free[0])
+    if len(used) != len(tasks):
+        return graph
+    out = dict(graph)
+    out["tasks"] = sorted(({**d, "id": mapping[d["id"]]} for d in dots), key=lambda d: d["id"])
+    out["edges"] = [{**e, "source": mapping[e["source"]], "target": mapping[e["target"]]} for e in graph["edges"]]
+    return out

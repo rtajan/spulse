@@ -43,6 +43,8 @@ class Stepper:
         self._published_at = 0.0
         self.breakpoints = []                   # list of Breakpoint, replaced as a whole (never changed in place)
         self._hidden = None                     # tap tasks, see hidden()
+        self.structure_hidden = set()           # Switcher / Iterator tasks that the graph draws as blocks (spulse/structures.py)
+        self.show_structures = True             # the graph shows those blocks: then a step does not stop on their tasks
         self._prechecked = None                 # task whose "before" breakpoints were looked at since the last task ran
         self.order_known = False                # the order of a frame is known after the first frame boundary
         self.hit = None                         # the breakpoint that stopped the sequence: {id, task, error}
@@ -61,12 +63,13 @@ class Stepper:
         return self.order[self.order.index(self.last) + 1] if self.last in self.order else self.order[0]
 
     def hidden(self):
-        """Indices of the tasks SPUlse inserted to observe sockets (taps and probes): they run with the task they observe,
-        a step does not stop on them and the pages do not name them."""
+        """Indices of the tasks the pages do not show: the ones SPUlse inserted to observe sockets (taps and probes) and,
+        while the graph draws loops and conditions as blocks, their Switcher and Iterator tasks. They run with their
+        neighbours: a step does not stop on them and the pages do not name them."""
         if self._hidden is None:
             modules = [t.module for t in created_taps()]
             self._hidden = {i for i, t in enumerate(self.tasks) if any(m is t.module for m in modules)}
-        return self._hidden
+        return self._hidden | self.structure_hidden if self.show_structures else self._hidden
 
     def visible(self, idx, direction):
         """The task to show for position ``idx``: itself, or, if it is a tap task, the nearest one before it (``direction``
