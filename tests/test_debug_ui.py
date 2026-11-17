@@ -21,8 +21,8 @@ SNAPSHOT = """(() => {
   return {
     next: marked('dbg-next'), last: marked('dbg-last'),
     steps: [disabled('step-task'), disabled('step-frame'), disabled('run-n')],
-    pos: q('spulse-sequence-control .pos').textContent, state: q('spulse-sequence-control .state').textContent.trim(),
-    warn: q('spulse-sequence-control .warn').textContent, info: q('.sp-dbgi .info').textContent,
+    pos: q('spulse-sequence-control .state').dataset.pos, state: q('spulse-sequence-control .state').textContent.trim(),
+    warn: q('spulse-sequence-control .state').dataset.note, info: q('.sp-dbgi .info').textContent,
     rows: document.querySelectorAll('.sp-dbgi tbody tr').length,
     graphPill: [...document.querySelectorAll('spulse-graph .pill')].map(p => p.textContent.trim()).filter(t => /running|paused|stopped/.test(t)),
   };

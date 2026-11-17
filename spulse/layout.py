@@ -23,6 +23,23 @@ def load_layout(path):
     return layout
 
 
+def _check_side(side, name):
+    """The settings of a side column (title, width, collapsed); its widgets are the ones with ``"region": "side"`` (left) or ``"right"``."""
+    if side is None:
+        return []
+    if not isinstance(side, dict):
+        return [f"{name}: must be an object"]
+    errors = [f"{name}: unknown key {k!r}" for k in side if k not in ("title", "width", "collapsed")]
+    if "title" in side and not isinstance(side["title"], str):
+        errors.append(f"{name}.title must be a string")
+    w = side.get("width")
+    if "width" in side and (not isinstance(w, int) or isinstance(w, bool) or not 160 <= w <= 900):
+        errors.append(f"{name}.width must be an integer between 160 and 900 (pixels)")
+    if "collapsed" in side and not isinstance(side["collapsed"], bool):
+        errors.append(f"{name}.collapsed must be true or false")
+    return errors
+
+
 def check_layout(layout):
     """Return a list of problems (empty if the layout is valid).
 
@@ -57,15 +74,17 @@ def check_layout(layout):
                 errors.append(f"tabs[{i}]: duplicate id {tid!r}")
             tab_ids.add(tid)
             pages.append((f"tabs[{i}].", t["widgets"]))
+            errors += _check_side(t.get("side"), f"tabs[{i}].side") + _check_side(t.get("right"), f"tabs[{i}].right")
     else:
         widgets = layout.get("widgets")
         if not isinstance(widgets, list):
             return errors + ["widgets must be a list"]
         pages = [("", widgets)]
+        errors += _check_side(layout.get("side"), "side") + _check_side(layout.get("right"), "right")
 
     ids = set()                      # ids are unique across the tabs: a widget is found by its id
     for prefix, widgets in pages:
-        boxes = []                   # the grid of each tab is its own
+        boxes = {"main": [], "side": [], "right": []}   # the grid of each tab is its own, and so are the columns'
         for i, w in enumerate(widgets):
             name = f"{prefix}widgets[{i}]"
             if not isinstance(w, dict):
@@ -79,6 +98,10 @@ def check_layout(layout):
                 if wid in ids:
                     errors.append(f"{name}: duplicate id")
                 ids.add(wid)
+            region = w.get("region", "main")
+            if region not in ("main", "side", "right"):
+                errors.append(f"{name}: region must be \"main\", \"side\" or \"right\"")
+                region = "main"
             geo = [w.get(k) for k in "xywh"]
             if not all(isinstance(v, int) and not isinstance(v, bool) for v in geo):
                 errors.append(f"{name}: x, y, w, h must be integers")
@@ -86,12 +109,16 @@ def check_layout(layout):
             x, y, ww, hh = geo
             if x < 0 or y < 0 or ww < 1 or hh < 1:
                 errors.append(f"{name}: x, y must be >= 0 and w, h >= 1")
+            elif region != "main" and (x != 0 or ww != 1):
+                errors.append(f"{name}: a widget of a side column has x = 0 and w = 1")
             elif x + ww > cols:
                 errors.append(f"{name}: goes past the {cols} columns of the grid")
-            for other_name, (ox, oy, ow, oh) in boxes:
+            if (w.get("props") or {}).get("floating") is True:
+                continue   # floats over the page: its cells are only where it goes back to when it is pinned again
+            for other_name, (ox, oy, ow, oh) in boxes[region]:
                 if x < ox + ow and ox < x + ww and y < oy + oh and oy < y + hh:
                     errors.append(f"{name}: overlaps {other_name}")
-            boxes.append((name, (x, y, ww, hh)))
+            boxes[region].append((name, (x, y, ww, hh)))
             if "source" in w and "sources" in w:
                 errors.append(f"{name}: use either source or sources")
     return errors

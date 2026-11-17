@@ -70,7 +70,7 @@ def test_a_sequence_without_a_switcher_has_no_structure():
     assert find_structures(graph, [object()]) is None  # a fake sequence
 
 
-def test_a_task_of_the_exit_that_shares_a_module_with_the_body_is_in_the_loop():
+def test_a_task_of_the_exit_stays_outside_the_loop_even_with_a_module_shared_with_the_body():
     sw, dec = object(), object()   # the decoder module has two tasks: one iterated, one that gives the final decision
     mods = [object(), sw, sw, dec, dec, object()]
     graph = {"tasks": [task(0, "Src", "generate"), task(1, "Switcher", "select"), task(2, "Switcher", "commute"),
@@ -79,5 +79,5 @@ def test_a_task_of_the_exit_that_shares_a_module_with_the_body_is_in_the_loop():
                        edge(3, 1, "y", "in_data0"), edge(2, 4, "out_data1", "x"), edge(4, 5, "y", "x")]}
     r = run(graph, mods)
     (block,) = r["blocks"]
-    assert block["tasks"] == [3, 4]                                   # decode_siho is inside, the sink is not
-    assert {(e["source"], e["target"]) for e in r["edges"]} == {(0, 3), (3, 4)}
+    assert block["tasks"] == [3]                                      # only the iterated task: decode_siho is outside, like the sink
+    assert {(e["source"], e["target"]) for e in r["edges"]} == {(0, 3), (3, 4)}   # into the body, and out of it to decode_siho

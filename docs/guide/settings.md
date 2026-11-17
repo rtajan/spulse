@@ -117,9 +117,10 @@ With `$schema` an editor completes the keys and checks the values. The server an
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `graph.mode` | `compact` / `detail` | the widget's own | Initial display (otherwise the user's last choice). |
-| `graph.aggregate` | `sum` / `mean` | the widget's own | Group durations: sum or mean. |
+| `graph.mode` | `compact` / `detail` | `"compact"` | Compact: identical tasks of parallel branches are grouped. Detailed: every task. |
+| `graph.aggregate` | `sum` / `mean` | `"sum"` | Duration of a group of tasks: the sum or the mean of its members (compact mode). |
 | `graph.direction` | `LR` / `TB` | `"LR"` | Graph direction: left to right or top to bottom. |
+| `graph.sockets` | boolean | `false` | Write the socket names on each link. |
 | `graph.structures` | boolean | `true` | Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too. |
 | `graph.panels` | `tabs` / `stack` | `"tabs"` | Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column. |
 | `graph.probes` | `all` / `declared` / `none` | `"all"` | Probes drawn: all (those of probes="all" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup). |
@@ -191,6 +192,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `sequence-control.confirmStop` | boolean | `true` | Ask for confirmation before stopping, which is final. |
+| `sequence-control.floating` | boolean | `false` | Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others. |
 
 ## Widget `sequence-summary`
 
@@ -218,12 +220,25 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | --- | --- | --- | --- |
 | `socket-explorer.describe` | object | `{}` | How to read each socket: { "<task>:<socket>": { complex, shape: "32x32", order: "C" or "F", show } }. Set from the widget. |
 | `socket-explorer.digits` | integer | `5` | Significant digits. |
+| `socket-explorer.widths` | object | `{}` | Width in pixels of each column of the list of sockets; drag the edge of a header to set it. |
+| `socket-explorer.list` | boolean | `true` | Show the list of the sockets inside the widget. Off: place a `socket-list` widget on the page instead, so the two are resized apart. |
 | `socket-explorer.showInputs` | boolean | `false` | Also list the input sockets (default: only outputs and "forward" sockets). |
 | `socket-explorer.showStatus` | boolean | `false` | Also list the "status" sockets (each task's return code). |
 | `socket-explorer.showTaps` | boolean | `false` | Also list the sockets of the tap and probe tasks added by SPUlse. |
-| `socket-explorer.copyAs` | `python` / `numpy` / `matlab` / `tsv` | `"python"` | Copy format of a selection: Python list, NumPy array, MATLAB or tab-separated text (spreadsheet). |
+| `socket-explorer.copyAs` | `python` / `numpy` / `matlab` / `tsv` | `"python"` | Format of the copy of a selection (the Copy button, Ctrl+C): Python list, NumPy array, MATLAB or tab-separated text (spreadsheet). |
 | `socket-explorer.plot` | `iq-time` / `periodogram` / `waterfall` / `constellation` / `histogram` | the widget's own | Plot under the table (the values, or the I/Q pairs if the socket is complex). |
 | `socket-explorer.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+
+## Widget `socket-list`
+
+*Socket list (debug).* The sockets of the sequence (type, size, min, max); a click chooses the one a socket explorer shows.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `socket-list.showInputs` | boolean | `false` | Also list the input sockets (default: only outputs and "forward" sockets). |
+| `socket-list.showStatus` | boolean | `false` | Also list the "status" sockets (each task's return code). |
+| `socket-list.showTaps` | boolean | `false` | Also list the sockets of the tap and probe tasks added by SPUlse. |
+| `socket-list.widths` | object | `{}` | Width in pixels of each column (task, socket, dir, type, size, read, min, max); drag the edge of a header to set it. |
 
 ## Widget `socket-table`
 
@@ -262,6 +277,8 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | --- | --- | --- | --- |
 | `top.mode` | `compact` / `detail` | the widget's own | Initial display (otherwise the user's last choice). |
 | `top.aggregate` | `sum` / `mean` | the widget's own | Group durations: sum or mean. |
+| `top.columns` | array | `["id", "module", "name", "n_calls", "calls_per_sec", "avg_duration", "min_duration", "max_duration", "share"]` | Columns of the table (a right click on a header also chooses them). Names that do not fit end with "…". |
+| `top.widths` | object | `{}` | Width in pixels of each column, { "name": 220 }; drag the edge of a header to set it. |
 | `top.summary` | boolean | `false` | Show the summary tiles above the table (otherwise, use the sequence-summary widget). |
 
 ## Widget `waterfall`

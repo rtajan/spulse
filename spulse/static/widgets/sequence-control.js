@@ -4,41 +4,59 @@ import { SHORTCUTS, shortcutFor } from "../sdk/usage-logic.js";
 const STOPPED = 0, RUNNING = 1, PAUSED = 2;
 const LABELS = { [STOPPED]: "Stopped", [RUNNING]: "Running", [PAUSED]: "Paused" };
 
+// Flat icons in the manner of the VS Code debug toolbar (continue, pause, step over, step out, restart, stop).
+const svg = body => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const STROKE = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
 const ICONS = {
-  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
-  stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>',
-  reset: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
-  confirm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg><span>Confirm</span>',
+  play: svg('<path d="M5 4h2.6v16H5zM10.5 4.2 20 12l-9.5 7.8z"/>'),
+  pause: svg('<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'),
+  stop: svg('<path d="M5.5 5.5h13v13h-13z"/>'),
+  reset: svg(`<path ${STROKE} d="M19 12a7 7 0 1 1-2.1-5"/><path d="M20.5 3v6.5H14z"/>`),
+  confirm: svg('<path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/>') + "<span>Confirm</span>",
 };
 
-const STEP_ICONS = {
-  task: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l9-7zM17 5h2v14h-2z"/></svg>',
-  frame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14l8-7zM12 5v14l8-7z"/></svg>',
+const STEP_ICONS = {   // next task: step over; rest of the frame: step out
+  task: svg(`<path ${STROKE} d="M4.5 13.5a7.5 7.5 0 0 1 14.2-3.4"/><path d="M21 4.5v7h-7z"/><circle cx="12" cy="19.5" r="2.3"/>`),
+  frame: svg(`<path ${STROKE} d="M12 16V4.5M6.5 10 12 4.5l5.5 5.5"/><circle cx="12" cy="19.5" r="2.3"/>`),
 };
 
 const CSS = `
-.sp-seq{display:flex;align-items:center;gap:6px;padding:6px 10px;height:100%;box-sizing:border-box;font-size:12px}
-.sp-seq .bar{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--sp-panel-2);border:1px solid var(--sp-line)}
-.sp-seq button{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;
+.sp-seq{--ic-blue:#007acc;--ic-green:#388a34;--ic-red:#a1260d;display:flex;flex-direction:column;justify-content:center;gap:5px;
+  padding:6px 10px;height:100%;box-sizing:border-box;font-size:12px;min-width:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sp-seq{--ic-blue:#75beff;--ic-green:#89d185;--ic-red:#f48771}}
+:root[data-theme="dark"] .sp-seq{--ic-blue:#75beff;--ic-green:#89d185;--ic-red:#f48771}
+.sp-seq .row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0}
+.sp-seq .tb{display:inline-flex;align-items:center;gap:1px;padding:2px 4px;border-radius:6px;flex:none;
+  background:var(--sp-panel-2);border:1px solid var(--sp-line);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sp-seq .tb .sep{width:1px;height:16px;margin:0 4px;background:var(--sp-line)}
+.sp-seq button{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:5px;
   background:transparent;color:var(--sp-text);cursor:pointer}
-.sp-seq button svg{width:20px;height:20px;fill:currentColor}
-.sp-seq button.main{background:var(--sp-accent);color:#fff;width:38px;height:38px}
-.sp-seq button:hover:not(:disabled){background:var(--sp-line)}
-.sp-seq button.main:hover:not(:disabled){filter:brightness(1.1);background:var(--sp-accent)}
-.sp-seq button:focus-visible{outline:2px solid var(--sp-accent);outline-offset:2px}
+.sp-seq button svg{width:18px;height:18px;fill:currentColor}
+.sp-seq button[data-action=toggle],.sp-seq button[data-action=step-task],.sp-seq button[data-action=step-frame],.sp-seq button[data-action=run-n]{color:var(--ic-blue)}
+.sp-seq button[data-action=reset]{color:var(--ic-green)}
+.sp-seq button[data-action=stop]{color:var(--ic-red)}
+.sp-seq button:hover:not(:disabled){background:color-mix(in srgb,var(--sp-text) 12%,transparent)}
+.sp-seq button:active:not(:disabled){background:color-mix(in srgb,var(--sp-text) 20%,transparent)}
+.sp-seq button:focus-visible{outline:1px solid var(--sp-accent);outline-offset:1px}
 .sp-seq button:disabled{opacity:.35;cursor:default}
-.sp-seq button.confirm,.sp-seq button.confirm:hover:not(:disabled){background:var(--sp-bad);color:#fff;width:auto;padding:0 12px 0 8px;
-  border-radius:17px;gap:4px;grid-auto-flow:column;font:600 12px system-ui,sans-serif}
-.sp-seq .state{display:inline-flex;align-items:center;gap:6px;margin-left:6px;color:var(--sp-muted);font-weight:600;white-space:nowrap}
-.sp-seq .dbg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:4px;padding-left:10px;border-left:1px solid var(--sp-line)}
-.sp-seq .dbg .bar button.txt{width:auto;min-width:34px;padding:0 10px;border-radius:17px;font:600 12px system-ui,sans-serif}
-.sp-seq .dbg input{width:56px;font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--sp-line);background:var(--sp-panel-2);color:var(--sp-text)}
-.sp-seq .dbg .pos{color:var(--sp-muted);white-space:nowrap}
-.sp-seq .dbg .pos b{color:var(--sp-text);font-weight:600}
-.sp-seq .dbg .warn{color:var(--sp-bad);font-size:11px}
+.sp-seq button.txt{width:auto;min-width:28px;padding:0 6px;font:600 12px system-ui,sans-serif}
+.sp-seq button.confirm,.sp-seq button.confirm:hover:not(:disabled){background:var(--sp-bad);color:#fff;width:auto;padding:0 10px 0 6px;
+  gap:4px;grid-auto-flow:column;font:600 12px system-ui,sans-serif}
+.sp-seq button.confirm svg{width:16px;height:16px}
+.sp-seq .tb input{width:46px;height:22px;margin-left:2px;font:inherit;padding:0 4px;border-radius:4px;border:1px solid var(--sp-line);
+  background:var(--sp-panel);color:var(--sp-text);box-sizing:border-box}
+.sp-seq .state{display:inline-flex;align-items:center;gap:6px;color:var(--sp-muted);font-weight:600;white-space:nowrap}
 .sp-seq .state i{width:8px;height:8px;border-radius:50%;background:#9aa3ad}
-.sp-seq .keys{margin-left:auto;width:auto;height:auto;padding:2px 7px;border-radius:6px;border:1px solid var(--sp-line);font:600 11px system-ui,sans-serif;color:var(--sp-muted)}
+.sp-seq button.keys{color:var(--sp-muted);font:600 14px system-ui,sans-serif}
+.sp-seq .grab{display:none;place-items:center;width:14px;height:28px;margin-right:2px;color:var(--sp-muted);cursor:grab;touch-action:none;user-select:none;font-size:13px}
+.sp-seq .grab:active{cursor:grabbing}
+.sp-floating .sp-seq .grab{display:inline-grid}
+.spulse-widget.sp-floating{grid-column:auto!important;grid-row:auto!important;position:absolute;z-index:30;top:0;left:0;visibility:hidden;width:max-content;max-width:calc(100% - 16px);height:auto;
+  overflow:visible;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.28)}
+.sp-floating > .sp-grip,.sp-floating > .sp-resize,.sp-floating > .sp-remove{display:none}
+.sp-floating .sp-body{overflow:visible}
+.sp-floating .sp-seq{height:auto;padding:3px 30px 3px 6px}
+.sp-floating .sp-seq .tb{border:0;box-shadow:none;background:transparent}
 .sp-keys{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(0,0,0,.35)}
 .sp-keys[hidden]{display:none}
 .sp-keys div{background:var(--sp-panel);color:var(--sp-text);border:1px solid var(--sp-line);border-radius:12px;padding:16px 20px;min-width:280px;
@@ -72,7 +90,8 @@ export class SequenceControl extends Widget {
       count: { accepts: ["control"], default: "control:debug_count", required: false, label: "Frames per run" },
     },
     props: { type: "object", properties: {
-      confirmStop: { type: "boolean", default: true, description: "Ask for confirmation before stopping, which is final." } } },
+      confirmStop: { type: "boolean", default: true, description: "Ask for confirmation before stopping, which is final." },
+      floating: { type: "boolean", default: false, description: "Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others." } } },
     size: { w: 5, h: 2, minW: 3, minH: 1 },
   };
 
@@ -85,25 +104,37 @@ export class SequenceControl extends Widget {
     }
     const root = document.createElement("div");
     root.className = "sp-seq";
-    const bar = document.createElement("div");
-    bar.className = "bar";
-    bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", "Sequence control");
+    const row = document.createElement("div");
+    row.className = "row";
+    const tb = document.createElement("div");   // one toolbar, like the debug toolbar of VS Code: run, steps, then reset and stop
+    tb.className = "tb";
+    tb.setAttribute("role", "toolbar");
+    tb.setAttribute("aria-label", "Sequence control");
+    if (this.props.floating) {   // the handle at the left of the toolbar moves the whole widget
+      const grab = document.createElement("span");
+      grab.className = "grab"; grab.textContent = "⠿"; grab.title = "Drag to move the toolbar";
+      tb.appendChild(grab);
+      this._floatHandle(grab);
+    }
+    const sep = () => { const e = document.createElement("span"); e.className = "sep"; e.setAttribute("role", "separator"); return e; };
     this.toggle = this._button("toggle", "main", () => this._set("state", this.state === PAUSED ? RUNNING : PAUSED));
     this.stopBtn = this._button("stop", "", () => this._stop());
     this.resetBtn = this._button("reset", "", () => this._set("reset", 1));
-    bar.append(this.toggle, this.stopBtn);
-    if (this.bindings.reset) bar.appendChild(this.resetBtn);
+    tb.appendChild(this.toggle);
+    if (this.bindings.debug && this.bindings.step) { tb.appendChild(sep()); this._buildDebug(tb); }
+    tb.appendChild(sep());
+    if (this.bindings.reset) tb.appendChild(this.resetBtn);
+    tb.appendChild(this.stopBtn);
     this.pill = document.createElement("span");
     this.pill.className = "state";
     this.pill.innerHTML = "<i></i><span></span>";
-    root.append(bar, this.pill);
-    if (this.bindings.debug && this.bindings.step) this._buildDebug(root);
     const keys = document.createElement("button");
     keys.type = "button"; keys.className = "keys"; keys.textContent = "?";
     keys.title = "Keyboard shortcuts"; keys.setAttribute("aria-label", "Keyboard shortcuts");
     keys.addEventListener("click", () => this._help());
-    root.appendChild(keys);
+    tb.append(sep(), keys);   // help is a button of the toolbar like the others
+    row.append(tb, this.pill);
+    root.appendChild(row);
     this.body.appendChild(root);
     if (!keyOwner) {
       keyOwner = this;
@@ -113,6 +144,64 @@ export class SequenceControl extends Widget {
       document.addEventListener("keydown", this._onKey);
       document.addEventListener("pointerdown", this._onPointer, true);
     }
+  }
+
+  /**
+   * A floating widget: over the graph (top centre of the first `graph` widget of the page, else of the page), dragged by its
+   * handle, kept inside the page, and its place remembered by this browser. It scrolls with the page.
+   */
+  _floatHandle(grab) {
+    this.classList.add("sp-floating");
+    const key = "spulse-float-" + (this.widgetId || "run");
+    let placed = false;   // the user put it somewhere: it stops following the graph
+    const area = () => this.offsetParent || this.parentElement;
+    const clamp = (x, y) => {
+      const a = area(), r = this.getBoundingClientRect();
+      return [Math.max(0, Math.min(x, a.clientWidth - r.width)), Math.max(0, Math.min(y, a.scrollHeight - r.height))];
+    };
+    const put = (x, y) => {
+      [x, y] = clamp(x, y);
+      Object.assign(this.style, { left: x + "px", top: y + "px", transform: "none", visibility: "visible" });
+      return [x, y];
+    };
+    const overGraph = () => {
+      const a = area(), g = a && a.querySelector("spulse-graph");
+      if (!a) return;
+      const ar = a.getBoundingClientRect(), r = this.getBoundingClientRect();
+      const box = g ? g.getBoundingClientRect() : ar;
+      // centred by CSS, so the width of the state label does not matter
+      const half = r.width / 2, cx = Math.max(half, Math.min(box.left - ar.left + box.width / 2, a.clientWidth - half));
+      Object.assign(this.style, { left: cx + "px", top: Math.max(0, box.top - ar.top + 10) + "px", transform: "translateX(-50%)", visibility: "visible" });
+    };
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(key) || "null"); } catch { /* storage not available */ }
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) placed = true;
+    // the graph is built after this widget and may change size: place again until the user moves the bar
+    const follow = () => { if (!placed) overGraph(); else if (saved) put(saved.x, saved.y); };
+    requestAnimationFrame(follow);
+    setTimeout(follow, 400);
+    this._onRendered = () => requestAnimationFrame(follow);   // another tab: another graph
+    window.addEventListener("spulse-rendered", this._onRendered);
+    this._floatObs = new ResizeObserver(() => follow());
+    this._floatObs.observe(document.documentElement);
+    this._floatObs.observe(this);   // the state label changes its width: centred again
+    grab.addEventListener("pointerdown", ev => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      const ar = area().getBoundingClientRect(), r = this.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+      try { grab.setPointerCapture(ev.pointerId); } catch { /* synthetic event */ }
+      const at = e => put(e.clientX - ar.left - dx, e.clientY - ar.top - dy);
+      const move = e => at(e);
+      const up = e => {
+        grab.removeEventListener("pointermove", move);
+        grab.removeEventListener("pointerup", up);
+        const [x, y] = at(e);
+        placed = true; saved = { x, y };
+        try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* not remembered */ }
+      };
+      grab.addEventListener("pointermove", move);
+      grab.addEventListener("pointerup", up);
+    });
   }
 
   /** Keyboard: Space pauses or resumes, → steps a task, Shift+→ the rest of the frame, N runs N frames, ? helps. */
@@ -151,6 +240,8 @@ export class SequenceControl extends Widget {
   }
 
   disconnectedCallback() {
+    if (this._floatObs) { this._floatObs.disconnect(); this._floatObs = null; }
+    if (this._onRendered) { window.removeEventListener("spulse-rendered", this._onRendered); this._onRendered = null; }
     if (keyOwner === this) {
       document.removeEventListener("keydown", this._onKey);
       document.removeEventListener("pointerdown", this._onPointer, true);
@@ -161,13 +252,7 @@ export class SequenceControl extends Widget {
   }
 
   /** Step by step: next task, rest of the frame, N frames; the position of the sequence. Only while paused. */
-  _buildDebug(root) {
-    const box = document.createElement("div");
-    box.className = "dbg";
-    const bar = document.createElement("div");
-    bar.className = "bar";
-    bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", "Step by step");
+  _buildDebug(tb) {
     this.stepTask = this._button("step-task", "", () => this._set("step", 1));
     this.stepFrame = this._button("step-frame", "", () => this._set("step", 2));
     this.runN = this._button("run-n", "txt", () => this._runN());
@@ -176,17 +261,11 @@ export class SequenceControl extends Widget {
     this.runN.setAttribute("aria-label", "Run N frames");
     this.stepTask.innerHTML = STEP_ICONS.task; this.stepTask.title = "Next task (→)"; this.stepTask.setAttribute("aria-label", "Next task");
     this.stepFrame.innerHTML = STEP_ICONS.frame; this.stepFrame.title = "Rest of the frame (Shift+→)"; this.stepFrame.setAttribute("aria-label", "Rest of the frame");
-    bar.append(this.stepTask, this.stepFrame, this.runN);
     this.countInput = document.createElement("input");
     this.countInput.type = "number"; this.countInput.min = 1; this.countInput.max = 10000; this.countInput.value = 10;
     this.countInput.setAttribute("aria-label", "Number of frames");
     this.countInput.title = "Frames for ×N";
-    this.pos = document.createElement("span");
-    this.pos.className = "pos";
-    this.warn = document.createElement("span");
-    this.warn.className = "warn";
-    box.append(bar, this.countInput, this.pos, this.warn);
-    root.appendChild(box);
+    tb.append(this.stepTask, this.stepFrame, this.runN, this.countInput);
   }
 
   async _runN() {
@@ -243,18 +322,26 @@ export class SequenceControl extends Widget {
     this.requestRender();
   }
 
+  /**
+   * The position is not written in the widget (the graph marks the task that ran and the next one): it is the tooltip of the
+   * state, and `data-pos` / `data-note` for tests. A real error of the stepper is shown in the frame of the widget.
+   */
   _renderDebug(s) {
     const d = this.dbg;
     const ready = s === PAUSED && !!d && d.can_step;       // stepping is for a paused sequence whose loop calls run.exec
     for (const b of [this.stepTask, this.stepFrame, this.runN]) b.disabled = !ready;
     this.countInput.disabled = !ready;
-    if (!d) { this.pos.textContent = ""; return; }
-    this.pos.innerHTML = "";
-    const add = (text, strong) => { const e = strong ? document.createElement("b") : document.createTextNode(text); if (strong) e.textContent = text; this.pos.appendChild(e); };
-    add("frame "); add(String(d.frame), true);
-    add(d.mid_frame ? " · next " : " · next frame starts with "); add(this._task(d.next), true);
-    if (d.last !== null && d.last !== undefined) { add(" · ran "); add(this._task(d.last), true); }
-    this.warn.textContent = d.error || (!d.can_step ? "stepping starts when the loop calls run.exec()" : (s !== PAUSED ? "pause to step" : ""));
+    let pos = "", note = "";
+    if (d) {
+      pos = `frame ${d.frame} · ${d.mid_frame ? "next" : "next frame starts with"} ${this._task(d.next)}`;
+      if (d.last !== null && d.last !== undefined) pos += ` · ran ${this._task(d.last)}`;
+      note = d.error || (!d.can_step ? "stepping starts when the loop calls run.exec()" : (s !== PAUSED ? "pause to step" : ""));
+    }
+    this.pill.dataset.pos = pos;
+    this.pill.dataset.note = note;
+    this.pill.title = [pos, note].filter(Boolean).join("\n");
+    if (d && d.error) this.showError(d.error); else if (this._stepError) { this.clearErrors(); }
+    this._stepError = !!(d && d.error);
   }
 
   render() {

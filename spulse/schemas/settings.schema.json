@@ -244,7 +244,8 @@
         "compact",
         "detail"
       ],
-      "description": "Initial display (otherwise the user's last choice).",
+      "default": "compact",
+      "description": "Compact: identical tasks of parallel branches are grouped. Detailed: every task.",
       "scope": "widget graph"
     },
     "graph.aggregate": {
@@ -253,7 +254,8 @@
         "sum",
         "mean"
       ],
-      "description": "Group durations: sum or mean.",
+      "default": "sum",
+      "description": "Duration of a group of tasks: the sum or the mean of its members (compact mode).",
       "scope": "widget graph"
     },
     "graph.direction": {
@@ -264,6 +266,12 @@
       ],
       "default": "LR",
       "description": "Graph direction: left to right or top to bottom.",
+      "scope": "widget graph"
+    },
+    "graph.sockets": {
+      "type": "boolean",
+      "default": false,
+      "description": "Write the socket names on each link.",
       "scope": "widget graph"
     },
     "graph.structures": {
@@ -487,6 +495,12 @@
       "description": "Ask for confirmation before stopping, which is final.",
       "scope": "widget sequence-control"
     },
+    "sequence-control.floating": {
+      "type": "boolean",
+      "default": false,
+      "description": "Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others.",
+      "scope": "widget sequence-control"
+    },
     "sequence-summary.items": {
       "type": "array",
       "items": {
@@ -547,6 +561,18 @@
       "description": "Significant digits.",
       "scope": "widget socket-explorer"
     },
+    "socket-explorer.widths": {
+      "type": "object",
+      "default": {},
+      "description": "Width in pixels of each column of the list of sockets; drag the edge of a header to set it.",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.list": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the list of the sockets inside the widget. Off: place a `socket-list` widget on the page instead, so the two are resized apart.",
+      "scope": "widget socket-explorer"
+    },
     "socket-explorer.showInputs": {
       "type": "boolean",
       "default": false,
@@ -574,7 +600,7 @@
         "tsv"
       ],
       "default": "python",
-      "description": "Copy format of a selection: Python list, NumPy array, MATLAB or tab-separated text (spreadsheet).",
+      "description": "Format of the copy of a selection (the Copy button, Ctrl+C): Python list, NumPy array, MATLAB or tab-separated text (spreadsheet).",
       "scope": "widget socket-explorer"
     },
     "socket-explorer.plot": {
@@ -598,6 +624,30 @@
       "x-logMin": 20,
       "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
       "scope": "widget socket-explorer"
+    },
+    "socket-list.showInputs": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also list the input sockets (default: only outputs and \"forward\" sockets).",
+      "scope": "widget socket-list"
+    },
+    "socket-list.showStatus": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also list the \"status\" sockets (each task's return code).",
+      "scope": "widget socket-list"
+    },
+    "socket-list.showTaps": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also list the sockets of the tap and probe tasks added by SPUlse.",
+      "scope": "widget socket-list"
+    },
+    "socket-list.widths": {
+      "type": "object",
+      "default": {},
+      "description": "Width in pixels of each column (task, socket, dir, type, size, read, min, max); drag the edge of a header to set it.",
+      "scope": "widget socket-list"
     },
     "socket-table.rows": {
       "type": "integer",
@@ -671,6 +721,42 @@
         "mean"
       ],
       "description": "Group durations: sum or mean.",
+      "scope": "widget top"
+    },
+    "top.columns": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "id",
+          "module",
+          "name",
+          "n_calls",
+          "calls_per_sec",
+          "avg_duration",
+          "min_duration",
+          "max_duration",
+          "share"
+        ]
+      },
+      "default": [
+        "id",
+        "module",
+        "name",
+        "n_calls",
+        "calls_per_sec",
+        "avg_duration",
+        "min_duration",
+        "max_duration",
+        "share"
+      ],
+      "description": "Columns of the table (a right click on a header also chooses them). Names that do not fit end with \"…\".",
+      "scope": "widget top"
+    },
+    "top.widths": {
+      "type": "object",
+      "default": {},
+      "description": "Width in pixels of each column, { \"name\": 220 }; drag the edge of a header to set it.",
       "scope": "widget top"
     },
     "top.summary": {

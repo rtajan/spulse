@@ -4,17 +4,20 @@
   "title": "SPUlse",
   "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
   "tabs": [
-    {"id": "debugger", "title": "Debugger", "widgets": [
-      {"id": "run", "type": "sequence-control", "x": 0, "y": 0, "w": 7, "h": 2},
-      {"id": "controls", "type": "controls", "x": 7, "y": 0, "w": 5, "h": 2},
-      {"id": "graph", "type": "graph", "x": 0, "y": 2, "w": 7, "h": 24},
-      {"id": "explorer", "type": "socket-explorer", "x": 7, "y": 2, "w": 5, "h": 16},
-      {"id": "breakpoints", "type": "breakpoints", "x": 7, "y": 18, "w": 5, "h": 8}
+    {"id": "debugger", "title": "Debugger", "side": {"title": "Breakpoints", "width": 340}, "right": {"title": "Data", "width": 420},
+      "widgets": [
+        {"id": "run", "type": "sequence-control", "x": 0, "y": 0, "w": 7, "h": 2, "props": {"floating": true}},
+        {"id": "controls", "type": "controls", "x": 0, "y": 0, "w": 12, "h": 2},
+        {"id": "graph", "type": "graph", "x": 0, "y": 2, "w": 12, "h": 24},
+        {"id": "breakpoints", "type": "breakpoints", "region": "side", "x": 0, "y": 0, "w": 1, "h": 14},
+        {"id": "sockets", "type": "socket-list", "title": "Sockets", "region": "right", "x": 0, "y": 12, "w": 1, "h": 8},
+        {"id": "explorer", "type": "socket-explorer", "title": "Variables", "region": "right", "x": 0, "y": 0, "w": 1, "h": 12, "props": {"list": false}}
     ]},
-    {"id": "profiler", "title": "Profiler", "widgets": [
-      {"id": "summary", "type": "sequence-summary", "x": 0, "y": 0, "w": 12, "h": 2},
-      {"id": "profile_graph", "type": "graph", "x": 0, "y": 2, "w": 7, "h": 16},
-      {"id": "top", "type": "top", "x": 7, "y": 2, "w": 5, "h": 16}
+    {"id": "profiler", "title": "Profiler",
+      "widgets": [
+        {"id": "summary", "type": "sequence-summary", "x": 0, "y": 0, "w": 12, "h": 2},
+        {"id": "profile_graph", "type": "graph", "x": 0, "y": 2, "w": 7, "h": 16},
+        {"id": "top", "type": "top", "x": 7, "y": 2, "w": 5, "h": 16}
     ]}
   ]
 }

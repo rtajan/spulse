@@ -57,6 +57,12 @@
 
 /* graph */
 .spulse.graph{display:flex;flex-direction:column;height:100%;min-height:320px;overflow:hidden}
+.spulse.nobar{position:relative}
+.spulse.nobar .help{display:none}
+.spulse.nobar > .bar{position:absolute;left:10px;bottom:10px;z-index:3;padding:4px 10px;gap:8px;border:1px solid var(--line);border-radius:10px;
+  font-size:11px;pointer-events:none;max-width:calc(100% - 20px);opacity:.92}
+.spulse .tools{position:absolute;right:26px;bottom:10px;z-index:3;display:flex;gap:6px;align-items:center}
+.spulse .tools input{width:130px}
 .spulse .canvas{flex:1;position:relative;overflow:hidden;cursor:grab;touch-action:none}
 .spulse .canvas.dragging{cursor:grabbing}
 .spulse svg{display:block;width:100%;height:100%}
@@ -143,14 +149,20 @@
 .spulse .meter .gauge{height:6px;border-radius:3px;background:var(--panel-2);margin-top:8px;overflow:hidden}
 .spulse .meter .gauge i{display:block;height:100%;width:0;border-radius:3px;transition:width .4s,background .4s}
 .spulse .tablewrap{overflow-x:auto;padding:0 14px 14px}
-.spulse table.procs{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12.5px}
+.spulse table.procs{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12.5px}
 .spulse table.procs th{position:sticky;top:0;text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;
-  color:var(--muted);background:var(--panel-2);padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap}
+  color:var(--muted);background:var(--panel-2);padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spulse table.procs th .rz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;touch-action:none}
+.spulse table.procs th .rz:hover,.spulse table.procs th .rz.on{background:color-mix(in srgb,var(--accent) 45%,transparent)}
+.spulse table.procs th{position:sticky}
+.spulse .colmenu{position:fixed;z-index:60;min-width:170px;padding:4px;border-radius:8px;background:var(--panel);color:var(--text);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:12.5px}
+.spulse .colmenu label{display:flex;gap:8px;align-items:center;padding:4px 8px;border-radius:6px;cursor:pointer}
+.spulse .colmenu label:hover{background:var(--panel-2)}
 .spulse table.procs th.num,.spulse table.procs td.num{text-align:right}
 .spulse table.procs th.sorted{color:var(--accent)}
 .spulse table.procs th.sorted::after{content:" ▾"}
 .spulse table.procs th.sorted.asc::after{content:" ▴"}
-.spulse table.procs td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.spulse table.procs td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spulse table.procs tr:last-child td{border-bottom:none}
 .spulse table.procs tbody tr:hover td{background:var(--panel-2)}
 .spulse table.procs tr.idle td{color:var(--muted)}
@@ -158,7 +170,7 @@
 .spulse table.procs tr.group{cursor:pointer}
 .spulse table.procs tr.group td{font-weight:600}
 .spulse table.procs tr.child td{background:var(--panel-2)}
-.spulse table.procs tr.child td:nth-child(2){padding-left:26px}
+.spulse table.procs tr.child td.module{padding-left:26px}
 .spulse td .caret{display:inline-block;width:14px;color:var(--muted)}
 .spulse td .count{color:var(--accent);font-weight:700}
 .spulse td .indent{display:inline-block;width:10px}
@@ -533,15 +545,15 @@
   // ---------------------------------------------------------------- top view
 
   const COLUMNS = [
-    { key: "id", label: "ID", num: true },
-    { key: "module", label: "Magnitude" },
-    { key: "name", label: "Task" },
-    { key: "n_calls", label: "Calls", num: true },
-    { key: "calls_per_sec", label: "Calls/s", num: true },
-    { key: "avg_duration", label: "Avg", num: true, title: "Average duration over the last sampling window" },
-    { key: "min_duration", label: "Min", num: true, title: "Minimum duration since the start" },
-    { key: "max_duration", label: "Max", num: true, title: "Maximum duration since the start" },
-    { key: "share", label: "% of time" },
+    { key: "id", label: "ID", num: true, width: 64 },
+    { key: "module", label: "Module", width: 210 },
+    { key: "name", label: "Task", width: 150 },
+    { key: "n_calls", label: "Calls", num: true, width: 90 },
+    { key: "calls_per_sec", label: "Calls/s", num: true, width: 90 },
+    { key: "avg_duration", label: "Avg", num: true, width: 84, title: "Average duration over the last sampling window" },
+    { key: "min_duration", label: "Min", num: true, width: 84, title: "Minimum duration since the start" },
+    { key: "max_duration", label: "Max", num: true, width: 84, title: "Maximum duration since the start" },
+    { key: "share", label: "% of time", width: 190 },
   ];
 
   function mountTop(container, opts) {
@@ -613,13 +625,80 @@
 
     const wrap = el("div", { class: "tablewrap" });
     const table = el("table", { class: "procs" });
+    // Columns: the ones to show (opts.columns, else all), their widths in pixels (opts.widths), resized by dragging the edge
+    // of a header; a right click on a header chooses the columns. Changes go to opts.onProps, so the page can keep them.
+    const keysOf = list => COLUMNS.map(c => c.key).filter(k => Array.isArray(list) && list.includes(k));
+    let shownKeys = keysOf(opts.columns).length ? keysOf(opts.columns) : COLUMNS.map(c => c.key);
+    const widths = Object.assign({}, opts.widths || {});
+    const widthOf = c => Math.max(30, Math.round(+widths[c.key] || c.width));
+    const visible = () => COLUMNS.filter(c => shownKeys.includes(c.key));
+    const colgroup = el("colgroup");
     const thead = el("thead");
     const htr = el("tr");
-    for (const c of COLUMNS) {
-      const th = el("th", { class: c.num ? "num" : "", "data-key": c.key, title: c.title || "" }, c.label);
-      htr.appendChild(th);
+    const keep = patch => { if (opts.onProps) opts.onProps(patch); };
+    const custom = () => visible().some(c => widths[c.key] !== undefined);
+    function sizeTable() {
+      const cols = visible();
+      if (!custom()) {   // nothing set by the user: the columns share the width of the widget, in proportion to their usual width
+        const total = cols.reduce((n, c) => n + c.width, 0);
+        [...colgroup.children].forEach((col, i) => { col.style.width = (100 * cols[i].width / total).toFixed(2) + "%"; });
+        table.style.minWidth = "0"; table.style.width = "100%";
+        return;
+      }
+      [...colgroup.children].forEach((col, i) => { col.style.width = widthOf(cols[i]) + "px"; });
+      table.style.minWidth = "100%";
+      table.style.width = cols.reduce((n, c) => n + widthOf(c), 0) + "px";
     }
+    function drawHeader() {
+      colgroup.replaceChildren(); htr.replaceChildren();
+      for (const c of visible()) {
+        colgroup.appendChild(el("col"));
+        const th = el("th", { class: c.num ? "num" : "", "data-key": c.key, title: c.title || c.label }, c.label);
+        const rz = el("span", { class: "rz", title: "Drag to resize the column" });
+        rz.addEventListener("click", e => e.stopPropagation());
+        rz.addEventListener("pointerdown", e => {
+          e.preventDefault(); e.stopPropagation();
+          if (!custom()) for (const k of visible()) widths[k.key] = Math.round(htr.querySelector(`th[data-key="${k.key}"]`).getBoundingClientRect().width);   // from the widths on show
+          const x0 = e.clientX, w0 = widthOf(c);
+          rz.classList.add("on");
+          try { rz.setPointerCapture(e.pointerId); } catch (err) { /* synthetic event */ }
+          const move = ev => { widths[c.key] = Math.max(30, Math.min(900, Math.round(w0 + ev.clientX - x0))); sizeTable(); };
+          const up = () => {
+            rz.removeEventListener("pointermove", move); rz.removeEventListener("pointerup", up); rz.classList.remove("on");
+            keep({ widths: Object.assign({}, widths) });
+          };
+          rz.addEventListener("pointermove", move); rz.addEventListener("pointerup", up);
+        });
+        th.appendChild(rz);
+        htr.appendChild(th);
+      }
+      sizeTable();
+    }
+    drawHeader();
     thead.appendChild(htr);
+    table.appendChild(colgroup);
+    thead.addEventListener("contextmenu", e => {
+      e.preventDefault();
+      document.querySelectorAll(".spulse .colmenu").forEach(m => m.remove());
+      const menu = el("div", { class: "colmenu" });
+      for (const c of COLUMNS) {
+        const box = el("input", { type: "checkbox" });
+        box.checked = shownKeys.includes(c.key);
+        box.addEventListener("change", () => {
+          const next = COLUMNS.map(k => k.key).filter(k => (k === c.key ? box.checked : shownKeys.includes(k)));
+          if (!next.length) { box.checked = true; return; }   // a table needs one column
+          shownKeys = next; drawHeader(); updateHeader(); render();
+          keep({ columns: next.length === COLUMNS.length ? undefined : next });
+        });
+        const lab = el("label"); lab.append(box, c.label); menu.appendChild(lab);
+      }
+      root.appendChild(menu);
+      const r = menu.getBoundingClientRect();
+      menu.style.left = Math.max(4, Math.min(e.clientX, window.innerWidth - r.width - 4)) + "px";
+      menu.style.top = Math.max(4, Math.min(e.clientY, window.innerHeight - r.height - 4)) + "px";
+      const away = ev => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener("pointerdown", away, true); } };
+      document.addEventListener("pointerdown", away, true);
+    });
     const tbody = el("tbody");
     table.appendChild(thead); table.appendChild(tbody);
     wrap.appendChild(table);
@@ -640,7 +719,8 @@
       }
     }
     htr.addEventListener("click", e => {
-      const key = e.target.dataset && e.target.dataset.key;
+      const th = e.target.closest && e.target.closest("th");
+      const key = th && th.dataset.key;
       if (!key) return;
       if (key === sortKey) sortAsc = !sortAsc; else { sortKey = key; sortAsc = ["id", "module", "name"].includes(key); }
       updateHeader(); render();
@@ -715,7 +795,7 @@
         const info = p.isolated
           ? `dedicated thread${p.fifo ? " + FIFO" : ""} · read: ${share}${p.fifo ? ` · FIFO ${fifoText(p.fifo)} frames` : ""}`
           : share;
-        return `<tr class="part"><td colspan="${COLUMNS.length}"><b>${esc(p.name)}</b>${info} · % computed within this part</td></tr>`;
+        return `<tr class="part"><td colspan="${visible().length}"><b>${esc(p.name)}</b>${info} · % computed within this part</td></tr>`;
       };
       const line = (t, kind) => {
         const max = maxShare[t.part || 0] || 1e-12;
@@ -727,17 +807,18 @@
           : `${kind === "child" ? '<span class="indent"></span>' : ""}${t.id}`;
         const active = t.n_calls > 0;
         const how = agg === "mean" ? "mean durations per task" : `durations summed over the ${t.count} tasks`;
-        return `<tr class="${kind} ${active ? "" : "idle"}"${kind === "group" ? ` data-key="${t.key}" title="${how} · click to ${isOpen ? "collapse" : "expand"}"` : ""}>
-<td class="num mono">${idCell}</td>
-<td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;background:${categoryColor(t.module_class)}"></span>${esc(t.module)}${cls}</td>
-<td class="mono">${esc(t.name)}</td>
-<td class="num mono">${formatCount(t.n_calls)}</td>
-<td class="num mono">${formatRate(t.calls_per_sec)}</td>
-<td class="num mono">${active ? formatDuration(t.avg_duration) : "–"}</td>
-<td class="num mono">${active ? formatDuration(t.min_duration) : "–"}</td>
-<td class="num mono">${active ? formatDuration(t.max_duration) : "–"}</td>
-<td class="share"><div class="sharebar"><div class="t"><i style="width:${(100 * t.share / max).toFixed(1)}%;background:${heat(t.share / max)}"></i></div><span class="mono">${(100 * t.share).toFixed(1)}%</span></div></td>
-</tr>`;
+        const cells = {
+          id: `<td class="num mono">${idCell}</td>`,
+          module: `<td class="module" title="${esc(t.module)}${t.module !== t.module_class ? " (" + esc(t.module_class) + ")" : ""}"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;background:${categoryColor(t.module_class)}"></span>${esc(t.module)}${cls}</td>`,
+          name: `<td class="mono" title="${esc(t.name)}">${esc(t.name)}</td>`,
+          n_calls: `<td class="num mono">${formatCount(t.n_calls)}</td>`,
+          calls_per_sec: `<td class="num mono">${formatRate(t.calls_per_sec)}</td>`,
+          avg_duration: `<td class="num mono">${active ? formatDuration(t.avg_duration) : "–"}</td>`,
+          min_duration: `<td class="num mono">${active ? formatDuration(t.min_duration) : "–"}</td>`,
+          max_duration: `<td class="num mono">${active ? formatDuration(t.max_duration) : "–"}</td>`,
+          share: `<td class="share"><div class="sharebar"><div class="t"><i style="width:${(100 * t.share / max).toFixed(1)}%;background:${heat(t.share / max)}"></i></div><span class="mono">${(100 * t.share).toFixed(1)}%</span></div></td>`,
+        };
+        return `<tr class="${kind} ${active ? "" : "idle"}"${kind === "group" ? ` data-key="${t.key}" title="${how} · click to ${isOpen ? "collapse" : "expand"}"` : ""}>${visible().map(c => cells[c.key]).join("")}</tr>`;
       };
       const lines = list => list.map(t => !t.children ? line(t, "task")
         : line(t, "group") + (open.has(t.key) ? t.children.map(c => line(c, "child")).join("") : "")).join("");
@@ -899,7 +980,10 @@
     const untheme = applyTheme(root, opts.theme);
 
     const bar = el("div", { class: "bar" });
-    bar.appendChild(el("h2", {}, esc(opts.title)));
+    const slim = opts.toolbar === false;   // no toolbar: what it held is in the gear of the widget; the figures stay, small, over the graph
+    if (slim) root.classList.add("nobar");
+    if (opts.sockets) root.classList.add("sockets");
+    if (!slim) bar.appendChild(el("h2", {}, esc(opts.title)));
     const status = statusPill(root);
     bar.appendChild(status.node);
     const counts = el("span", { class: "pill" });
@@ -909,7 +993,7 @@
     bar.appendChild(probePill);/* probes: end */
     const ratePills = el("span", { class: "rates" });  // rates declared with SequenceMonitor.add_rate
     bar.appendChild(ratePills);
-    bar.appendChild(el("span", { class: "spacer" }));
+    if (!slim) bar.appendChild(el("span", { class: "spacer" }));
     bar.appendChild(el("span", { class: "legend" }, 'share of time <span class="scale"></span>'));
     const aggs = aggSwitch(how => { agg = how; storeAgg(how); aggs.set(how); updateStats(); });
     aggs.set(agg);
@@ -918,8 +1002,14 @@
     const btnSock = el("button", { title: "Show socket names on each link" }, "Sockets");
     const btnDir = el("button", { title: "Change orientation" }, opts.rankdir === "LR" ? "↓ Vertical" : "→ Horizontal");
     const btnFit = el("button", {}, "Fit");
-    bar.append(aggs.node, modes.node, search, btnSock, btnDir, btnFit);
-    root.appendChild(bar);
+    if (slim) {   // the switches stay out of the page (the code below still drives them); search and Fit are small tools in a corner
+      const tools = el("div", { class: "tools" });
+      tools.append(search, btnFit);
+      root.append(bar, tools);
+    } else {
+      bar.append(aggs.node, modes.node, search, btnSock, btnDir, btnFit);
+      root.appendChild(bar);
+    }
     const err = el("div", { class: "err" });
     root.appendChild(err);
     const ctrls = controlsPanel(opts.server);

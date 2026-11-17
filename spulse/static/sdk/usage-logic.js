@@ -3,16 +3,40 @@
  * widget goes, which key does what.
  */
 
-/** The layout as saved: the widgets as they are now on the page, without the ids the engine generated. */
-export function layoutToSave(layout, entries, generated, active = 0) {
-  const widgets = [...entries.values()].map(e => {
+/**
+ * The layout as saved: the widgets as they are now on the page, without the ids the engine generated. `columns`
+ * (`{side: {width, collapsed}, right: {...}}`) is what the side columns look like now; each goes to the page that has it.
+ * `parked` are widgets the page did not build because they had nothing to show (`{raw, y, h}`): they go back where they were,
+ * and what was moved up to fill their place goes down again.
+ */
+export function layoutToSave(layout, entries, generated, active = 0, columns = null, parked = []) {
+  // a floating widget of another tab (`home`) is shown on this one: it is saved back in the tab it belongs to
+  const mine = [...entries.values()].filter(e => e.home === undefined);
+  const lent = [...entries.values()].filter(e => e.home !== undefined);
+  let widgets = mine.map(e => {
     if (!generated.has(e.id)) return e;
     const { id, ...rest } = e;
     return rest;
   });
-  if (!layout.tabs) return { ...layout, widgets };
+  for (const p of [...parked].reverse()) {
+    widgets = widgets.map(w => ((w.region === undefined || w.region === "main") && !(w.props && w.props.floating === true) && w.y >= p.y ? { ...w, y: w.y + p.h } : w));   // a floating widget is not in the grid: it was not moved up
+    widgets.unshift(p.raw);
+  }
+  const page = t => {
+    const out = { ...t, widgets };
+    for (const name of ["side", "right"]) {
+      if (columns && columns[name] && (t[name] || widgets.some(w => w.region === name))) out[name] = { ...t[name], ...columns[name] };
+    }
+    return out;
+  };
+  if (!layout.tabs) return page(layout);
   // with tabs, `entries` holds the tab on show: the others keep what the layout says
-  return { ...layout, tabs: layout.tabs.map((t, i) => (i === active ? { ...t, widgets } : t)) };
+  return { ...layout, tabs: layout.tabs.map((t, i) => {
+    if (i === active) return page(t);
+    const back = lent.filter(e => e.home === i);
+    if (!back.length) return t;
+    return { ...t, widgets: t.widgets.map(w => { const e = back.find(b => b.id === w.id); if (!e) return w; const { home, ...rest } = e; return rest; }) };
+  }) };
 }
 
 /** The tab to show for an address hash (`#debugger`): its index, else `fallback`. A tab is named by its `id`, else its title. */
@@ -33,6 +57,16 @@ export function pinnedEntry(entries, cols, detail, w = 6, h = 7) {
   if (detail.title) entry.title = detail.title;
   if (detail.props && Object.keys(detail.props).length) entry.props = { ...detail.props };
   return entry;
+}
+
+/** A new widget of `manifest`'s type, under everything, at its usual size; the id is the type, numbered when taken. */
+export function newEntry(entries, cols, manifest) {
+  const bottom = Math.max(0, ...[...entries].map(e => e.y + e.h));
+  const ids = new Set([...entries].map(e => e.id));
+  let id = manifest.type, k = 2;
+  while (ids.has(id)) id = `${manifest.type}_${k++}`;
+  const size = manifest.size || {};
+  return { id, type: manifest.type, x: 0, y: bottom, w: Math.min(size.w || 6, cols), h: size.h || 8 };
 }
 
 /** The keyboard shortcuts: [keys, what they do]. Shown by "?". */

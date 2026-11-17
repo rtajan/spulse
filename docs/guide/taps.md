@@ -60,7 +60,7 @@ SPUlse places an **inactive probe on every output socket** reachable from the st
 - **No probe** on: sockets already observed by a declared tap (the tap is enough, with its possible I/Q reading), modules with `n_frames != 1`, the taps themselves, and tasks linked only by a control link (`Task.bind`), which the data traversal does not see.
 - **Names**: `<module>.<task>.<socket>` (characters outside `[A-Za-z0-9_.-]` replaced by `_`), hence sources `tap:<module>.<task>.<socket>`.
 - **Reading**: an automatic probe is a `vector` (real values). To read a socket as I/Q (constellation), declare a tap with `complex=True`, or use the debug-mode inspector, which can read I/Q pairs.
-- `probes="all"` requires SPUlse to build the sequence (no `SPUlse(sequence)`). Underlying function: `spulse.probe_all(firsts)`.
+- `probes="all"` requires SPUlse to build the sequence (no `SPUlse(sequence)`: a built sequence cannot take tasks any more). When you define the sequence yourself, ask for the probes first: `spulse.probe_all()` (the graph bound so far, or `spulse.probe_all(firsts)`), then `sequence = spu.Sequence(...)`, then `SPUlse(sequence)`: SPUlse finds the probes and counts them. [examples/turbo.py](../../examples/turbo.py) does it this way.
 
 ## Pinning a probe in the page
 

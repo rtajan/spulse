@@ -18,22 +18,9 @@ import webbrowser
 
 from .monitor import SequenceMonitor
 from . import settings
-from .tap import Tap, probe_all
+from .tap import Tap, created_taps, probe_all, script_firsts
 
 _MONITOR_OPTIONS = ("period", "host", "port", "history", "isolate", "window", "ws_port", "layout", "stats")
-
-
-def script_firsts():
-    """The first tasks of the graph the script created (the main StreamPU context)."""
-    import streampu as spu
-
-    try:
-        firsts = list(spu._context_manager._opened_contexts[0]._firsts)
-    except AttributeError as e:  # another version of StreamPU
-        raise RuntimeError("cannot find the tasks of the script: give SPUlse(firsts=[...]) or a built sequence") from e
-    if not firsts:
-        raise RuntimeError("no task yet: create the modules and bind them before SPUlse.start/run")
-    return firsts
 
 
 def _auto_browser():
@@ -50,9 +37,9 @@ def _auto_browser():
 class SPUlse:
     """Observe and drive a StreamPU sequence from the browser.
 
-    ``sequence``: a built ``spu.Sequence``; without it, SPUlse builds one in ``start``/``run`` from ``firsts`` (by
-    default the first tasks of the script) with ``n_threads`` threads, after the taps of the script and the
-    probes. ``probes="all"`` puts an idle tap on every output socket (see ``spulse.tap.probe_all``): every socket
+    ``sequence``: a built ``spu.Sequence``, the one to observe: define it first, then give it. Without it, SPUlse builds
+    one in ``start``/``run`` from ``firsts`` (by default the first tasks of the script) with ``n_threads`` threads, after
+    the taps of the script and the probes. ``probes="all"`` puts an idle tap on every output socket (see ``spulse.tap.probe_all``): every socket
     of the graph can then be observed with a click, for about 0.2 us per probe and per frame (shown in the graph).
     Other keywords go to ``SequenceMonitor`` (``layout``, ``port``, ``period``...). ``browser``: open the page at
     start (default: when run from a terminal of this machine). ``paused``: start with the sequence paused, so that no frame
@@ -74,7 +61,8 @@ class SPUlse:
         if probes not in (None, "all"):
             raise ValueError('probes must be None or "all"')
         if probes and sequence is not None:
-            raise ValueError('probes="all" needs SPUlse to build the sequence: give firsts=... (or nothing), not a sequence')
+            raise ValueError('a built sequence cannot take probes any more: call spulse.probe_all() before building it '
+                             '(sequence = spu.Sequence(...)), or give SPUlse the first tasks (firsts=...) and probes="all"')
         self._sequence = sequence
         self._paused = paused
         self._firsts = firsts
@@ -164,8 +152,9 @@ class SPUlse:
         self.monitor.start()
         if paused:
             print("spulse: paused at start, press play on the page (no frame is lost)", flush=True)
-        if self.probe_taps:
-            print(f"spulse: {len(self.probe_taps)} probes (idle until observed; their cost is shown in the graph)", flush=True)
+        n_probes = sum(1 for t in created_taps() if getattr(t, "auto", False))   # asked with probes="all", or by spulse.probe_all()
+        if n_probes:
+            print(f"spulse: {n_probes} probes (idle until observed; their cost is shown in the graph)", flush=True)
         if loop:
             self._finished.clear()
             self._worker = threading.Thread(target=self._loop, args=(n, sleep, each), name="SPUlse-loop", daemon=True)

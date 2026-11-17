@@ -121,12 +121,6 @@ def find_structures(graph, tasks):
             if back_in is None:
                 continue
             members = inside(k, [a for a in ends[back_in] if a != c])
-            # A task fed by the exit whose module also has a task in the body belongs to the loop: it works on the state
-            # the iterations leave in that module (the final decision of the decoder that the body iterates).
-            body_modules = [modules[t] for t in members]
-            members |= {t for t, _ in edges.consumers(c, f"out_data{1 - k}")
-                        if t not in (s, c) and by_id[t]["module_class"] != "Switcher"
-                        and any(modules[t] is m for m in body_modules)}
             ctrl = [a for a, _ in edges.producers(c, "in_ctrl")]
             iterator = next((a for a in ctrl if by_id[a]["module_class"] == "Iterator"), None)
             extra = set()

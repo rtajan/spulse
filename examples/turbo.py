@@ -25,6 +25,9 @@ parser.add_argument("--probes", action="store_true", help="an inactive probe on 
 parser.add_argument("--debug", action="store_true", help="debug page (graph, socket explorer, breakpoints), a probe on every output socket, starts paused")
 args = parser.parse_args()
 
+# ======================================================================================================
+# 1. The sequence: the receiver, written with StreamPU modules and tasks only (nothing here is SPUlse)
+# ======================================================================================================
 CONF = Path.home() / "workspace" / "pyaff3ct" / "lib" / "aff3ct" / "conf"
 H_PATH, ITL_PATH = CONF / "dec/LDPC/GSM_2112_4224.alist", CONF / "itl/GSM-LDPC_4224.itl"
 K, N, UPF = 2112, 4224, 5
@@ -45,9 +48,6 @@ noise = af.tools.sigma_from_ebn0(args.ebn0, K / N, upsample_factor=UPF)
 sigma = spu.array([noise.sigma], dtype=spu.float32)
 cdc.set_noise(noise)
 
-pulse = spulse.SPUlse(port=args.port, layout=args.layout, probes="all" if args.probes or args.debug else None,
-                      paused=True if args.debug else None)
-
 spu.Task.call_auto_exec = False
 try:
     u = src.generate()[0]
@@ -64,7 +64,18 @@ try:
 finally:
     spu.Task.call_auto_exec = True
 
-pulse.tap(y, "rx", every=args.ite, max_elmts=8192, complex=True)           # one frame per global iteration cycle
-pulse.tap(llr, "llr_channel", every=1, max_elmts=N)
-pulse.tap(ext, "llr_extrinsic", every=1, max_elmts=N)                       # once per global iteration
+# Probes (--debug, --probes): an idle tap on every output socket, so that any socket can be observed from the page.
+# They are tasks added to the graph, so they come before the sequence is built.
+if args.probes or args.debug:
+    spulse.probe_all()
+
+# The sequence is defined by its first and its last task: the random source and the error counter. StreamPU finds
+# the tasks in between by following the bindings (the loop included).
+sequence = spu.Sequence(src.generate, mnt.check_errors)
+
+# ======================================================================================================
+# 2. Give it to SPUlse
+# ======================================================================================================
+# SPUlse serves the pages and runs this sequence, one frame per iteration of its loop.
+pulse = spulse.SPUlse(sequence, port=args.port, layout=args.layout, paused=True if args.debug else None)
 pulse.run(n=1, sleep=0.0)

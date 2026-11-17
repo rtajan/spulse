@@ -113,3 +113,26 @@ def test_load_layout_reports_every_problem(tmp_path):
     with pytest.raises(ValueError) as e:
         load_layout(p)
     assert "version must be 1" in str(e.value) and "missing type" in str(e.value)
+
+
+def test_a_floating_widget_is_not_a_cell_of_the_grid():
+    box = {"version": 1, "widgets": [
+        {"id": "run", "type": "sequence-control", "x": 0, "y": 0, "w": 7, "h": 2, "props": {"floating": True}},
+        {"id": "controls", "type": "controls", "x": 0, "y": 0, "w": 12, "h": 2}]}
+    assert check_layout(box) == []
+    box["widgets"][0]["props"]["floating"] = False   # pinned: it takes its cells, so the two overlap
+    assert any("overlaps" in e for e in check_layout(box))
+
+
+def test_the_side_column_has_its_own_grid():
+    side = lambda **k: {"type": "top", "region": "side", "x": 0, "y": 0, "w": 1, "h": 4, **k}   # noqa: E731
+    page = {"version": 1, "widgets": [{"type": "graph", "x": 0, "y": 0, "w": 12, "h": 4}, side()]}
+    assert check_layout(page) == []                                 # same cells as the graph: another grid
+    page["widgets"].append(side(y=2))
+    assert any("overlaps" in e for e in check_layout(page))         # but not between two widgets of the column
+    assert any("x = 0 and w = 1" in e for e in check_layout({"version": 1, "widgets": [side(w=3)]}))
+    assert any("region" in e for e in check_layout({"version": 1, "widgets": [side(region="left")]}))
+    ok = {"version": 1, "widgets": [side()], "side": {"title": "Debugger", "width": 400, "collapsed": True}}
+    assert check_layout(ok) == []
+    assert any("width" in e for e in check_layout({**ok, "side": {"width": 50}}))
+    assert any("unknown key" in e for e in check_layout({**ok, "side": {"colour": "red"}}))

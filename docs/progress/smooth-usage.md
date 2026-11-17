@@ -135,3 +135,11 @@ Request: the tiles at the top of the top (uptime, frames, frames per second, tim
 **Verified**: `tests/js/summary_test.mjs` (14 checks: figures, order, labels, FIFO, first sample, checkboxes); in Chrome on `signals.py` (StreamPU 1.3.0): tiles displayed, top without tiles, two tiles unchecked and `fps` renamed from the gear; whole suite: 102 passed.
 
 **How to check**: `.venv/bin/python examples/signals.py` then `http://127.0.0.1:8050/`; the row of tiles is above the graph; widget gear → uncheck `uptime`, write `{"fps": "Frames / s"}` in `labels` → the tile changes; Save layout to keep it.
+
+## `SPUlse(sequence)` in turbo.py, `probe_all()` without arguments (17 November 2026)
+
+- [turbo.py](../../examples/turbo.py) is in two parts: the sequence in StreamPU alone (`spu.Sequence(src.generate, mnt.check_errors)`), then `SPUlse(sequence)`. Probes are asked for before, with `spulse.probe_all()`.
+- `probe_all()` takes no argument (the graph bound so far); `spulse.script_firsts()` is exported; `SPUlse` counts the probes whoever asked for them. `SPUlse(sequence, probes="all")` still raises, with a message that says what to do.
+- Found while trying a rebuild of a built sequence with probes: **a second `spu.Sequence` on the same graph crashes (segmentation fault)**, so a sequence cannot be rebuilt: probes must be added before the first build.
+
+**How to check**: `.venv314/bin/python examples/turbo.py --debug` prints `20 probes`; the graph has 38 tasks, the `for ×10` block holds `decode_siso`, `interleave`, `tdemodulate`, `deinterleave`.

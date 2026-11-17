@@ -81,7 +81,7 @@ BEFORE = """(async () => {
   return {state: document.querySelector('spulse-sequence-control .state').textContent.trim(), cx,
           hit: hit && !hit.hidden ? hit.textContent : null,
           when: [...document.querySelectorAll('.sp-bp tbody select[aria-label^="Stop"]')].map(s => s.value),
-          pos: document.querySelector('spulse-sequence-control .pos').textContent,
+          pos: document.querySelector('spulse-sequence-control .state').dataset.pos,
           next: [...document.querySelectorAll('spulse-graph g.node.dbg-next')].map(g => g.textContent.replace(/\\s+/g, ' ').trim().slice(0, 30)),
           last: [...document.querySelectorAll('spulse-graph g.node.dbg-last')].map(g => g.textContent.replace(/\\s+/g, ' ').trim().slice(0, 30))};
 })()"""

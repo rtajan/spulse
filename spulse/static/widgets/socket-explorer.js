@@ -1,22 +1,16 @@
 import { Widget, registerWidget } from "../sdk/widget.js";
 import { buildWidget } from "../sdk/build.js";
 import { REFRESH_PROP } from "./canvas-base.js";
-import { arrange, cellText, describeKey, fmtNumber, matrixStats, summary, selectionRect, formatSelection, COPY_FORMATS } from "../sdk/explorer-logic.js";
+import { renderSocketList, currentSocket, injectListCss } from "./socket-list.js";
+import { arrange, cellText, describeKey, fmtNumber, matrixStats, selectionRect, formatSelection, COPY_FORMATS } from "../sdk/explorer-logic.js";
 
 const CSS = `
 .sp-exp{display:flex;flex-direction:column;height:100%;min-height:0;font:12px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--sp-text)}
 .sp-exp .ws{flex:0 1 34%;min-height:60px;overflow:auto;border-top:1px solid var(--sp-line)}
-.sp-exp table{width:100%;border-collapse:collapse;font:11px ui-monospace,Menlo,monospace}
-.sp-exp th{position:sticky;top:0;background:var(--sp-panel-2);color:var(--sp-muted);text-align:left;padding:3px 8px;font-weight:600;white-space:nowrap}
-.sp-exp td{padding:2px 8px;white-space:nowrap;border-top:1px solid var(--sp-line)}
-.sp-exp td.n,.sp-exp th.n{text-align:right}
-.sp-exp tbody tr{cursor:pointer}
-.sp-exp tbody tr:hover{background:var(--sp-panel-2)}
-.sp-exp tbody tr.sel{background:color-mix(in srgb,var(--sp-accent) 18%,transparent)}
-.sp-exp tbody tr.ran td:first-child{font-weight:700}
-.sp-exp .bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--sp-line)}
+.sp-exp .bar{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--sp-line)}
 .sp-exp .bar label{display:flex;gap:5px;align-items:center;color:var(--sp-muted)}
-.sp-exp .bar input[type=text]{width:9ch;font:inherit;padding:2px 5px;border-radius:6px;border:1px solid var(--sp-line);background:var(--sp-panel-2);color:var(--sp-text)}
+.sp-exp .bar label[hidden]{display:none}
+.sp-exp .bar input[type=text]{width:7ch;font:inherit;padding:2px 5px;border-radius:6px;border:1px solid var(--sp-line);background:var(--sp-panel-2);color:var(--sp-text)}
 .sp-exp .bar input.bad{border-color:#d33}
 .sp-exp .bar select{font:inherit;padding:2px 5px;border-radius:6px;border:1px solid var(--sp-line);background:var(--sp-panel-2);color:var(--sp-text)}
 .sp-exp .info{padding:4px 10px;color:var(--sp-muted);font-size:11px}
@@ -31,7 +25,6 @@ const CSS = `
 .sp-exp .plot{flex:0 0 32%;min-height:0;position:relative;display:flex;border-top:1px solid var(--sp-line)}
 .sp-exp .plot > .spulse-widget{flex:1;border:0;border-radius:0}
 .sp-exp .plot .sp-gear{display:none}
-.sp-exp .empty{padding:14px 10px;color:var(--sp-muted)}
 `;
 
 const SHOW = [["ri", "re + im·j"], ["abs", "magnitude"], ["phase", "phase (rad)"], ["re", "real part"], ["im", "imaginary part"]];
@@ -56,10 +49,12 @@ export class SocketExplorer extends Widget {
     props: { type: "object", properties: {
       describe: { type: "object", default: {}, description: "How to read each socket: { \"<task>:<socket>\": { complex, shape: \"32x32\", order: \"C\" or \"F\", show } }. Set from the widget." },
       digits: { type: "integer", minimum: 1, maximum: 9, default: 5, description: "Significant digits." },
+      widths: { type: "object", default: {}, description: "Width in pixels of each column of the list of sockets; drag the edge of a header to set it." },
+      list: { type: "boolean", default: true, description: "Show the list of the sockets inside the widget. Off: place a `socket-list` widget on the page instead, so the two are resized apart." },
       showInputs: { type: "boolean", default: false, description: "Also list the input sockets (default: only outputs and \"forward\" sockets)." },
       showStatus: { type: "boolean", default: false, description: "Also list the \"status\" sockets (each task's return code)." },
       showTaps: { type: "boolean", default: false, description: "Also list the sockets of the tap and probe tasks added by SPUlse." },
-      copyAs: { type: "string", enum: COPY_FORMATS.map(f => f[0]), default: "python", description: "Copy format of a selection: Python list, NumPy array, MATLAB or tab-separated text (spreadsheet)." },
+      copyAs: { type: "string", enum: COPY_FORMATS.map(f => f[0]), default: "python", description: "Format of the copy of a selection (the Copy button, Ctrl+C): Python list, NumPy array, MATLAB or tab-separated text (spreadsheet)." },
       plot: { type: "string", enum: PLOTS.map(p => p[0]).filter(Boolean), description: "Plot under the table (the values, or the I/Q pairs if the socket is complex)." },
       refresh: REFRESH_PROP } },
     size: { w: 6, h: 14, minW: 4, minH: 8 },
@@ -72,13 +67,16 @@ export class SocketExplorer extends Widget {
       s.textContent = CSS;
       document.head.appendChild(s);
     }
+    injectListCss();
     this.describe = JSON.parse(JSON.stringify(this.props.describe || {}));
+    this.listWidths = { ...(this.props.widths || {}) };
     this.plotType = this.props.plot || "";
     this.copyAs = this.props.copyAs || "python";
     this.sel = null;   // {a: {r, c}, f: {r, c}}: the cells selected in the table (anchor and focus)
     const root = document.createElement("div");
     root.className = "sp-exp";
-    this.wsBox = document.createElement("div"); this.wsBox.className = "ws";
+    this.wsBox = document.createElement("div"); this.wsBox.className = "ws sp-sl";
+    this.wsBox.hidden = this.props.list === false;
     this.bar = this._buildBar();
     this.info = document.createElement("div"); this.info.className = "info";
     this.gridBox = document.createElement("div"); this.gridBox.className = "grid";
@@ -101,48 +99,30 @@ export class SocketExplorer extends Widget {
     bar.className = "bar";
     const label = (text, el) => { const l = document.createElement("label"); l.append(text, el); bar.appendChild(l); return el; };
     this.cx = document.createElement("input"); this.cx.type = "checkbox";
-    label("Complex (I, Q interleaved)", this.cx).title = "The values are pairs I, Q one after the other: 2N values make N complex numbers";
+    label("Complex", this.cx).title = "Complex (I, Q interleaved): the values are pairs I, Q one after the other, 2N values make N complex numbers";
     this.shapeIn = document.createElement("input"); this.shapeIn.type = "text"; this.shapeIn.placeholder = "32x32";
     label("Shape", this.shapeIn).title = "rows x columns, e.g. 32x32 or 4x256; ? deduces one size (?x8). Empty: one row.";
     this.orderSel = document.createElement("select");
-    this.orderSel.append(new Option("rows (C)", "C"), new Option("columns (MATLAB)", "F"));
-    label("Fill by", this.orderSel).title = "How the values fill the matrix: row by row, or column by column like MATLAB's reshape";
+    this.orderSel.append(new Option("by rows", "C"), new Option("by columns", "F"));
+    label("Fill", this.orderSel).title = "How the values fill the matrix: row by row (C), or column by column like MATLAB's reshape";
     this.showSel = document.createElement("select");
     for (const [v, t] of SHOW) this.showSel.appendChild(new Option(t, v));
-    this.showLabel = label("Show", this.showSel);
-    this.plotSel = document.createElement("select");
-    for (const [v, t] of PLOTS) this.plotSel.appendChild(new Option(t, v));
-    label("Plot", this.plotSel);
-    this.plotSel.value = this.plotType;
-    this.copySel = document.createElement("select");
-    for (const [v, t] of COPY_FORMATS) this.copySel.appendChild(new Option(t, v));
-    this.copySel.value = this.copyAs;
-    label("Copy as", this.copySel).title = "The format of a copied selection";
+    label("Show", this.showSel);
+    this.showLabel = this.showSel.parentElement;   // the label with its menu: both go when the socket is not complex
     this.copyBtn = document.createElement("button"); this.copyBtn.type = "button"; this.copyBtn.textContent = "Copy";
     this.copyBtn.title = "Copy the selected cells (all the values when nothing is selected): Ctrl or Cmd + C in the table";
     bar.appendChild(this.copyBtn);
-    this.copySel.addEventListener("change", () => { this.copyAs = this.copySel.value; this._emitProps(); });
     this.copyBtn.addEventListener("click", () => this._copy());
     this.cx.addEventListener("change", () => this._edit({ complex: this.cx.checked }));
     this.shapeIn.addEventListener("change", () => this._edit({ shape: this.shapeIn.value.trim() }));
     this.shapeIn.addEventListener("keydown", e => { if (e.key === "Enter") this.shapeIn.dispatchEvent(new Event("change")); });
     this.orderSel.addEventListener("change", () => this._edit({ order: this.orderSel.value }));
     this.showSel.addEventListener("change", () => this._edit({ show: this.showSel.value }));
-    this.plotSel.addEventListener("change", () => {
-      this.plotType = this.plotSel.value;
-      this._showPlot();
-      this._emitProps();
-    });
     return bar;
   }
 
   /** The socket on display: the one the stepper copies (task and socket of the debug state). */
-  _current() {
-    const d = this.dbg;
-    if (!d || !d.selected || d.selected.inspected === null || d.selected.inspected === undefined) return null;
-    const item = (d.workspace || []).find(w => w.task === d.selected.inspected && w.index === d.selected.socket);
-    return item || null;
-  }
+  _current() { return currentSocket(this.dbg); }
 
   _desc() {
     const it = this._current();
@@ -165,7 +145,7 @@ export class SocketExplorer extends Widget {
   /** Tell the page that the properties of this widget changed, so that "Save layout" keeps them. */
   _emitProps() {
     this.dispatchEvent(new CustomEvent("spulse-props", { bubbles: true, detail: {
-      id: this.widgetId, props: { ...this.props, describe: this.describe, plot: this.plotType || undefined, copyAs: this.copyAs === "python" ? undefined : this.copyAs } } }));
+      id: this.widgetId, props: { ...this.props, describe: this.describe, widths: Object.keys(this.listWidths).length ? this.listWidths : undefined, plot: this.plotType || undefined, copyAs: this.copyAs === "python" ? undefined : this.copyAs } } }));
   }
 
   _showPlot() {
@@ -214,37 +194,9 @@ export class SocketExplorer extends Widget {
   }
 
   _renderWorkspace() {
-    const d = this.dbg;
-    if (!d) { this.wsBox.innerHTML = '<div class="empty">waiting for the position…</div>'; return; }
-    const { showInputs, showStatus, showTaps } = this.props;
-    const ws = (d.workspace || []).filter(it => (showInputs || it.dir === "out" || it.dir === "fwd")
-      && (showStatus || !it.status) && (showTaps || !it.tap));
-    const cur = this._current(), tasks = this.meta("debug").tasks || [];
-    const key = JSON.stringify([ws, cur && [cur.task, cur.index], this.describe, d.last]);
-    if (key === this._wsKey) return;
-    this._wsKey = key;
-    if (!ws.length) { this.wsBox.innerHTML = '<div class="empty">no output socket to list (showInputs, showStatus and showTaps in the settings list the others)</div>'; return; }
-    const table = document.createElement("table");
-    table.innerHTML = "<thead><tr><th>task</th><th>socket</th><th>dir</th><th>type</th><th class='n'>size</th><th>read as</th><th class='n'>min</th><th class='n'>max</th></tr></thead>";
-    const tb = document.createElement("tbody");
-    for (const it of ws) {
-      const tr = document.createElement("tr");
-      const t = tasks.find(x => x.id === it.task);
-      const mine = cur && cur.task === it.task && cur.index === it.index;
-      if (mine) tr.className = "sel";
-      if (d.last === it.task) tr.classList.add("ran");
-      tr.tabIndex = 0;
-      tr.setAttribute("aria-selected", String(!!mine));
-      const desc = this.describe[describeKey(it.task, it.name)];
-      const cells = [t ? `#${t.id} ${t.module} · ${t.name}` : `#${it.task}`, it.name, it.dir, it.dtype, it.elmts, summary(it, desc),
-        it.min === null || it.min === undefined ? "–" : fmtNumber(it.min, 4), it.max === null || it.max === undefined ? "–" : fmtNumber(it.max, 4)];
-      cells.forEach((c, i) => { const td = document.createElement("td"); if (i === 4 || i >= 6) td.className = "n"; td.textContent = c; tr.appendChild(td); });
-      tr.addEventListener("click", () => this._pick(it));
-      tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this._pick(it); } });
-      tb.appendChild(tr);
-    }
-    table.appendChild(tb);
-    this.wsBox.replaceChildren(table);
+    if (this.props.list === false) return;
+    renderSocketList(this.wsBox, { dbg: this.dbg, tasks: this.meta("debug").tasks || [], props: this.props, describe: this.describe, onPick: it => this._pick(it),
+      widths: this.listWidths, onWidths: w => { this.listWidths = w; this._emitProps(); } });
   }
 
   _renderBar() {
@@ -263,7 +215,7 @@ export class SocketExplorer extends Widget {
   _renderInfo() {
     const it = this._current(), m = this.matrix;
     this.info.replaceChildren();
-    if (!it) { this.info.textContent = "No socket selected: pause the sequence, step, then click a socket of the list."; return; }
+    if (!it) { this.info.textContent = "No socket selected: pause the sequence, step, then click a socket of the list (the socket-list widget, or the list of this one)."; return; }
     if (!m) { this.info.textContent = "waiting for the values…"; return; }
     const b = document.createElement("b");
     b.textContent = `${it.name} ${m.rows}×${m.cols}${m.complex ? " complex" : ""}`;

@@ -19,5 +19,6 @@ import "./histogram.js";
 import "./socket-table.js";
 import "./debug-inspector.js";
 import "./socket-explorer.js";
+import "./socket-list.js";
 import "./breakpoints.js";
 import "./controls.js";

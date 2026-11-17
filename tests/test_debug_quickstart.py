@@ -48,7 +48,7 @@ SNAP = """(async () => {
   out.widgets = all('.spulse-widget').map(w => w.localName.replace('spulse-', ''));
   out.state = q('spulse-sequence-control .state').textContent.trim();
   out.probes = all('spulse-graph .probe').length;
-  out.rows = all('.sp-exp .ws tbody tr').map(r => r.cells[0].textContent + '/' + r.cells[1].textContent);
+  out.rows = all('.sp-sl tbody tr').map(r => r.cells[0].textContent + '/' + r.cells[1].textContent);
   const click = p => { const r = p.getBoundingClientRect(); p.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2})); };
   click(all('spulse-graph .probe')[0]);                                    // a probe opens a panel with the signal of that socket
   await wait(1500);
@@ -69,7 +69,7 @@ SNAP = """(async () => {
 
 def test_debug_in_two_lines(quickstart):
     out = run_actions(quickstart, [{"wait": 2}, {"eval": SNAP}], wait=3)[-1]
-    assert {"sequence-control", "graph", "socket-explorer", "breakpoints"} <= set(out["widgets"])   # the debug page, generated
+    assert {"sequence-control", "graph", "socket-list", "socket-explorer", "breakpoints"} <= set(out["widgets"])   # the debug page, generated
     assert out["state"] == "Paused"                                                                  # nothing ran before play
     assert out["probes"] >= 2                                                                        # a probe on the sockets, with no line to write
     assert len(out["rows"]) >= 2

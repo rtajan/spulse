@@ -34,13 +34,18 @@
           "type": "integer",
           "minimum": 8,
           "default": 40,
-          "description": "Height of a row, in pixels."
+          "description": "Height of a row, in pixels, when `fit` is false (otherwise the rows stretch to fill the window)."
         },
         "gap": {
           "type": "integer",
           "minimum": 0,
           "default": 8,
           "description": "Space between widgets, in pixels."
+        },
+        "fit": {
+          "type": "boolean",
+          "default": true,
+          "description": "The page fits the window: it does not scroll, and the rows stretch to fill the height of each region (the widgets that hold a table scroll inside their frame). False: rows of `rowHeight` pixels, and the page scrolls."
         }
       }
     },
@@ -74,7 +79,99 @@
             "items": {
               "$ref": "#/$defs/widget"
             }
+          },
+          "side": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "A column on the left, like the side bar of VS Code, that can be folded (drag its edge to nothing, or its \u2039 button): the widgets with `\"region\": \"side\"` are in it, stacked (x = 0, w = 1).",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Name shown at the top of the column."
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 160,
+                "maximum": 900,
+                "default": 380,
+                "description": "Width of the column, in pixels."
+              },
+              "collapsed": {
+                "type": "boolean",
+                "default": false,
+                "description": "Start folded."
+              }
+            }
+          },
+          "right": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The same on the right: the widgets with `\"region\": \"right\"`.",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Name shown at the top of the column."
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 160,
+                "maximum": 900,
+                "default": 380,
+                "description": "Width of the column, in pixels."
+              },
+              "collapsed": {
+                "type": "boolean",
+                "default": false,
+                "description": "Start folded."
+              }
+            }
           }
+        }
+      }
+    },
+    "side": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A column on the left, like the side bar of VS Code, that can be folded (drag its edge to nothing, or its \u2039 button): the widgets with `\"region\": \"side\"` are in it, stacked (x = 0, w = 1).",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Name shown at the top of the column."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 160,
+          "maximum": 900,
+          "default": 380,
+          "description": "Width of the column, in pixels."
+        },
+        "collapsed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Start folded."
+        }
+      }
+    },
+    "right": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The same on the right: the widgets with `\"region\": \"right\"`.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Name shown at the top of the column."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 160,
+          "maximum": 900,
+          "default": 380,
+          "description": "Width of the column, in pixels."
+        },
+        "collapsed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Start folded."
         }
       }
     }
@@ -139,6 +236,15 @@
         "props": {
           "type": "object",
           "description": "Widget properties, validated by its manifest schema."
+        },
+        "region": {
+          "enum": [
+            "main",
+            "side",
+            "right"
+          ],
+          "default": "main",
+          "description": "Where the widget is: the grid (main), the column on the left (side) or the column on the right (right)."
         }
       }
     }

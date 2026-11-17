@@ -14,7 +14,7 @@
 import { checkManifest } from "./logic.js";
 
 const CSS = `
-spulse-dashboard{display:grid;box-sizing:border-box;padding:8px}
+spulse-dashboard{display:grid;position:relative;box-sizing:border-box;padding:8px}
 .spulse-widget{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;
   background:var(--sp-panel);color:var(--sp-text);border:1px solid var(--sp-line);border-radius:10px;
   font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -31,6 +31,47 @@ spulse-dashboard{display:grid;box-sizing:border-box;padding:8px}
 @media (hover:none){.spulse-widget .sp-gear{opacity:.6}}
 .spulse-widget .sp-gear:hover{color:var(--sp-text);background:var(--sp-panel-2)}
 .spulse-widget .sp-gear svg{width:15px;height:15px;fill:currentColor}
+.spulse-widget .sp-grip,.spulse-widget .sp-resize{position:absolute;z-index:3;opacity:0;touch-action:none;color:var(--sp-muted)}
+.spulse-widget .sp-grip{top:4px;left:4px;width:22px;height:22px;border-radius:6px;cursor:grab;background:var(--sp-panel);
+  display:grid;place-items:center;font-size:13px;line-height:1}
+.spulse-widget .sp-remove{position:absolute;z-index:3;top:4px;right:30px;width:22px;height:22px;padding:0;border:0;border-radius:6px;opacity:0;
+  background:var(--sp-panel);color:var(--sp-muted);cursor:pointer;font-size:11px;line-height:22px;text-align:center}
+.spulse-widget:hover .sp-remove{opacity:.8}
+.spulse-widget .sp-remove:hover{opacity:1;color:var(--sp-bad)}
+@media (hover:none){.spulse-widget .sp-remove{opacity:.5}}
+.spulse-widget .sp-resize{right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;
+  background:linear-gradient(135deg,transparent 55%,currentColor 55%,currentColor 63%,transparent 63%,transparent 78%,currentColor 78%,currentColor 86%,transparent 86%)}
+.spulse-widget:hover .sp-grip,.spulse-widget:hover .sp-resize{opacity:.8}
+.spulse-widget .sp-grip:hover,.spulse-widget .sp-resize:hover{opacity:1}
+@media (hover:none){.spulse-widget .sp-grip,.spulse-widget .sp-resize{opacity:.5}}
+.spulse-widget.sp-arranging{outline:2px solid var(--sp-accent);outline-offset:-1px;z-index:4;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+spulse-dashboard .sp-split{position:absolute;z-index:3;touch-action:none;border-radius:3px;transition:background .1s}
+spulse-dashboard .sp-split-h{cursor:ns-resize}
+spulse-dashboard .sp-split-v{cursor:ew-resize}
+spulse-dashboard .sp-split:hover{background:var(--sp-accent);opacity:.55}
+/* a page that fits the window: no scroll of the page, what overflows scrolls inside its region */
+.sp-page.sp-fit{align-items:stretch}
+.sp-page.sp-fit > spulse-dashboard{overflow:auto;min-height:0}
+.sp-page.sp-fit > .sp-side{display:flex;flex-direction:column;min-height:0}
+.sp-page.sp-fit > .sp-side > spulse-dashboard{flex:1;min-height:0;overflow:auto}
+/* the side column, like the side bar of VS Code */
+.sp-page{display:flex;align-items:flex-start}
+.sp-page > spulse-dashboard{flex:1;min-width:0}
+.sp-side{flex:none;box-sizing:border-box;min-width:0;border-right:1px solid var(--sp-line);background:var(--sp-bg)}
+.sp-side.sp-right{border-right:0;border-left:1px solid var(--sp-line)}
+.sp-rail.sp-right{border-right:0;border-left:1px solid var(--sp-line)}
+.sp-side > spulse-dashboard{display:grid;padding:4px 8px 8px}
+.sp-side-head{display:flex;align-items:center;justify-content:space-between;white-space:nowrap;overflow:hidden;padding:8px 8px 2px 14px;
+  font:600 11px system-ui,-apple-system,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--sp-muted)}
+.sp-fold{width:22px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--sp-muted);cursor:pointer;font-size:16px;line-height:1}
+.sp-fold:hover{background:var(--sp-panel-2);color:var(--sp-text)}
+.sp-rail{display:none;flex:none;flex-direction:column;align-items:center;gap:10px;width:30px;padding-top:8px;box-sizing:border-box;align-self:stretch;
+  border-right:1px solid var(--sp-line);background:var(--sp-bg);font:600 11px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--sp-muted)}
+.sp-rail span{writing-mode:vertical-rl}
+.sp-sizer{flex:none;width:6px;margin:0 -3px;align-self:stretch;cursor:col-resize;z-index:6;touch-action:none}
+.sp-sizer:hover{background:color-mix(in srgb,var(--sp-accent) 55%,transparent)}
+body.sp-dragging{user-select:none;-webkit-user-select:none}
+body.sp-dragging .spulse-widget{pointer-events:none}
 `;
 
 function injectCSS() {

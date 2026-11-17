@@ -1,5 +1,5 @@
 import { registerWidget } from "../sdk/widget.js";
-import { SequenceView, SEQUENCE_SOURCES, VIEW_PROPS } from "./legacy.js";
+import { SequenceView, SEQUENCE_SOURCES } from "./legacy.js";
 import { ProbePanel, createSplit } from "./probe-panel.js";
 import { openTaskMenu } from "./task-menu.js";
 
@@ -11,8 +11,10 @@ export class GraphWidget extends SequenceView {
     description: "Tasks and data flows, colored by share of compute time.",
     sources: { ...SEQUENCE_SOURCES, debug: { accepts: ["state"], default: "state:debug", required: false, label: "Position (debug)" } },
     props: { type: "object", properties: {
-      ...VIEW_PROPS,
+      mode: { type: "string", enum: ["compact", "detail"], default: "compact", description: "Compact: identical tasks of parallel branches are grouped. Detailed: every task." },
+      aggregate: { type: "string", enum: ["sum", "mean"], default: "sum", description: "Duration of a group of tasks: the sum or the mean of its members (compact mode)." },
       direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Graph direction: left to right or top to bottom." },
+      sockets: { type: "boolean", default: false, description: "Write the socket names on each link." },
       structures: { type: "boolean", default: true, description: "Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too." },
       panels: { type: "string", enum: ["tabs", "stack"], default: "tabs", description: "Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column." },
       probes: { type: "string", enum: ["all", "declared", "none"], default: "all",
@@ -29,7 +31,7 @@ export class GraphWidget extends SequenceView {
   extraOptions() {
     this.panels = new Map();  // probe id -> its open panel
     return {
-      controls: false, rankdir: this.props.direction, structures: this.props.structures,
+      controls: false, toolbar: false, sockets: this.props.sockets, rankdir: this.props.direction, structures: this.props.structures,
       // taps are drawn as probes: a click opens (or closes) a panel observing the tap
       onProbe: probe => this.toggleProbe(probe),
       probeFilter: probe => this.props.probes === "all" || (this.props.probes === "declared" && !probe.auto),

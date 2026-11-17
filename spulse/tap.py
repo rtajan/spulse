@@ -212,6 +212,19 @@ def _script_tasks():
     return tasks
 
 
+def script_firsts():
+    """The first tasks of the graph the script created (the main StreamPU context)."""
+    import streampu as spu
+
+    try:
+        firsts = list(spu._context_manager._opened_contexts[0]._firsts)
+    except AttributeError as e:  # another version of StreamPU
+        raise RuntimeError("cannot find the tasks of the script: give SPUlse(firsts=[...]) or a built sequence") from e
+    if not firsts:
+        raise RuntimeError("no task yet: create the modules and bind them before SPUlse.start/run")
+    return firsts
+
+
 def tasks_from(firsts, candidates=None):
     """The tasks fed, directly or not, by ``firsts``: ``firsts`` first, then each task as soon as one of its input
     or forward sockets is bound to a task already found.
@@ -254,12 +267,14 @@ def _probe_name(tsk, sckt, used):
     return name
 
 
-def probe_all(firsts, every=1, max_elmts=4096, fps=20, skip=None):
-    """Put an idle tap on every output socket reachable from ``firsts`` and return the taps.
+def probe_all(firsts=None, every=1, max_elmts=4096, fps=20, skip=None):
+    """Put an idle tap on every output socket reachable from ``firsts`` and return the taps. Without ``firsts``: the graph
+    the script has bound so far (``script_firsts()``).
 
     Must run before the sequence is built. An idle tap only counts frames (about 0.2 us per frame, with
     the GIL); it copies while a page observes it. Skipped: the sockets a tap already observes, the ``status`` sockets (return code of a task), modules with ``n_frames != 1``, the taps themselves, and the tasks for which ``skip(task)`` is true.
     """
+    firsts = script_firsts() if firsts is None else firsts
     used = {t.name for t in created_taps()}
     # sockets a declared tap already observes: no second probe on them
     observed = {(id(t.source_task), t.source_socket) for t in created_taps()}

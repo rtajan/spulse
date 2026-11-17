@@ -22,7 +22,8 @@ A layout is a JSON file that describes a page: a grid and the widgets placed on 
 | `version` | yes | `1` |
 | `title` | no | page title |
 | `grid.cols` | no (12) | number of columns, from 1 to 48 |
-| `grid.rowHeight` | no (40) | height of a row in pixels |
+| `grid.fit` | no (true) | the page **fits the window**: it does not scroll, the rows stretch to fill the height of each region (the grid and each side column), and the widgets that hold a table (the task top, the socket list, the explorer...) scroll inside their frame. `false`: rows of `rowHeight` pixels and a page that scrolls |
+| `grid.rowHeight` | no (40) | height of a row in pixels, when `fit` is `false` (otherwise the rows take what the window gives) |
 | `grid.gap` | no (8) | space between widgets in pixels |
 | `widgets` | one of the two | list of widgets (a single page) |
 | `tabs` | one of the two | list of tabs, each `{"id", "title", "widgets"}` (see below) |
@@ -88,6 +89,54 @@ At the bottom of the page, a line shows: the link with the server ("live" over W
 ## Editing the file while the page runs
 
 The server watches the file at each sampling period. When it changes, it reads it again, and the page rebuilds its widgets by itself ("Layout reloaded", at the bottom of the page): no need to relaunch the script. An invalid file (broken JSON, overlap...) is not taken: the page keeps the previous layout and shows the error in red until the file is fixed. `?theme=light` or `?theme=dark` forces the theme. For a faulty widget, the error is shown in its frame in red; if the server restarts, the page reloads by itself.
+
+## Moving and resizing widgets
+
+Hover a widget: a grip (⠿) appears at its top left and a corner mark at its bottom right. Drag the grip to move the widget, the corner to resize it. The widget snaps to the grid cells and stays inside the columns. A widget it lands on is pushed down, just enough not to overlap, and so are the ones below it; going back with the pointer puts them back. **Escape** cancels the gesture.
+
+**Borders.** Between two widgets, in the gap, a strip lights up under the pointer:
+- a **horizontal** strip (between widgets stacked in a column): drag it up or down, the widget above and the one below share the rows, each keeps at least one;
+- a **vertical** strip (between two columns): drag it left or right, **every widget of the column** on each side follows, so the whole column is resized at its border. A full-width bar above is left alone.
+
+Resizing with the **corner** works the same way for the height: the widget right below gives or takes the rows instead of being pushed away; with nothing below, the widget just grows.
+
+The status line shows the dot of unsaved changes: **Save layout** (the gear) writes the new `x, y, w, h` to the layout file, the way it does for any other change. Each tab keeps its own edits while you switch.
+
+## Side columns
+
+Like the side bars of VS Code, a page (or a tab) can have a column on the **left** (`side`) and one on the **right** (`right`) that fold. Declare them and put widgets in them with `"region": "side"` or `"region": "right"`:
+
+```json
+"side": {"title": "Breakpoints", "width": 340},
+"right": {"title": "Data", "width": 420},
+"widgets": [
+  {"id": "graph", "type": "graph", "x": 0, "y": 2, "w": 12, "h": 24},
+  {"id": "breakpoints", "type": "breakpoints", "region": "side", "x": 0, "y": 0, "w": 1, "h": 14},
+  {"id": "sockets", "type": "socket-list", "region": "right", "x": 0, "y": 0, "w": 1, "h": 8},
+  {"id": "explorer", "type": "socket-explorer", "region": "right", "x": 0, "y": 8, "w": 1, "h": 12}
+]
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `side.title`, `right.title` | `Side`, `Right` | name at the top of the column (and along the rail when it is folded) |
+| `side.width`, `right.width` | 380 | width in pixels, from 160 to 900 |
+| `side.collapsed`, `right.collapsed` | false | starts folded |
+| `region` (a widget) | `main` | `side` or `right`: in that column, a grid of **one column** (`x = 0`, `w = 1`, rows and gaps like the grid of the page); `main`: in the grid |
+
+The widgets of a column are stacked: the border between two of them moves like in the grid, the corner changes the height. They do not count for the overlaps of the grid (each column has its own). The package page's Debugger tab has Breakpoints on the left and the socket list and the variables on the right; the graph takes the rest.
+
+In the page: **‹** (or **›** on the right) at the top of a column folds it into a narrow rail that shows it again. **To hide a column, drag its edge to the edge of the window** (width nothing), or double-click the edge: it folds, and the rail brings it back. The choice is remembered by this browser, for each tab. Drag the edge to change the width; **Save** writes it to `width`. Widgets cannot be dragged from one region to another yet: change `region` in the file.
+
+## Composing your own page
+
+You do not need to write JSON: build the page on the page. There is no toolbar; **right-click the background** of the page (the space between widgets, or the tab bar) for a menu:
+
+- **Save the page**: writes the page to the layout file (`<script>.layout.json` next to the script, created on the first save). It is greyed out until something changed. The file is then the page you get at the next start. The gear of a widget also has *Save layout*.
+- **Reset to the saved page**: throws away what is not saved (the package page when there is no file yet); delete the file to go back to it for good.
+- **Add a widget**: the list of widgets that can start on their own; the choice is added under everything at its usual size, bound to what the script declares. Place it by dragging.
+
+**✕** (top right of a widget, on hover) removes it from the page; it is not final until you save (Reset puts it back). Move, resize and borders: see above. The gear of a widget changes its properties and its sources.
 
 ## Adjusting a widget without editing the file
 

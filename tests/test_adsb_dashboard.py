@@ -47,7 +47,7 @@ CHECK = """
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const out = {};
   out.tabs = [...document.querySelectorAll('[role=tab]')].map(b => b.textContent);
-  out.widgets = [...document.querySelectorAll('spulse-dashboard > *')].map(e => e.localName.replace('spulse-', ''));
+  out.widgets = [...document.querySelectorAll('spulse-dashboard > .spulse-widget')].map(e => e.localName.replace('spulse-', ''));
   out.controls = [...document.querySelectorAll('spulse-controls .sp-controls > *')].map(e => e.localName.replace('spulse-', ''));
   out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);
   out.nodes = document.querySelectorAll('.spulse.graph svg g.node').length;
@@ -61,7 +61,7 @@ CHECK = """
   out.threshold = (await (await fetch('/api/controls')).json()).find(c => c.name === 'threshold').value;
   document.querySelector('[data-tab=profiler]').click();   // the other tab: the top
   await wait(1500);
-  out.profiler = [...document.querySelectorAll('spulse-dashboard > *')].map(e => e.localName.replace('spulse-', ''));
+  out.profiler = [...document.querySelectorAll('spulse-dashboard > .spulse-widget')].map(e => e.localName.replace('spulse-', ''));
   out.rows = document.querySelectorAll('.spulse.top tbody tr').length;
   return out;
 })()
@@ -73,13 +73,13 @@ def test_adsb_runs_in_the_debugger_and_profiler_page(adsb_url):
     assert r.returncode == 0, r.stderr
     assert out["errors"] == []
     assert out["tabs"] == ["Debugger", "Profiler"]
-    assert out["widgets"] == ["sequence-control", "controls", "graph", "socket-explorer", "breakpoints"]
+    assert out["widgets"] == ["breakpoints", "sequence-control", "controls", "graph", "socket-list", "socket-explorer"]   # the column on the left, the grid, the column on the right
     # what the script declares, whatever the chain: two tiles, a gauge and three sliders
     assert out["controls"] == ["kpi", "kpi", "gauge", "slider", "slider", "slider"]
     assert out["nodes"] == 17                          # the boxes of the graph for this chain
     assert out["kpiHasValue"]
     assert out["threshold"] == 0.55
-    assert out["profiler"] == ["sequence-summary", "graph", "top"] and out["rows"] == 17
+    assert out["profiler"] == ["sequence-control", "sequence-summary", "graph", "top"] and out["rows"] == 17   # the sequence control of the Debugger tab floats here too
 
 
 def _post(url, name, value):

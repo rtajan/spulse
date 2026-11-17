@@ -13,6 +13,10 @@ echo <pyaff3ct>/.venv/lib/python3.14/site-packages > .venv314/lib/python3.14/sit
 
 The code (4224, 2112) needs the files of `<pyaff3ct>/lib/aff3ct/conf` (`scripts/fetch_aff3ct_data.sh` in pyaff3ct).
 
+## How the script is written
+
+[examples/turbo.py](../../examples/turbo.py) has two parts. **1. The sequence**, in StreamPU only: the modules, their tasks bound one after the other, and the sequence itself, `spu.Sequence(src.generate, mnt.check_errors)`, defined by its first task (the random source) and its last (the error counter); StreamPU finds the tasks in between, the loop included. With `--debug` or `--probes`, `spulse.probe_all()` comes just before: the probes are tasks added to the graph, so they must exist before the sequence is built. **2. Giving it to SPUlse**: `spulse.SPUlse(sequence, ...)` then `pulse.run()`.
+
 ## Run
 
 ```sh
@@ -35,7 +39,7 @@ The graph draws loops and conditions the way the code writes them, instead of as
 - `↻ while`: a loop whose exit depends on a condition;
 - `◇ if` with `then` / `else` branches, `◇ switch` with `case 0`, `case 1`...: one branch runs per frame.
 
-The `Switcher` (`select`, `commute`) and the `Iterator` of a `for` are hidden, and the links go round them: into the body, out of the body. Blocks nest. A task on the exit path of a loop is drawn inside it when its module also has a task in the body: the decoder's `decode_siho` (final decision) belongs to the loop of its `decode_siso`, since both work on the state the iterations leave in the decoder. They are recognised from the graph, so they appear for the `with` blocks of `streampu` (`If`, `Switch`, `For`, `While`) as well as for a loop wired by hand, as here.
+The `Switcher` (`select`, `commute`) and the `Iterator` of a `for` are hidden, and the links go round them: into the body, out of the body. Blocks nest. What is fed by the exit of a loop stays outside it, even when it shares a module with a task of the body: the decoder's `decode_siho` (final decision) is drawn after the block, not in it. They are recognised from the graph, so they appear for the `with` blocks of `streampu` (`If`, `Switch`, `For`, `While`) as well as for a loop wired by hand, as here.
 
 **Structures** is a setting of the graph widget, in its gear (on by default): off, the graph shows every task, the `Switcher` and `Iterator` included. In a layout: `{"type": "graph", "props": {"structures": false}}`. It is nowhere else: no button on the graph, no slider, no card in the generated page.
 
