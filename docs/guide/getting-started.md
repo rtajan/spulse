@@ -29,7 +29,7 @@ The page (`http://127.0.0.1:8050/`, opened by itself from a terminal on the mach
 
 | Parameter | Role |
 | --- | --- |
-| `SPUlse(sequence)` | an already built `spu.Sequence`: define the sequence first, then give it (otherwise SPUlse builds it). Probes on a built sequence: call `spulse.probe_all()` *before* building it |
+| `SPUlse(sequence)` | an already built `spu.Sequence`: define the sequence first, then give it (otherwise SPUlse builds it). With `probes="all"`, SPUlse adds the probes and rebuilds the sequence from the same tasks (use `pulse.sequence` for the running one) |
 | `firsts=[...]`, `n_threads=1` | starting tasks (default: those of the script) and number of threads; stepping needs a single thread |
 | `probes="all"` | an inactive probe on every output socket: the whole graph can be observed with a click (see [taps](taps.md#probes-everywhere-probesall)) |
 | `browser` | open the page at startup (default: from a terminal on this machine, not under SSH) |

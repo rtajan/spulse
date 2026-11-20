@@ -21,7 +21,17 @@ from .breakpoints import Breakpoint
 from .tap import created_taps
 
 MAX_ELMTS = 65536   # values kept of the inspected socket (a frame of the protocol stays small)
+HEAD_ELMTS = 4              # values of a socket shown on the links of the graph ("head" of the workspace)
+CONSOLE_CHARS = 8000        # characters of a console result
 STATS_MAX_ELMTS = 1 << 20   # a socket bigger than this is listed in the workspace without min and max
+
+
+def _plain(v):
+    """A value of a socket as a JSON number: an integer stays one, a float keeps 4 significant digits, a non-finite one is None."""
+    if isinstance(v, (np.integer, int)):
+        return int(v)
+    v = float(v)
+    return float(f"{v:.4g}") if math.isfinite(v) else None
 
 
 class Stepper:
@@ -49,6 +59,15 @@ class Stepper:
         self.order_known = False                # the order of a frame is known after the first frame boundary
         self.hit = None                         # the breakpoint that stopped the sequence: {id, task, error}
         self._workspace = None                  # every socket of the sequence, see workspace()
+        self._console = {}                      # names assigned in the debug console, see evaluate()
+
+    def restart(self):
+        """The sequence starts again from its first frame."""
+        self.frame = 0
+        self.last = None
+        self.hit = None
+        self.error = None
+        self._prechecked = None
 
     # --- position ---------------------------------------------------------------------------------
 
@@ -200,22 +219,76 @@ class Stepper:
                 for k, s in enumerate(task.sockets):
                     direction = str(s.direction).split(".")[-1].lower()   # in, out or fwd
                     self._workspace.append({"task": i, "index": k, "name": s.name, "dir": direction,
-                                            "dtype": s.dtype.name, "elmts": s.n_elmts, "min": None, "max": None,
+                                            "dtype": s.dtype.name, "elmts": s.n_elmts, "min": None, "max": None, "head": None,
                                             "status": s.name == "status", "tap": is_tap})
         return self._workspace
 
     def refresh_workspace(self):
         """Read min and max of the output sockets. Runs on the thread of the loop, with the sequence not running."""
         for item in self.workspace():
-            if item["dir"] not in ("out", "fwd") or item["elmts"] > STATS_MAX_ELMTS:
+            if item["dir"] not in ("out", "fwd"):
+                continue
+            try:   # the first values, even of a socket too big for min and max
+                a = np.array(self.tasks[item["task"]].sockets[item["index"]], copy=False).reshape(-1)
+                item["head"] = [_plain(v) for v in a[:HEAD_ELMTS]]
+            except Exception:
+                item["head"] = None
+            if item["elmts"] > STATS_MAX_ELMTS:
                 continue
             try:
-                a = np.array(self.tasks[item["task"]].sockets[item["index"]], copy=False).reshape(-1)
                 lo, hi = float(a.min()), float(a.max())
                 item["min"] = lo if math.isfinite(lo) else None
                 item["max"] = hi if math.isfinite(hi) else None
             except Exception:   # empty or not numeric
                 item["min"] = item["max"] = None
+
+    def evaluate(self, text):
+        """Run a line of Python typed in a debug console and return ``{"result", "type", "error"}`` (strings or ``None``).
+
+        Runs on the thread of the loop, with the sequence not executing, so the sockets can be read. Names:
+          ``x``, ``z``, ``s``  as in a breakpoint condition, for the inspected task (see spulse/breakpoints.py)
+          ``sock(task, socket=0)``  a copy of any socket, as a flat array: the task is an index or ``"Module.task"``,
+                                    the socket an index or its name
+          ``frame``, ``task`` (index of the inspected task), ``np``
+        What is assigned stays for the next lines of the same session (``a = x * 2`` then ``a.max()``). Copies are made
+        only for the names the line uses. The console is local to the machine (see ``/api/eval``): it runs any Python."""
+        text = (text or "").strip()
+        if not text:
+            return {"result": "", "type": None, "error": None}
+        if len(text) > 4000:
+            return {"result": None, "type": None, "error": "line too long (4000 characters at most)"}
+        ns = self._console
+        ns.update(np=np, frame=self.frame, task=self.inspected())
+        try:
+            try:
+                code, is_expr = compile(text, "<console>", "eval"), True
+            except SyntaxError:
+                code, is_expr = compile(text, "<console>", "exec"), False
+            used = set(code.co_names)
+            idx = ns["task"]
+            if idx is not None and used & {"x", "z", "s"}:
+                socks = [np.array(s, copy=False).reshape(-1).copy() for s in self.tasks[idx].sockets]
+                k = min(max(0, self.selected_socket), len(socks) - 1)   # the socket the pages show
+                ns["s"], ns["x"] = socks, (socks[k] if socks else np.zeros(0))
+                m = ns["x"].size - ns["x"].size % 2
+                ns["z"] = ns["x"][0:m:2] + 1j * ns["x"][1:m:2]
+            ns["sock"] = self._sock
+            value = eval(code, ns) if is_expr else exec(code, ns)   # noqa: S307  (a local console: any Python is intended)
+        except Exception as e:
+            return {"result": None, "type": None, "error": f"{type(e).__name__}: {e}"}
+        if value is None:
+            return {"result": "", "type": None, "error": None}
+        with np.printoptions(threshold=64, edgeitems=4, precision=6, linewidth=100):
+            text = str(value) if isinstance(value, np.generic) else repr(value)
+        return {"result": text[:CONSOLE_CHARS] + ("..." if len(text) > CONSOLE_CHARS else ""), "type": type(value).__name__, "error": None}
+
+    def _sock(self, task, socket=0):
+        """``sock(task, socket)`` of the console: a flat copy of a socket."""
+        t = self.tasks[self.task_index(task)]
+        k = socket if isinstance(socket, int) else next((i for i, s in enumerate(t.sockets) if s.name == socket), None)
+        if k is None:
+            raise KeyError(f"task {t.name} has no socket {socket!r}: " + ", ".join(s.name for s in t.sockets))
+        return np.array(t.sockets[k], copy=False).reshape(-1).copy()
 
     def set_breakpoints(self, items):
         """Replace the breakpoints by ``items`` (dicts with ``task``, and ``socket``, ``condition``, ``enabled``, ``id``).

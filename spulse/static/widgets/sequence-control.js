@@ -90,7 +90,7 @@ export class SequenceControl extends Widget {
       count: { accepts: ["control"], default: "control:debug_count", required: false, label: "Frames per run" },
     },
     props: { type: "object", properties: {
-      confirmStop: { type: "boolean", default: true, description: "Ask for confirmation before stopping, which is final." },
+      confirmStop: { type: "boolean", default: false, description: "Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop)." },
       floating: { type: "boolean", default: false, description: "Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others." } } },
     size: { w: 5, h: 2, minW: 3, minH: 1 },
   };
@@ -117,7 +117,7 @@ export class SequenceControl extends Widget {
       this._floatHandle(grab);
     }
     const sep = () => { const e = document.createElement("span"); e.className = "sep"; e.setAttribute("role", "separator"); return e; };
-    this.toggle = this._button("toggle", "main", () => this._set("state", this.state === PAUSED ? RUNNING : PAUSED));
+    this.toggle = this._button("toggle", "main", () => this._set("state", this.state === PAUSED || this.state === STOPPED ? RUNNING : PAUSED));
     this.stopBtn = this._button("stop", "", () => this._stop());
     this.resetBtn = this._button("reset", "", () => this._set("reset", 1));
     tb.appendChild(this.toggle);
@@ -209,11 +209,11 @@ export class SequenceControl extends Widget {
     const action = shortcutFor(ev, !!this._clicked && ev.target === this._clicked);
     if (ev.key === "Tab") this._clicked = null;   // moving the focus with the keyboard
     if (!action) return;
-    const off = this.state === STOPPED || this.state === undefined;
+    const off = (this.state === STOPPED && !this.meta("state").restartable) || this.state === undefined;
     const ready = this.state === PAUSED && this.dbg && this.dbg.can_step && this.stepTask;
     if (action === "help") this._help();
     else if (action === "close-help") { if (this._keys && !this._keys.hidden) this._keys.hidden = true; else return; }
-    else if (action === "toggle" && !off) this._set("state", this.state === PAUSED ? RUNNING : PAUSED);
+    else if (action === "toggle" && !off) this._set("state", this.state === PAUSED || this.state === STOPPED ? RUNNING : PAUSED);
     else if (action === "step-task" && ready) this._set("step", 1);
     else if (action === "step-frame" && ready) this._set("step", 2);
     else if (action === "run-n" && ready) this._runN();
@@ -348,12 +348,14 @@ export class SequenceControl extends Widget {
     const s = this.state;
     this.pill.className = "state " + (LABELS[s] || "").toLowerCase();
     this.pill.lastChild.textContent = LABELS[s] || "–";
-    const off = s === STOPPED || s === undefined;
-    this._face(this.toggle, s === PAUSED ? "play" : "pause", s === PAUSED ? "Resume" : "Pause", "Space");
-    this._face(this.stopBtn, this._confirming ? "confirm" : "stop", this._confirming ? "Confirm stop (final)" : "Stop");
+    const again = s === STOPPED && !!this.meta("state").restartable;   // a stopped sequence that can be started again
+    const off = (s === STOPPED && !again) || s === undefined;
+    this._face(this.toggle, s === PAUSED || again ? "play" : "pause", again ? "Start again" : s === PAUSED ? "Resume" : "Pause", "Space");
+    this._face(this.stopBtn, this._confirming ? "confirm" : "stop", this._confirming ? (this.meta("state").restartable ? "Confirm stop" : "Confirm stop (final)") : "Stop");
     this.stopBtn.classList.toggle("confirm", !!this._confirming);
     this._face(this.resetBtn, "reset", "Reset statistics");
-    this.toggle.disabled = this.stopBtn.disabled = this.resetBtn.disabled = off;
+    this.toggle.disabled = off;
+    this.stopBtn.disabled = this.resetBtn.disabled = s === STOPPED || s === undefined;
     if (this.stepTask) this._renderDebug(s);
     if (off) this._confirming = false;
   }

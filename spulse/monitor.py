@@ -11,8 +11,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from . import session as _session
 from . import settings as _settings
 from .dot_parser import align_to_tasks, parse_sequence_dot
+from .annotations import annotate_tasks
 from .structures import find_structures
 from .layout import check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
 from .stepper import Stepper
@@ -41,6 +43,7 @@ class SequenceMonitor:
     - ``/api/controls``   the controls (GET) and their update (POST ``{"name": ..., "value": ...}``),
     - ``/dashboard``      the page described by the layout (see ``docs/guide/layout.md``),
     - ``/api/layout``     the layout,
+    - ``/api/eval``       POST ``{"expr": "max(abs(x))"}``: a line of Python run on the loop thread (debug console, local only),
     - ``/api/breakpoints`` the breakpoints of the debug mode (GET) and their replacement (POST),
     - ``/api/source``     the latest value of a source (``?id=``),
     - ``/api/info``       protocol version and WebSocket port,
@@ -122,6 +125,10 @@ class SequenceMonitor:
         self.dot = self._export_dot()
         self.graph = align_to_tasks(parse_sequence_dot(self.dot), self.tasks)
         self._add_socket_types()
+        for i, note in annotate_tasks(self.tasks).items():   # value of a constant, slice of a Slicer: written in their block
+            for t in self.graph["tasks"]:
+                if t["id"] == i:
+                    t["note"] = note
         structures = find_structures(self.graph, self.tasks)  # loops and conditions, drawn as blocks (optional)
         if structures:
             self.graph["structures"] = structures
@@ -163,7 +170,7 @@ class SequenceMonitor:
         return f"http://{self.host}:{self.port}"
 
     def add_control(self, name, value, min, max, step=1, label=None, unit="", on_change=None,
-                    live=True, hint="", momentary=False):
+                    live=True, hint="", momentary=False, extra=None):
         """Declare a parameter the graph page can change with a slider.
 
         ``on_change(value)`` is called from the HTTP thread with the new value, clamped to
@@ -174,7 +181,7 @@ class SequenceMonitor:
         and the control rests at ``min``.
         """
         ctrl = {"name": name, "label": label or name, "unit": unit, "min": min, "max": max,
-                "step": step, "live": bool(live), "hint": hint, "momentary": bool(momentary)}
+                "step": step, "live": bool(live), "hint": hint, "momentary": bool(momentary), **(extra or {})}
         ctrl["value"] = self._fit(ctrl, value)
         with self._controls_lock:
             self._controls[name] = (ctrl, on_change)
@@ -330,13 +337,15 @@ class SequenceMonitor:
             tap.enabled = (self._ws_demand.get(source_id, 0) > 0
                            or time.monotonic() - self._http_demand.get(source_id, -1e9) < 5.0)
 
-    def add_run_control(self, debug=True, paused=False):
+    def add_run_control(self, debug=True, paused=False, restartable=False):
         """Let the pages start, pause and stop the sequence, reset its statistics and, with ``debug``, run it step by step.
 
         Returns a ``RunControl``: the loop that runs the sequence must call ``gate()`` before every batch and
         ``exec(seq, n)`` instead of ``seq.exec_n_times(n)`` (``while run.gate(): run.exec(seq, 1000)``), see
         ``spulse/runcontrol.py``. Declares the controls ``control:sequence`` (0 stopped, 1 running, 2 paused) and
-        ``control:sequence_reset`` (an action), used by the ``sequence-control`` widget. Stopping is final.
+        ``control:sequence_reset`` (an action), used by the ``sequence-control`` widget. Stopping is final, unless
+        ``restartable``: the loop then calls ``run.wait_restart()`` after ``gate()`` returned ``False``, and a page can start the
+        sequence again (every task and module is reset first, see ``reset_sequence``).
         With ``debug`` the pages can also run the paused sequence one task, one frame or N frames at a time, and
         look at the sockets of the task that ran (``spulse/stepper.py``, ``docs/guide/debug.md``).
         ``paused`` starts the sequence paused: no frame runs until a page presses play (or the script calls
@@ -349,9 +358,11 @@ class SequenceMonitor:
             stepper.structure_hidden = set(getattr(self, "_structure_hidden", ()))
             ctrl = self._controls.get("structures")
             stepper.show_structures = not ctrl or bool(ctrl[0]["value"])
-        run = RunControl(reset=self.reset_stats, sync=self._sync_sequence, stepper=stepper, paused=paused)
+        run = RunControl(reset=self.reset_stats, sync=self._sync_sequence, stepper=stepper, paused=paused,
+                         restart=self.reset_sequence if restartable else None)
         self.add_control("sequence", PAUSED if paused else RUNNING, STOPPED, PAUSED, step=1, label="Sequence", live=False,
-                         hint="0 stopped, 1 running, 2 paused", on_change=run.set_state)
+                         hint="0 stopped, 1 running, 2 paused", on_change=run.set_state,
+                         extra={"restartable": bool(restartable)})
         self.add_control("sequence_reset", 0, 0, 1, label="Reset statistics", momentary=True,
                          on_change=lambda v: run.request_reset())
         self.run_control = run
@@ -365,6 +376,12 @@ class SequenceMonitor:
         if run is None or run._stepper is None:
             return []
         return [b.to_dict() for b in run._stepper.breakpoints]
+
+    def evaluate(self, text):
+        """One line of the debug console (``POST /api/eval``), see ``Stepper.evaluate``."""
+        if self.run_control is None:
+            raise ValueError("no debug mode: call add_run_control() first")
+        return self.run_control.evaluate(text)
 
     def set_breakpoints(self, items):
         """Replace the breakpoints (``POST /api/breakpoints``): a list of ``{task, socket, condition, enabled, id}``."""
@@ -430,6 +447,29 @@ class SequenceMonitor:
         sequence, between two batches: ``RunControl.gate`` does it."""
         for tsk in self.tasks:
             tsk.reset()
+
+    def reset_sequence(self):
+        """Bring the sequence back to its initial state so that it can run again: the statistics of every task, then every
+        module that inherits from ``Interface_reset`` (sources, sinks, controllers, iterators, probes...). Runs on the thread
+        of the loop, nothing executes meanwhile (``RunControl.wait_restart`` does it)."""
+        self.reset_stats()
+        try:
+            from streampu._ext.interfaces import Interface_reset
+        except Exception:
+            Interface_reset = None
+        seen = set()
+        for modules in self.sequence.get_modules_per_threads():
+            for m in modules:
+                if id(m) in seen:
+                    continue
+                seen.add(id(m))
+                native = Interface_reset is not None and type(m).__module__.startswith("streampu")
+                # a StreamPU module: only those that inherit from Interface_reset; a pure Python stand-in: its `reset`
+                if (isinstance(m, Interface_reset) if native else callable(getattr(m, "reset", None))):
+                    m.reset()
+        stepper = getattr(self.run_control, "_stepper", None) if self.run_control is not None else None
+        if stepper is not None:
+            stepper.restart()
 
     def add_scalar(self, name, read, label=None, unit="", min=None, max=None):
         """Publish a quantity as the source ``scalar:<name>``, read every ``period``.
@@ -674,6 +714,7 @@ class SequenceMonitor:
                                                name="SequenceMonitor-http", daemon=True)
         self._server_thread.start()
         self._start_ws()
+        self._session_file = _session.write(self)
         if self._taps:
             self._tap_pump = TapPump(self.sources, list(self._taps.values()), refresh=self._refresh_tap)
             self._tap_pump.start()
@@ -723,6 +764,9 @@ class SequenceMonitor:
 
     def stop(self):
         self._stop_event.set()
+        if getattr(self, "_session_file", None) is not None:
+            _session.remove(self._session_file, os.getpid())
+            self._session_file = None
         if self._tap_pump is not None:
             self._tap_pump.stop()
         if self._hub is not None:
@@ -923,7 +967,23 @@ def _make_handler(monitor):
                 return self._json({"error": f"invalid breakpoints: {e}"}, 400)
             return self._json(monitor.breakpoints())
 
+        def _eval(self):
+            if not self._local():
+                return self._json({"error": "only a page on the same machine can use the console"}, 403)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if not 0 < length <= 8192:
+                    raise ValueError("missing or oversized body")
+                text = json.loads(self.rfile.read(length)).get("expr")
+                if not isinstance(text, str):
+                    raise ValueError('expected {"expr": "..."}')
+                return self._json(monitor.evaluate(text))
+            except (ValueError, TypeError, AttributeError) as e:
+                return self._json({"error": str(e)}, 409 if "loop" in str(e) or "stopped" in str(e) or "debug mode" in str(e) else 400)
+
         def do_POST(self):
+            if urlparse(self.path).path == "/api/eval":
+                return self._eval()
             if urlparse(self.path).path == "/api/layout":
                 return self._save_layout()
             if urlparse(self.path).path == "/api/breakpoints":

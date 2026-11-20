@@ -14,7 +14,10 @@
       "x": 0,
       "y": 0,
       "w": 6,
-      "h": 2
+      "h": 2,
+      "props": {
+        "confirmStop": true
+      }
     },
     {
       "id": "frames",

@@ -120,8 +120,13 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `graph.mode` | `compact` / `detail` | `"compact"` | Compact: identical tasks of parallel branches are grouped. Detailed: every task. |
 | `graph.aggregate` | `sum` / `mean` | `"sum"` | Duration of a group of tasks: the sum or the mean of its members (compact mode). |
 | `graph.direction` | `LR` / `TB` | `"LR"` | Graph direction: left to right or top to bottom. |
-| `graph.sockets` | boolean | `false` | Write the socket names on each link. |
+| `graph.sockets` | boolean | `true` | Write the socket names on each link and, when the sequence is paused in the debugger, the first 4 values of the socket. |
 | `graph.structures` | boolean | `true` | Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too. |
+| `graph.operators` | boolean | `true` | Draw the operators (Binaryop<add>, Unaryop<neg>...) as a circle holding their symbol (+, −, ×...) instead of a task card. |
+| `graph.constants` | boolean | `true` | Draw a constant (an array built with streampu.array) as a pill holding its value. |
+| `graph.slicers` | boolean | `true` | Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index. |
+| `graph.incrementers` | boolean | `true` | Draw an Incrementer as a pill holding += 1 instead of a task card. |
+| `graph.typeColors` | boolean | `true` | Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey. |
 | `graph.panels` | `tabs` / `stack` | `"tabs"` | Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column. |
 | `graph.probes` | `all` / `declared` / `none` | `"all"` | Probes drawn: all (those of probes="all" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup). |
 
@@ -191,7 +196,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `sequence-control.confirmStop` | boolean | `true` | Ask for confirmation before stopping, which is final. |
+| `sequence-control.confirmStop` | boolean | `false` | Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop). |
 | `sequence-control.floating` | boolean | `false` | Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others. |
 
 ## Widget `sequence-summary`

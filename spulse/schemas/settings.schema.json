@@ -270,14 +270,44 @@
     },
     "graph.sockets": {
       "type": "boolean",
-      "default": false,
-      "description": "Write the socket names on each link.",
+      "default": true,
+      "description": "Write the socket names on each link and, when the sequence is paused in the debugger, the first 4 values of the socket.",
       "scope": "widget graph"
     },
     "graph.structures": {
       "type": "boolean",
       "default": true,
       "description": "Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too.",
+      "scope": "widget graph"
+    },
+    "graph.operators": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw the operators (Binaryop<add>, Unaryop<neg>...) as a circle holding their symbol (+, −, ×...) instead of a task card.",
+      "scope": "widget graph"
+    },
+    "graph.constants": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw a constant (an array built with streampu.array) as a pill holding its value.",
+      "scope": "widget graph"
+    },
+    "graph.slicers": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index.",
+      "scope": "widget graph"
+    },
+    "graph.incrementers": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw an Incrementer as a pill holding += 1 instead of a task card.",
+      "scope": "widget graph"
+    },
+    "graph.typeColors": {
+      "type": "boolean",
+      "default": true,
+      "description": "Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey.",
       "scope": "widget graph"
     },
     "graph.panels": {
@@ -491,8 +521,8 @@
     },
     "sequence-control.confirmStop": {
       "type": "boolean",
-      "default": true,
-      "description": "Ask for confirmation before stopping, which is final.",
+      "default": false,
+      "description": "Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop).",
       "scope": "widget sequence-control"
     },
     "sequence-control.floating": {

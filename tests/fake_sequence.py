@@ -5,9 +5,14 @@ Tests of what the monitor serves (layout, pages, HTTP API) use it, so they run o
 
 
 class FakeModule:
+    """Stands for a module that inherits from Interface_reset (a pure Python stand-in is recognised by its `reset`)."""
     def __init__(self, name):
         self.name = name
         self.n_frames = 1
+        self.resets = 0
+
+    def reset(self):
+        self.resets += 1
 
 
 class FakeTask:
@@ -45,6 +50,9 @@ class FakeSequence:
 
     def show_stats(self, *args):
         self.stats_shown = True
+
+    def get_modules_per_threads(self):
+        return [[t.module for t in self.tasks]]
 
     def get_tasks_per_threads(self):
         return [self.tasks]

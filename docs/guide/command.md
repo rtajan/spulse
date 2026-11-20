@@ -14,6 +14,17 @@ spulse demo --port 9000 --host 0.0.0.0 --no-browser
 
 Without `--layout`, the page is generated; **Save layout** saves it to `spulse-demo.layout.json` in the current folder, picked up at the next launch. Code: [spulse/demo.py](../../spulse/demo.py), same signals as `examples/signals.py`.
 
+## `spulse run`
+
+Runs a script that uses SPUlse, as `python script.py` would, in the same process: `__main__`, its arguments, its folder first on `sys.path`. What an editor needs: no browser, and the port on the command line. The script's own options go after the script.
+
+```
+spulse run examples/signals.py                    # no browser opened
+spulse run --port 8123 seq.py --my-option 3       # --port is spulse's, --my-option the script's
+```
+
+Environment read by `SPUlse` (below the code, above the [settings](settings.md)): `SPULSE_PORT`, `SPULSE_PAUSED=0|1` (start paused: no frame runs before the debugger or the page presses play), `SPULSE_PROBES=all`, `SPULSE_NO_BROWSER`. `SPULSE_SESSION_FILE` moves the session file `.spulse/session.json`, or disables it (`off`): see [VS Code](vscode.md).
+
 ## `spulse check`
 
 Checks layout files: valid JSON, structure, grid (overflows, overlaps), unique identifiers. A widget type that is not built into SPUlse is reported as a warning (it may be a plugin).

@@ -66,7 +66,8 @@
 .spulse .canvas{flex:1;position:relative;overflow:hidden;cursor:grab;touch-action:none}
 .spulse .canvas.dragging{cursor:grabbing}
 .spulse svg{display:block;width:100%;height:100%}
-.spulse .edge path.line{fill:none;stroke:var(--edge);stroke-width:var(--w,1.4);stroke-linecap:round}
+.spulse .edge path.line{fill:none;stroke:var(--ec,var(--edge));stroke-width:var(--w,1.4);stroke-linecap:round}
+.spulse .edge text.casetag{fill:#7a52c7;font-size:11px;font-weight:600;font-family:ui-monospace,Menlo,monospace;pointer-events:none}
 .spulse .edge.ctrl path.line{stroke-dasharray:5 4}
 .spulse .edge text{fill:var(--muted);font-size:10px;display:none}
 .spulse .edge path.hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:help}
@@ -74,7 +75,7 @@
 .spulse .edge:hover text{display:block;fill:var(--text)}
 .spulse .tip td.r{text-align:right;padding-left:10px}
 .spulse.sockets .edge text{display:block}
-.spulse .node rect.card{fill:var(--panel);stroke:var(--line);stroke-width:1}
+.spulse .node .card{fill:var(--panel);stroke:var(--line);stroke-width:1}
 .spulse .node rect.stack{fill:var(--panel-2);stroke:var(--line);stroke-width:1}
 .spulse .node .count{fill:var(--accent);font-weight:700}
 .spulse .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -88,7 +89,7 @@
 .spulse .node .port{fill:var(--edge);stroke:var(--panel);stroke-width:1.5}
 .spulse .node.hi .port{fill:var(--edge-hi)}
 .spulse .node{cursor:pointer}
-.spulse .node:hover rect.card{stroke:var(--accent)}
+.spulse .node:hover .card{stroke:var(--accent)}
 .spulse .cluster rect{fill:var(--cluster);stroke:var(--cluster-line);stroke-dasharray:4 4}
 .spulse .cluster text{fill:var(--muted);font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
 /* control flow blocks (opts.structures): loops, conditions and their branches */
@@ -99,17 +100,29 @@
 .spulse .cluster.block.path{--blk:var(--muted)}
 .spulse .cluster.block.path rect{fill:transparent;stroke-dasharray:3 3;stroke-width:1}
 .spulse .cluster.block.path text{font-size:10.5px;font-weight:500}
+.spulse .node.glyph .dec{font-size:14px;font-weight:700;fill:#b07a1f}
+.spulse .node.glyph.decision .card{fill:color-mix(in srgb,#b07a1f 16%,var(--panel));stroke:#b07a1f}
+.spulse .node.glyph.tag .card{fill:var(--panel);stroke:var(--muted);stroke-width:1.4}
+.spulse .node.glyph.tag.const .card{fill:color-mix(in srgb,#d9822b 12%,var(--panel));stroke:#d9822b}
+.spulse .node.glyph.tag.incr .card{fill:var(--panel);stroke:var(--muted)}
+.spulse .node.glyph.tag.slice .card{fill:color-mix(in srgb,#2f9e8f 12%,var(--panel));stroke:#2f9e8f}
+.spulse .node.glyph.tag .tagtxt{fill:var(--text);font-size:11.5px;font-family:ui-monospace,Menlo,monospace}
+.spulse .node.glyph.op .card{fill:var(--panel);stroke:var(--muted);stroke-width:1.6}
+.spulse .node.glyph.op .opsym{fill:var(--text);font-size:17px;font-weight:600;font-family:ui-monospace,Menlo,monospace}
+.spulse .node.glyph.op .opsym.small{font-size:10.5px;font-weight:500}
+.spulse .node.glyph .card{fill:color-mix(in srgb,#7a52c7 16%,var(--panel));stroke:#7a52c7;stroke-width:1.4}
 .spulse .cluster.block .loopback{stroke:var(--blk);stroke-width:1.4;stroke-dasharray:4 3}
 .spulse.focus .node{opacity:.25}
 .spulse.focus .edge{opacity:.12}
 .spulse.focus .node.hi,.spulse.focus .edge.hi{opacity:1}
-.spulse .node.sel rect.card{stroke:var(--accent);stroke-width:2}
+.spulse .node.sel .card{stroke:var(--accent);stroke-width:2}
 .spulse .edge.hi path.line{stroke:var(--edge-hi);stroke-width:calc(var(--w,1.4) + .6);stroke-dasharray:6 6;animation:spulse-flow .8s linear infinite}
 .spulse .edge.hi text{display:block;fill:var(--text)}
-.spulse .node.match rect.card{stroke:var(--accent);stroke-width:2}
+.spulse .node.match .card{stroke:var(--accent);stroke-width:2}
 .spulse.lod .edge text,.spulse.lod .node text,.spulse.lod .node .track,.spulse.lod .node .heat{display:none}
-.spulse.lod .node rect.card,.spulse.lod .node rect.stack{fill:var(--heat,var(--panel));stroke:var(--line)}
-.spulse.lod .node.match rect.card,.spulse.lod .node.sel rect.card{stroke:var(--text);stroke-width:6}
+.spulse svg .node.glyph.heated .card{fill:color-mix(in srgb,var(--heat) 60%,var(--panel))}
+.spulse.lod .node .card,.spulse.lod .node rect.stack{fill:var(--heat,var(--panel));stroke:var(--line)}
+.spulse.lod .node.match .card,.spulse.lod .node.sel .card{stroke:var(--text);stroke-width:6}
 @keyframes spulse-flow{to{stroke-dashoffset:-12}}
 .spulse .tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;
   box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px 12px;min-width:220px;max-width:380px;font-size:12px;display:none;z-index:5}
@@ -128,11 +141,11 @@
 .spulse .probe.auto:not(.on):not(:hover):not(:focus-visible){opacity:.4}
 .spulse .probe.auto circle.pb,.spulse .probe.auto circle.pr{r:5}
 @keyframes spulse-pulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}/* probes: end */
-/* debug: begin */.spulse .node.dbg-next rect.card{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 4}
-.spulse .node.dbg-last rect.card{stroke:var(--accent);stroke-width:2.5}
+/* debug: begin */.spulse .node.dbg-next .card{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 4}
+.spulse .node.dbg-last .card{stroke:var(--accent);stroke-width:2.5}
 .spulse .dbg-tag{font:600 10px system-ui,sans-serif;fill:var(--accent)}
 .spulse .dbg-bp{fill:#d33;stroke:var(--card,#fff);stroke-width:1.5}.spulse .dbg-bp.off{fill:var(--card,#fff);stroke:#d33}.spulse .dbg-bp.cond{r:5}.spulse .dbg-bp.hit{filter:drop-shadow(0 0 4px #d33)}
-.spulse .node.dbg-hit rect.card{stroke:#d33;stroke-width:2.5}/* debug: end */
+.spulse .node.dbg-hit .card{stroke:#d33;stroke-width:2.5}/* debug: end */
 .spulse .tip table{border-collapse:collapse;width:100%;margin-top:6px}
 .spulse .tip td{padding:1px 0}
 .spulse .tip td:last-child{text-align:right}
@@ -233,6 +246,34 @@
     let h = 0;
     for (const c of base) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return CATEGORY[h % CATEGORY.length];
+  }
+  // Operators drawn as symbols (opts.operators): "Binaryop<add>" is a circle holding a +.
+  const OP_SYMBOLS = {
+    add: "+", sub: "−", mul: "×", div: "÷", mod: "%", and: "&", or: "|", xor: "⊕", lshift: "≪", rshift: "≫",
+    eq: "==", ne: "≠", lt: "<", le: "≤", gt: ">", ge: "≥",
+    neg: "−x", not: "¬", abs: "|x|", sqrt: "√", conj: "z*", inv: "1/x", exp: "eˣ", log: "ln",
+  };
+  const OP_RE = /^(?:Binary|Unary)[_ ]?op(?:erator)?\s*<\s*([A-Za-z0-9_]+)/i;
+  /** The symbol of the operator a module class stands for ("Binaryop<add>" -> "+"), or null when it is not one. */
+  function operatorSymbol(cls) {
+    const m = OP_RE.exec(cls || "");
+    if (!m) return null;
+    const name = m[1].toLowerCase();
+    return OP_SYMBOLS[name] || name.slice(0, 4);
+  }
+  // Color of a link by the type of the data it carries.
+  const DTYPE_COLORS = {
+    float32: "#1a9aa6", float64: "#0e6f7a", float16: "#5bbfc7",
+    int8: "#e8a24a", int16: "#e0903a", int32: "#d9822b", int64: "#b3631a",
+    uint8: "#7cc38a", uint16: "#5fb072", uint32: "#3f9d5a", uint64: "#2b7a43",
+    complex64: "#9b6be0", complex128: "#7345b8", bool: "#c9568c",
+  };
+  function dtypeColor(dtype) {
+    if (!dtype) return null;
+    if (DTYPE_COLORS[dtype]) return DTYPE_COLORS[dtype];
+    let h = 0;
+    for (const c of dtype) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return `hsl(${h % 360} 55% 48%)`;
   }
   // ["data0", ..., "data9", "out"] → ["data[0–9]", "out"]
   function compactNames(names) {
@@ -973,7 +1014,7 @@
     let compact = opts.mode ? opts.mode !== "detail" : getStoredMode("spulse-graph-mode");
     let agg = opts.aggregate ? (opts.aggregate === "mean" ? "mean" : "sum") : getStoredAgg();
     let showStruct = opts.structures == null || !!opts.structures;  // loops and conditions drawn as blocks (the gear of the graph widget)
-    let rawGraph = null, blocks = null;
+    let rawGraph = null, blocks = null, glyphs = null, cases = null;
     injectCss();
     const root = el("div", { class: "spulse graph" });
     container.appendChild(root);
@@ -1023,6 +1064,16 @@
   <path d="M0,0 L10,5 L0,10 z" fill="var(--edge)"/></marker>
 <marker id="spulse-arrow-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
   <path d="M0,0 L10,5 L0,10 z" fill="var(--edge-hi)"/></marker>`;
+    const arrows = new Map();   // color -> id of an arrow of that color
+    const arrowOf = color => {
+      if (!color) return "url(#spulse-arrow)";
+      if (!arrows.has(color)) {
+        const id = "spulse-arrow-" + arrows.size;
+        defs.insertAdjacentHTML("beforeend", `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${color}"/></marker>`);
+        arrows.set(color, id);
+      }
+      return `url(#${arrows.get(color)})`;
+    };
     const viewport = svg("g", {}, s);
     canvas.appendChild(s);
     const tip = el("div", { class: "tip" });
@@ -1089,7 +1140,7 @@
       if (graph) { selected = null; draw(); fit(); }
     }
     btnFit.addEventListener("click", fit);
-    btnSock.addEventListener("click", () => root.classList.toggle("sockets"));
+    btnSock.addEventListener("click", () => { root.classList.toggle("sockets"); if (graph) { draw(); fit(); } });   // the links need more room
     btnDir.addEventListener("click", () => {
       opts.rankdir = opts.rankdir === "LR" ? "TB" : "LR";
       btnDir.textContent = opts.rankdir === "LR" ? "↓ Vertical" : "→ Horizontal";
@@ -1127,7 +1178,7 @@
       if (key == null) {
         root.classList.remove("focus");
         for (const n of Object.values(nodes)) n.g.classList.remove("hi");
-        for (const e of edges) { e.g.classList.remove("hi"); e.path.setAttribute("marker-end", "url(#spulse-arrow)"); }
+        for (const e of edges) { e.g.classList.remove("hi"); e.path.setAttribute("marker-end", e.arrow); }
         return;
       }
       const set = related(key);
@@ -1136,7 +1187,7 @@
       for (const e of edges) {
         const on = set.has(e.data.source) && set.has(e.data.target);
         e.g.classList.toggle("hi", on);
-        e.path.setAttribute("marker-end", on ? "url(#spulse-arrow-hi)" : "url(#spulse-arrow)");
+        e.path.setAttribute("marker-end", on ? "url(#spulse-arrow-hi)" : e.arrow);
       }
     }
 
@@ -1251,8 +1302,53 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       }
       const useBlocks = present.size > 0;
       const blockRects = new Map();
+      const backs = [];   // loops whose way back is drawn once the ports of the links are known
       const liveParent = b => { let p = blockById.get(b).parent; while (p != null && !present.has(p)) p = blockById.get(p).parent; return p; };
-      g.setGraph({ rankdir: opts.rankdir, nodesep: useBlocks ? 40 : 16, ranksep: 56, edgesep: 8, marginx: 24, marginy: 52 });
+      // Room of a block around what it holds: a margin, a header band for the label and, for a loop, the arc of the way back.
+      const HEAD = 24, ARC = 20, lrLayout = opts.rankdir === "LR";
+      const padsOf = id => {
+        const b = blockById.get(id), loop = b.kind === "for" || b.kind === "while";
+        const pad = b.kind === "path" ? 8 : 10, head = b.kind === "path" ? 16 : HEAD;   // a branch is only a dotted frame with a small label
+        return [pad, pad + head, pad + (loop && !lrLayout ? ARC : 0), pad + (loop && lrLayout ? ARC : 0)];   // left, top, right, bottom
+      };
+      // dagre does not keep what is outside a block away from its border, so each task is laid out as a bigger box that
+      // already holds the margins of the blocks around it: whatever dagre puts next to it stays clear of their borders.
+      // The Switcher of an if / switch is a small shape (demultiplexer: one way in, several out; multiplexer: the reverse).
+      const showTypes = opts.typeColors == null || !!opts.typeColors;
+      const showOps = opts.operators == null || !!opts.operators;
+      const opOf = n => {   // the symbol of an operator task (or of a group of identical ones)
+        if (!showOps) return null;
+        const syms = new Set(n.members.map(id => operatorSymbol(graph.byId[id].module_class)));
+        return syms.size === 1 ? [...syms][0] : null;
+      };
+      const noteOf = n => {   // the value of a constant, the slice of a Slicer (task.note, see spulse/annotations.py)
+        const notes = n.members.map(id => graph.byId[id].note);
+        const f = notes[0];
+        if (!f || !notes.every(x => x && x.kind === f.kind && x.text === f.text)) return null;
+        return (f.kind === "const" ? opts.constants : f.kind === "incr" ? opts.incrementers : opts.slicers) === false ? null : f;
+      };
+      const glyphOf = n => (glyphs && n.members.length === 1 && glyphs[n.members[0]]) || (opOf(n) ? "op" : noteOf(n) ? "tag" : null);
+      const dimsOf = n => glyphOf(n) === "tag" ? { w: Math.max(34, Math.min(200, 18 + 7 * truncate(noteOf(n).text, 26).length)), h: 28 } :
+        glyphOf(n) === "op" ? { w: 34, h: 34 } : glyphOf(n) === "decision" ? { w: 46, h: 46 } : glyphOf(n) ? (lrLayout ? { w: 30, h: NODE_H } : { w: NODE_W * 0.6, h: 28 }) : { w: NODE_W, h: NODE_H };
+      const dims = new Map(vm.nodes.map(n => [n.key, dimsOf(n)]));
+      const room = n => {
+        const sum = [0, 0, 0, 0];
+        for (let b = blockOf[n.members[0]]; b != null; b = liveParent(b)) padsOf(b).forEach((v, i) => { sum[i] += v; });
+        const d0 = dims.get(n.key);
+        // half of the margins on each side: two neighbours of the same block then leave room for one margin, not two, and
+        // the nodesep makes up the rest between a task and what is outside the block
+        return { w: d0.w + Math.max(sum[0], sum[2]), h: d0.h + Math.max(sum[1], sum[3]) };
+      };
+      // Spacing follows the size of what is drawn: operators, constants, slicers and incrementers are small, so the gaps
+      // (which were chosen for full cards) shrink with the mean size of the nodes, along and across the direction of the ranks.
+      const sizes = [...dims.values()];
+      const meanOf = f => sizes.reduce((acc, d) => acc + f(d), 0) / Math.max(1, sizes.length);
+      const along = lrLayout ? meanOf(d => d.w) : meanOf(d => d.h), across = lrLayout ? meanOf(d => d.h) : meanOf(d => d.w);
+      const lessAlong = (lrLayout ? NODE_W : NODE_H) - along, lessAcross = (lrLayout ? NODE_H : NODE_W) - across;
+      const withSockets = root.classList.contains("sockets");
+      const ranksep = Math.max(withSockets ? (lrLayout ? 96 : 60) : 30, (withSockets ? (lrLayout ? 170 : 90) : 56) - 0.8 * lessAlong);
+      const nodesep = Math.max(10, (useBlocks ? 30 : 16) - 0.3 * lessAcross);
+      g.setGraph({ rankdir: opts.rankdir, nodesep, ranksep, edgesep: 8, marginx: 24, marginy: 52 });
       g.setDefaultEdgeLabel(() => ({}));
       const subseqs = new Set(vm.nodes.map(n => n.task.subsequence));
       const useClusters = !useBlocks && subseqs.size > 1;
@@ -1262,7 +1358,8 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         for (const id of present) { const p = liveParent(id); if (p != null) g.setParent("blk" + id, "blk" + p); }
       }
       for (const n of vm.nodes) {
-        g.setNode(n.key, { width: NODE_W, height: NODE_H });
+        const rm = useBlocks && blockOf[n.members[0]] != null ? room(n) : dims.get(n.key);
+        g.setNode(n.key, { width: rm.w, height: rm.h });
         if (useClusters) g.setParent(n.key, "ss" + n.task.subsequence);
         else if (useBlocks && blockOf[n.members[0]] != null) g.setParent(n.key, "blk" + blockOf[n.members[0]]);
       }
@@ -1290,17 +1387,19 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       if (useBlocks) {
         // dagre ignores the padding of a cluster: each block is the box of what it holds (boxes of its tasks and of the
         // blocks inside it), plus a margin and a header band for the label, computed from the inside out.
-        const PAD = 12, HEAD = 26, rects = blockRects;
+        const rects = blockRects;
         const rectOf = id => {
           if (rects.has(id)) return rects.get(id);
           const boxes = [];
           for (const n of vm.nodes) if (blockOf[n.members[0]] === id) {
             const p = g.node(n.key);
-            boxes.push([p.x - NODE_W / 2, p.y - NODE_H / 2, p.x + NODE_W / 2, p.y + NODE_H / 2]);
+            const dm = dims.get(n.key);
+            boxes.push([p.x - dm.w / 2, p.y - dm.h / 2, p.x + dm.w / 2, p.y + dm.h / 2]);
           }
           for (const c of present) if (liveParent(c) === id) boxes.push(rectOf(c));
-          const r = boxes.length ? [Math.min(...boxes.map(b => b[0])) - PAD, Math.min(...boxes.map(b => b[1])) - PAD - HEAD,
-                                     Math.max(...boxes.map(b => b[2])) + PAD, Math.max(...boxes.map(b => b[3])) + PAD] : null;
+          const [pl, pt, pr, pb] = padsOf(id);
+          const r = boxes.length ? [Math.min(...boxes.map(b => b[0])) - pl, Math.min(...boxes.map(b => b[1])) - pt,
+                                     Math.max(...boxes.map(b => b[2])) + pr, Math.max(...boxes.map(b => b[3])) + pb] : null;
           rects.set(id, r);
           return r;
         };
@@ -1312,12 +1411,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           const cg = svg("g", { class: "cluster block " + b.kind }, clusterLayer);
           svg("rect", { x: r[0], y: r[1], width: r[2] - r[0], height: r[3] - r[1], rx: 12 }, cg);
           svg("text", { x: r[0] + 12, y: r[1] + 17 }, cg).textContent = (glyph[b.kind] || "") + b.label;
-          if (b.kind === "for" || b.kind === "while") {   // the way back: from the end of the body to its start
-            const lr0 = opts.rankdir === "LR", m = 14;
-            const d = lr0 ? `M${r[2] - m},${r[3]} C${r[2] - m},${r[3] + 22} ${r[0] + m},${r[3] + 22} ${r[0] + m},${r[3]}`
-                          : `M${r[2]},${r[3] - m} C${r[2] + 22},${r[3] - m} ${r[2] + 22},${r[1] + HEAD + m} ${r[2]},${r[1] + HEAD + m}`;
-            svg("path", { class: "loopback", d, fill: "none", "marker-end": "url(#spulse-arrow)" }, cg);
-          }
+          if (b.kind === "for" || b.kind === "while") backs.push({ cg, b, r });   // drawn once the ports of the links are known
           svg("title", {}, cg).textContent = ({ for: "Counted loop: the body runs for each iteration (Switcher and Iterator hidden)",
             while: "Loop with a condition (Switcher hidden)", if: "Condition: one branch runs per frame (Switcher hidden)",
             switch: "Switch: one branch runs per frame (Switcher hidden)", path: "Branch" })[b.kind] || b.kind;
@@ -1338,12 +1432,12 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       }
       const anchors = {}, portsOf = {};
       for (const [key, ports] of Object.entries(targetsOf)) {
-        const p = g.node(key), span = lr ? NODE_H : NODE_W;
+        const p = g.node(key), dm = dims.get(key), span = lr ? dm.h : dm.w;
         const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
         const order = [...ports.entries()].sort((a, b) => mean(a[1]) - mean(b[1]));
         portsOf[key] = order.map(([k], i) => {
           const off = span * ((i + 1) / (order.length + 1) - 0.5);
-          const pt = lr ? { x: p.x + NODE_W / 2, y: p.y + off } : { x: p.x + off, y: p.y + NODE_H / 2 };
+          const pt = lr ? { x: p.x + dm.w / 2, y: p.y + off } : { x: p.x + off, y: p.y + dm.h / 2 };
           anchors[key + "|" + k] = pt;
           return pt;
         });
@@ -1354,6 +1448,13 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         const a = anchors[e.source + "|" + outKey(e)];
         // leave the port perpendicular to the box before following dagre's route
         if (a) pts = [a, lr ? { x: a.x + 14, y: a.y } : { x: a.x, y: a.y + 14 }, ...pts.slice(1)];
+        // dagre ends the link on the bigger box of the task (see `room`): bring it back to the card
+        const tp = g.node(e.target), last = pts[pts.length - 1];
+        const td = dims.get(e.target);
+        if (tp.width > td.w || tp.height > td.h) {
+          pts = pts.slice(0, -1).concat(lr ? { x: tp.x - td.w / 2, y: Math.max(tp.y - td.h / 2 + 8, Math.min(tp.y + td.h / 2 - 8, last.y)) }
+                                           : { x: Math.max(tp.x - td.w / 2 + 8, Math.min(tp.x + td.w / 2 - 8, last.x)), y: tp.y - td.h / 2 });
+        }
         let d = `M${pts[0].x},${pts[0].y}`;
         for (let i = 1; i < pts.length - 1; i++) {
           const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
@@ -1364,27 +1465,75 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         const eg = svg("g", { class: "edge" + (ctrl ? " ctrl" : "") }, edgeLayer);
         // bundled links get thicker with the number of socket pairs they carry
         eg.style.setProperty("--w", (1.4 + Math.min(4, Math.log2(e.sockets.length))).toFixed(2));
-        const path = svg("path", { class: "line", d, "marker-end": "url(#spulse-arrow)" }, eg);
+        // color by the type of the data (a bundle of several types keeps the neutral color)
+        let color = null;
+        if (showTypes && !ctrl) {
+          const types = new Set(e.sockets.map(([a, , src]) => ((graph.byId[src] || { sockets: [] }).sockets.find(x => x.name === a) || {}).dtype));
+          if (types.size === 1) color = dtypeColor([...types][0]);
+        }
+        if (color) eg.style.setProperty("--ec", color);
+        const arrow = arrowOf(color);
+        const path = svg("path", { class: "line", d, "marker-end": arrow }, eg);
         svg("path", { class: "hit", d }, eg);  // wider invisible stroke, easier to hover
         eg.addEventListener("pointerenter", evt => showEdgeTip(e, evt));
         eg.addEventListener("pointermove", moveTip);
         eg.addEventListener("pointerleave", () => { tip.style.display = "none"; });
         const mid = pts[Math.floor(pts.length / 2)];
-        const lt = svg("text", { x: mid.x + 4, y: mid.y - 4 }, eg);
+        const lt = svg("text", { x: mid.x, y: mid.y - 4, "text-anchor": "middle" }, eg);
+        // the outputs of an if / switch: the name of the case written beside the start of the link
+        const srcNode = vm.nodes.find(n => n.key === e.source);
+        const caseOf = cases && srcNode && srcNode.members.length === 1 && cases[srcNode.members[0]];
+        const caseName = caseOf && [...new Set(e.sockets.map(([a]) => caseOf[a]).filter(Boolean))].join(", ");
+        if (caseName) {
+          const c0 = pts[0], c1 = pts[Math.min(1, pts.length - 1)];
+          const ct = svg("text", { class: "casetag", x: c0.x + (lr ? 6 : 5), y: c0.y + (lr ? -4 : 13),
+            "text-anchor": lr ? "start" : "start" }, eg);
+          ct.textContent = caseName;
+        }
         const srcs = compactNames([...new Set(e.sockets.map(([a]) => a))]);
         const dsts = compactNames([...new Set(e.sockets.map(([, b]) => b))]);
         lt.textContent = `${srcs.join(", ")} → ${dsts.join(", ")}`;
-        edges.push({ g: eg, path, data: e });
+        edges.push({ g: eg, path, data: e, label: lt, base: lt.textContent, mid, arrow });
       }
 
       for (const n of vm.nodes) {
         const t = n.task, many = n.members.length > 1;
         const p = g.node(n.key);
-        const ng = svg("g", { class: "node" + (many ? " group" : ""), transform: `translate(${p.x - NODE_W / 2},${p.y - NODE_H / 2})` }, nodeLayer);
-        if (many) {
+        const gl = glyphOf(n), dm = dims.get(n.key);
+        const ng = svg("g", { class: "node" + (many ? " group" : "") + (gl ? " glyph " + gl + (gl === "tag" ? " " + noteOf(n).kind : "") : ""), transform: `translate(${p.x - dm.w / 2},${p.y - dm.h / 2})` }, nodeLayer);
+        let dur, heatBar, barW = BAR_W;
+        if (gl) {
+          // demultiplexer: narrow on the side of its input, wide on the side of its outputs; the multiplexer is its mirror image
+          const w = dm.w, h = dm.h, a = gl === "demux", k = 0.3;
+          if (gl === "tag") {
+            const note = noteOf(n);
+            svg("rect", { class: "card", width: w, height: h, rx: note.kind === "slice" ? 5 : h / 2 }, ng);
+            svg("text", { class: "tagtxt", x: w / 2, y: h / 2 + 4, "text-anchor": "middle" }, ng).textContent = truncate(note.text, 26);
+            svg("title", {}, ng).textContent = note.text;
+          } else if (gl === "op") {
+            const sym = opOf(n);
+            svg("circle", { class: "card", cx: w / 2, cy: h / 2, r: w / 2 }, ng);
+            svg("text", { class: "opsym" + (sym.length > 2 ? " small" : ""), x: w / 2, y: h / 2 + (sym.length > 2 ? 4 : 6), "text-anchor": "middle" }, ng).textContent = sym;
+          } else {
+          const pts = gl === "decision" ? [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]]   // the test of a while: a diamond
+                    : lr ? (a ? [[0, h * k], [w, 0], [w, h], [0, h * (1 - k)]] : [[0, 0], [w, h * k], [w, h * (1 - k)], [0, h]])
+                         : (a ? [[w * k, 0], [w * (1 - k), 0], [w, h], [0, h]] : [[0, 0], [w, 0], [w * (1 - k), h], [w * k, h]]);
+          svg("polygon", { class: "card", points: pts.map(q => q.join(",")).join(" "), "stroke-linejoin": "round" }, ng);
+          if (gl === "decision") svg("text", { x: dm.w / 2, y: dm.h / 2 + 4, "text-anchor": "middle", class: "dec" }, ng).textContent = "?";
+          }
+          // the duration is not written (no room), but the heat bar goes under the block, like the card of a task
+          dur = svg("text", {}, svg("g", {}));
+          barW = Math.max(w * 0.8, 24);
+          svg("rect", { class: "track", x: (w - barW) / 2, y: h + 3, width: barW, height: 4, rx: 2 }, ng);
+          heatBar = svg("rect", { class: "heat", x: (w - barW) / 2, y: h + 3, width: 0, height: 4, rx: 2 }, ng);
+          for (const pt of portsOf[n.key] || [])
+            svg("circle", { class: "port", cx: pt.x - p.x + dm.w / 2, cy: pt.y - p.y + dm.h / 2, r: 3 }, ng);
+        }
+        if (!gl && many) {
           svg("rect", { class: "stack", x: 8, y: 8, width: NODE_W, height: NODE_H, rx: 10 }, ng);
           svg("rect", { class: "stack", x: 4, y: 4, width: NODE_W, height: NODE_H, rx: 10 }, ng);
         }
+        if (!gl) {
         svg("rect", { class: "card", width: NODE_W, height: NODE_H, rx: 10 }, ng);
         svg("rect", { x: 0, y: 8, width: 4, height: NODE_H - 16, rx: 2, fill: categoryColor(t.module_class) }, ng);
         const title = svg("text", { class: "title", x: 14, y: 20 }, ng);
@@ -1397,11 +1546,12 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         } else {
           sub.textContent = `${t.name} · #${t.id}`;
         }
-        const dur = svg("text", { class: "dur mono", x: NODE_W - 10, y: NODE_H - 10 }, ng);
+        dur = svg("text", { class: "dur mono", x: NODE_W - 10, y: NODE_H - 10 }, ng);
         svg("rect", { class: "track", x: 14, y: NODE_H - 16, width: BAR_W, height: 5, rx: 2.5 }, ng);
-        const heatBar = svg("rect", { class: "heat", x: 14, y: NODE_H - 16, width: 0, height: 5, rx: 2.5 }, ng);
+        heatBar = svg("rect", { class: "heat", x: 14, y: NODE_H - 16, width: 0, height: 5, rx: 2.5 }, ng);
         for (const pt of portsOf[n.key] || [])
           svg("circle", { class: "port", cx: pt.x - p.x + NODE_W / 2, cy: pt.y - p.y + NODE_H / 2, r: 3 }, ng);
+        }
         ng.addEventListener("pointerenter", evt => { if (selected == null) highlight(n.key); showTip(n, evt); });
         ng.addEventListener("pointermove", moveTip);
         ng.addEventListener("pointerleave", () => { tip.style.display = "none"; if (selected == null) highlight(null); });
@@ -1421,9 +1571,29 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           tip.style.display = "none"; selected = null;
           draw();
         });
-        nodes[n.key] = { g: ng, dur, heatBar, data: n };
+        nodes[n.key] = { g: ng, dur, heatBar, barW, data: n };
       }
-      /* probes: begin */drawProbes(g, anchors, lr, blockRects, blockById, nodeLayer);/* probes: end */
+      // The way back of the loops: from the end of the body to its start.
+      for (const { cg, b, r } of backs) {
+        const m = 14;   // the fallback arc runs in the margin the loop keeps for it, inside its border
+            // From the socket that ends the body to the one that starts it (b.back, see spulse/structures.py); when they are not
+            // both drawn, a plain arc under the whole body.
+            const keyOfTask = id => (vm.nodes.find(q => q.members.includes(id)) || {}).key;
+            const fromKey = b.back && keyOfTask(b.back.from[0]), toKey = b.back && keyOfTask(b.back.to[0]);
+            let d;
+            if (fromKey != null && toKey != null) {
+              const pa = g.node(fromKey), pb = g.node(toKey), da = dims.get(fromKey), db = dims.get(toKey);
+              // leaves from the output port of its socket when the graph has one, else from the middle of the output side
+              const port = Object.entries(anchors).find(([k]) => k.startsWith(fromKey + "|") && k.slice(fromKey.length + 1).split(",").includes(b.back.from[1]));
+              const a = port ? port[1] : (lrLayout ? { x: pa.x + da.w / 2, y: pa.y } : { x: pa.x, y: pa.y + da.h / 2 });
+              const z = lrLayout ? { x: pb.x - db.w / 2, y: pb.y } : { x: pb.x, y: pb.y - db.h / 2 };
+              d = lrLayout ? `M${a.x},${a.y} C${a.x + 26},${r[3] - 6} ${z.x - 26},${r[3] - 6} ${z.x},${z.y}`
+                           : `M${a.x},${a.y} C${r[2] - 6},${a.y + 26} ${r[2] - 6},${z.y - 26} ${z.x},${z.y}`;
+            } else d = lrLayout ? `M${r[2] - m},${r[3] - ARC} C${r[2] - m},${r[3] - 4} ${r[0] + m},${r[3] - 4} ${r[0] + m},${r[3] - ARC}`
+                               : `M${r[2] - ARC},${r[3] - m} C${r[2] - 4},${r[3] - m} ${r[2] - 4},${r[1] + HEAD + m} ${r[2] - ARC},${r[1] + HEAD + m}`;
+            svg("path", { class: "loopback", d, fill: "none", "marker-end": "url(#spulse-arrow)" }, cg);
+      }
+      /* probes: begin */drawProbes(g, anchors, lr, blockRects, blockById, nodeLayer, dims);/* probes: end */
       /* debug: begin */updateDebug();/* debug: end */
       if (selected != null && nodes[selected]) { const s0 = selected; selected = null; select(s0); }
       applySearch();
@@ -1456,7 +1626,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       });
       return g0;
     }
-    function drawProbes(g, anchors, lr, blockRects, blockById, nodeLayer) {
+    function drawProbes(g, anchors, lr, blockRects, blockById, nodeLayer, dims) {
       if (!opts.onProbe) return;
       const WIRE = 12, SPREAD = 16;
       const perNode = new Map();
@@ -1466,13 +1636,13 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         if (n) perNode.set(n.key, [...(perNode.get(n.key) || []), pr]);
       }
       for (const [key, list] of perNode) {
-        const p = g.node(key), left = p.x - NODE_W / 2, top = p.y - NODE_H / 2;
+        const p = g.node(key), dm = dims.get(key) || { w: NODE_W, h: NODE_H }, left = p.x - dm.w / 2, top = p.y - dm.h / 2;
         // port of the observed socket: a link may carry several sockets, so look for the name among them
         const port = pr => {
           for (const [k, pt] of Object.entries(anchors)) {
             if (k.startsWith(key + "|") && k.slice(key.length + 1).split(",").includes(pr.socket)) return pt;
           }
-          return lr ? { x: p.x + NODE_W / 2, y: p.y } : { x: p.x, y: p.y + NODE_H / 2 };
+          return lr ? { x: p.x + dm.w / 2, y: p.y } : { x: p.x, y: p.y + dm.h / 2 };
         };
         const used = new Map();  // port position -> probes already hooked there
         list.forEach(pr => {
@@ -1505,12 +1675,39 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
 
 /* debug: begin */
     /*
+     * With "Sockets" on, a link also says what it carries: the first values of its output socket, as the debug state last
+     * read them (at the pause or the last step; the page cannot read a socket while the sequence runs).
+     */
+    const HEAD = 4;
+    const fmtValue = v => v == null ? "nan" : Number.isInteger(v) ? String(v) : String(+v.toPrecision(3));
+    function showValues(d) {
+      const ws = new Map(((d && d.workspace) || []).filter(w => w.head).map(w => [w.task + "|" + w.name, w]));
+      for (const ed of edges) {
+        if (!ed.label) continue;
+        const seen = new Set(), parts = [];
+        for (const [a, , s] of ed.data.sockets) {
+          const w = ws.get(s + "|" + a);
+          if (!w || seen.has(s + "|" + a)) continue;
+          seen.add(s + "|" + a);
+          parts.push(`${a.replace(/\d+$/, "")} = [${w.head.slice(0, HEAD).map(fmtValue).join(", ")}${w.elmts > HEAD ? ", …" : ""}]`);
+        }
+        // the names on a first line, the values under them (one line per output socket, two at most)
+        ed.label.textContent = "";
+        ed.label.setAttribute("y", ed.mid.y - 4 - 11 * Math.min(parts.length, 2));
+        svg("tspan", { x: ed.mid.x }, ed.label).textContent = ed.base;
+        parts.slice(0, 2).forEach(t => { svg("tspan", { x: ed.mid.x, dy: 11 }, ed.label).textContent = t; });
+        if (parts.length > 2) svg("tspan", { x: ed.mid.x, dy: 11 }, ed.label).textContent = `(+${parts.length - 2} more)`;
+      }
+    }
+
+    /*
      * Step-by-step mode (opts.debug() returns the position {paused, last, next}): the task that ran last is outlined, the one
      * that runs next is dashed. A tap is not a box of the graph, its mark goes to the task it observes.
      */
     function updateDebug() {
       if (!vm || !opts.debug) return;
       const d = opts.debug();
+      showValues(d);
       for (const key in nodes) {
         const g0 = nodes[key].g;
         g0.classList.remove("dbg-next", "dbg-last", "dbg-hit");
@@ -1595,9 +1792,10 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         // the bar of a radio shows how full its FIFO is, its share of time being computed apart
         const fifo = parts[st.part] && parts[st.part].fifo;
         const r = fifo ? (fifo.capacity ? fifo.level / fifo.capacity : 0) : st.share / maxShare[st.part];
-        d.heatBar.setAttribute("width", (BAR_W * r).toFixed(1));
+        d.heatBar.setAttribute("width", (d.barW * r).toFixed(1));
         d.heatBar.setAttribute("fill", heat(r));
         d.g.style.setProperty("--heat", active ? heat(r) : "");
+        d.g.classList.toggle("heated", active);
       }
     }
 
@@ -1617,7 +1815,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
 /* probes: end */
       // Control flow (g.structures, see spulse/structures.py): the Switcher and Iterator tasks give way to blocks.
       const st = g.structures;
-      blocks = null;
+      blocks = null; glyphs = null; cases = null;
       if (st) postJSON(opts.server + "/api/controls", { name: "structures", value: showStruct ? 1 : 0 }).catch(() => {});  // the step by step follows what is drawn
       if (st && showStruct) {
         const gone = new Set(st.hidden);
@@ -1629,6 +1827,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
             .concat(st.edges.filter(e => live.has(e.source) && live.has(e.target))),
         });
         blocks = st.blocks;
+        glyphs = st.glyphs || {}; cases = st.cases || {};   // Switcher tasks drawn as a demultiplexer / multiplexer
       }
       graph.byId = Object.fromEntries(graph.tasks.map(t => [t.id, t]));
       groups = findRepeatedGroups(graph);

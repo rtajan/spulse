@@ -17,6 +17,7 @@ User documentation, fed at each step of the project. For the architecture and th
 | [HTTP API](api-http.md) | server endpoints |
 | [Embed the views](integration.md) | `SPUlse.mountGraph` / `mountTop` in another page |
 | [Remote access](remote-access.md) | a single port for pages and WebSocket, SSH tunnel |
-| [The `spulse` command](command.md) | `spulse demo`, `spulse check` |
+| [The `spulse` command](command.md) | `spulse demo`, `spulse run`, `spulse check` |
+| [VS Code](vscode.md) | debug a sequence from the editor: breakpoints on tasks, sockets as variables, a Python debug console |
 
 Status: phase 2, step 4, and [smooth usage](../progress/smooth-usage.md): `SPUlse` (sequence, page and loop in a few lines), page generated without a layout, saving from the page, hot reload, keyboard stepping, probes everywhere (`probes="all"`) and pinning. The rendering engine reads a layout and displays widgets on `/`; the built-in widgets are `graph`, `top`, the controls (`slider`, `field`, `toggle`, `select`, `button`), the quantities (`kpi`, `gauge`), the sequence control (`sequence-control`), the signal widgets (`iq-time`, `constellation`, `periodogram`, `waterfall`, `socket-table`) and `source-view`. The Monitor publishes its data as typed sources, served over WebSocket.

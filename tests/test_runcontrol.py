@@ -79,3 +79,28 @@ def test_stop_from_the_script_syncs_the_pages():
     run = RunControl(sync=told.append)
     run.stop()
     assert told == [STOPPED] and run.state_name == "stopped"
+
+
+def test_a_restartable_stop_releases_the_loop_which_waits_to_be_started_again():
+    restarts = []
+    run = RunControl(restart=lambda: restarts.append(1))
+    run.set_state(STOPPED)
+    assert run.gate() is False
+    t, out = in_thread(run.wait_restart)
+    time.sleep(0.1)
+    assert t.is_alive() and not restarts          # blocked while stopped
+    run.set_state(RUNNING)
+    t.join(2)
+    assert out["result"] is True and restarts == [1] and run.gate() is True
+
+
+def test_close_makes_the_stop_final_again():
+    run = RunControl(restart=lambda: None)
+    run.set_state(STOPPED)
+    t, out = in_thread(run.wait_restart)
+    time.sleep(0.05)
+    run.close()
+    t.join(2)
+    assert out["result"] is False
+    with pytest.raises(ValueError):
+        run.set_state(RUNNING)

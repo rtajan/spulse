@@ -1,5 +1,6 @@
 """The ``spulse`` command (also ``python -m spulse``).
 
+    spulse run SCRIPT [--port 8050] [ARGS...]
     spulse demo [--port 8050] [--probes] [--layout FILE] [--no-browser]
     spulse check LAYOUT.json [...]
     spulse --version
@@ -58,6 +59,29 @@ def _version():
         return "dev"
 
 
+def run_script(script, argv=(), port=None):
+    """Run ``script`` as ``__main__`` in this process, as ``python script.py ARGV`` would, for an editor: no browser, the port
+    given by ``--port`` (through ``SPULSE_PORT``, which ``SPUlse`` reads), and the session file written (spulse/session.py)."""
+    import os
+    import runpy
+    path = Path(script)
+    if not path.is_file():
+        print(f"spulse run: no such script: {script}", file=sys.stderr)
+        return 2
+    os.environ.setdefault("SPULSE_NO_BROWSER", "1")
+    if port is not None:
+        os.environ["SPULSE_PORT"] = str(port)
+    sys.argv = [str(path), *argv]
+    sys.path.insert(0, str(path.resolve().parent))   # like python script.py: the script's folder first
+    try:
+        runpy.run_path(str(path), run_name="__main__")
+    except KeyboardInterrupt:
+        return 130
+    except SystemExit as e:
+        return e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="spulse", description="Observe and drive StreamPU sequences from the browser.")
     p.add_argument("--version", action="version", version=f"spulse {_version()}")
@@ -69,6 +93,11 @@ def main(argv=None):
     d.add_argument("--probes", action="store_true", help="a probe on every socket, observable with a click in the graph")
     d.add_argument("--layout", help="layout file (default: spulse-demo.layout.json in this folder, generated page)")
     d.add_argument("--no-browser", action="store_true", help="do not open the page")
+
+    r = sub.add_parser("run", help="run a script that uses SPUlse, without opening a browser (what an editor launches)")
+    r.add_argument("script")
+    r.add_argument("--port", type=int, help="HTTP port (default: the one of the settings; 0: any free port)")
+    r.add_argument("args", nargs=argparse.REMAINDER, help="arguments of the script")
 
     c = sub.add_parser("check", help="check layout files (structure, grid, ids, widget types)")
     c.add_argument("layouts", nargs="+", metavar="LAYOUT")
@@ -85,6 +114,8 @@ def main(argv=None):
         run(port=args.port, host=args.host, layout=args.layout, probes=args.probes,
             browser=False if args.no_browser else None)
         return 0
+    if args.command == "run":
+        return run_script(args.script, args.args, args.port)
     if args.command == "check":
         known, bad = builtin_widgets(), 0
         for path in args.layouts:

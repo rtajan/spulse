@@ -100,7 +100,7 @@ def test_spulse_takes_the_launch_settings_and_an_argument_wins(files):
     assert (p.n_threads, p.probes, p._paused) == (3, "all", True)
     p = spulse.SPUlse(n_threads=1, probes=None, paused=False, ws_port=False)
     assert (p.n_threads, p._paused) == (1, False)
-    assert spulse.SPUlse(FakeSequence(), ws_port=False).probes is None   # a built sequence cannot have probes added
+    assert spulse.SPUlse(FakeSequence(), ws_port=False).probes == "all"   # the settings ask for them, a built sequence too
 
 
 def test_the_api_shows_the_settings_and_writes_the_project_file(files):
@@ -145,3 +145,10 @@ def test_the_project_file_is_next_to_the_script_that_runs(monkeypatch, tmp_path)
     assert settings.project_path() == tmp_path / "analysed" / ".spulse" / "settings.json"
     monkeypatch.setattr(settings, "script_dir", lambda: None)          # an interactive session: the current directory
     assert settings.project_path() == Path.cwd() / ".spulse" / "settings.json"
+
+
+@pytest.mark.parametrize("name", ["settings.schema.json", "layout.schema.json"])
+def test_the_schemas_shipped_in_the_vscode_extension_are_the_packages(name):
+    root = Path(__file__).resolve().parent.parent
+    assert (root / "vscode" / "schemas" / name).read_text() == (root / "spulse" / "schemas" / name).read_text(), \
+        f"copy spulse/schemas/{name} to vscode/schemas/"

@@ -275,6 +275,19 @@ def test_workspace_lists_every_socket_with_min_and_max_of_the_outputs():
     assert states[-1]["workspace"][2]["max"] == 8.0
 
 
+def test_workspace_gives_the_first_values_of_each_output_for_the_links_of_the_graph():
+    tasks, seq, st, states, _ = make()
+    tasks[1].sockets[0].direction = "IN"
+    st.step_task(seq)
+    st.publish(True)
+    ws = states[-1]["workspace"]
+    assert ws[0]["head"] == [1, 2, 3, 4] and ws[2]["head"] == [7, 8]       # at most 4 values (the size says if there are more)
+    assert ws[1]["head"] is None                                           # an input: the output it points to has them
+    tasks[0].sockets[0].data[:] = [np.nan, 0.123456, 2, 3]
+    st.publish(True)
+    assert states[-1]["workspace"][0]["head"] == [None, 0.1235, 2, 3]      # not finite: None; floats keep 4 digits
+
+
 # --- breakpoints ----------------------------------------------------------------------------------
 
 def test_breakpoint_on_a_task_stops_the_batch_right_after_it():
@@ -523,3 +536,63 @@ def test_with_the_blocks_off_every_task_is_a_step():
     st.show_structures = False                                             # the graph shows the plain view
     st.step_task(seq); st.step_task(seq)
     assert seq.log == ["src", "select"] and st.state(True)["last"] == 1
+
+
+# --- the debug console ---------------------------------------------------------------------------
+
+def test_console_reads_the_sockets_of_the_inspected_task_on_the_loop_thread():
+    tasks, seq, st, states, shots, run, loop = setup_loop()
+    try:
+        run.set_state(PAUSED)
+        time.sleep(0.05)
+        run.request_step(STEP_TASK)
+        assert wait_for(lambda: states[-1]["last"] is not None and states[-1]["paused"])
+        out = run.evaluate("x.tolist()")
+        assert out["error"] is None and out["type"] == "list"
+        assert out["result"] in ("[1.0, 2.0, 3.0, 4.0]", "[7.0, 8.0]", "[]")      # the output of the task that ran last
+        assert run.evaluate("float(sock('A', 'out').sum())")["result"] == "10.0"
+        assert run.evaluate("sock(1, 0).tolist()")["result"] == "[5.0, 6.0]"
+        assert "no socket" in run.evaluate("sock('B', 'nope')")["error"]
+    finally:
+        loop.end()
+
+
+def test_console_keeps_what_is_assigned_and_reports_errors():
+    tasks, seq, st, states, shots, run, loop = setup_loop()
+    try:
+        run.set_state(PAUSED)
+        time.sleep(0.05)
+        assert run.evaluate("a = sock('A', 0) * 2")["error"] is None
+        assert run.evaluate("a.max()")["result"] == "8.0"
+        assert run.evaluate("1 +")["error"].startswith("SyntaxError")
+        assert run.evaluate("1 / 0")["error"].startswith("ZeroDivisionError")
+        assert run.evaluate("")["result"] == ""
+        assert len(run.evaluate("np.arange(100000)")["result"]) < 8100            # a result stays bounded
+    finally:
+        loop.end()
+
+
+def test_console_refuses_when_nobody_can_answer():
+    run = RunControl(stepper=Stepper([], lambda s: None, lambda v, iq: None))
+    run.set_state(STOPPED)
+    with pytest.raises(ValueError, match="stopped"):
+        run.evaluate("1")
+    with pytest.raises(ValueError, match="debug mode"):
+        RunControl().evaluate("1")
+    running = RunControl(stepper=Stepper([], lambda s: None, lambda v, iq: None))
+    with pytest.raises(ValueError, match="gate"):
+        running.evaluate("1", timeout=0.1)                                       # no loop calls gate()
+
+
+def test_a_step_is_possible_when_the_sequence_starts_paused():
+    """No batch ever ran, so the loop was never seen calling exec: the first step must still be accepted."""
+    tasks, seq, st, states, shots = make()
+    run = RunControl(stepper=st, paused=True)
+    loop = Loop(run, seq, True)
+    try:
+        assert wait_for(lambda: states and states[-1]["paused"])
+        assert seq.frames == 0
+        run.request_step(STEP_TASK)
+        assert wait_for(lambda: seq.log == ["A"])
+    finally:
+        loop.end()

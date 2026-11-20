@@ -85,3 +85,12 @@ def test_dsp_against_numpy():
     r = subprocess.run([JSC, "-m", str(HERE / "js" / "dsp_test.mjs"), "--", json.dumps(cases)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "FAIL" not in r.stdout, r.stdout + r.stderr
     assert "all passed" in r.stdout
+
+
+@pytest.mark.skipif(not Path(JSC).exists(), reason="jsc (JavaScriptCore) not available")
+def test_vscode_debug_adapter():
+    """The DAP adapter of the VS Code extension (vscode/lib/adapter.js) against a fake monitor."""
+    r = subprocess.run([JSC, str(HERE.parent / "vscode" / "lib" / "adapter.js"), str(HERE / "js" / "adapter_test.js")],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "FAIL" not in r.stdout, r.stdout + r.stderr
+    assert "all passed" in r.stdout

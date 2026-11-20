@@ -105,7 +105,9 @@ def find_structures(graph, tasks):
         for k in range(n_paths):
             seeds = [b for b, _ in edges.consumers(c, f"out_data{k}")]
             fwd[k] = _reach(seeds, edges.succ, {c})  # may contain s: the path comes back to the select
-        loop = c in _reach(edges.succ(s), edges.succ, {s}) and s in _reach(edges.succ(c), edges.succ, {c})
+        # A loop selects before it commutes (the ids follow the execution order); an `if` commutes first. The order tells
+        # them apart where a cycle cannot: an `if` inside a loop is on a cycle too.
+        loop = s < c and c in _reach(edges.succ(s), edges.succ, {s}) and s in _reach(edges.succ(c), edges.succ, {c})
         ends = {j: [a for a, _ in edges.producers(s, f"in_data{j}")] for j in range(n_paths)}
 
         def inside(k, srcs):  # tasks of the path k that lead to the given producers of the select
@@ -113,12 +115,17 @@ def find_structures(graph, tasks):
             return {t for t in fwd[k] & back if t not in (s, c)}
 
         if loop:
-            body = [k for k in range(n_paths) if s in fwd[k]]
-            if len(body) != 1 or n_paths != 2:
+            if n_paths != 2:
                 continue
-            k = body[0]
-            back_in = next((j for j, srcs in ends.items() if srcs and all(a in fwd[k] or a == c for a in srcs)), None)
-            if back_in is None:
+            # The body is the path that leads back to the select. In a loop nested in another one the exit path leads
+            # back to it as well (through the outer loop): StreamPU's convention, body on path 0, settles it.
+            k = back_in = None
+            for kk in range(n_paths):
+                bi = next((j for j, srcs in ends.items() if srcs and all(a in fwd[kk] or a == c for a in srcs)), None)
+                if s in fwd[kk] and bi is not None:
+                    k, back_in = kk, bi
+                    break
+            if k is None:
                 continue
             members = inside(k, [a for a in ends[back_in] if a != c])
             ctrl = [a for a, _ in edges.producers(c, "in_ctrl")]
@@ -129,17 +136,45 @@ def find_structures(graph, tasks):
             if iterator is not None:
                 kind, label = "for", f"for ×{getattr(modules[iterator], 'limit', '?')}"
                 extra = {t for t, m in modules.items() if m is modules[iterator]}
-            found.append({"kind": kind, "label": label, "s": s, "c": c, "members": members, "hidden": {s, c} | extra,
-                          "body": k, "back_in": back_in, "paths": []})
+            hidden = {s, c} | extra
+            if kind == "while":
+                # The test of a `while` is shown: its `commute` stays, as a decision, with the tasks that compute the condition
+                # (from the loop value, before the decision), inside the block; only the `select` that closes the loop is hidden.
+                back = _reach([a for a in ctrl], edges.pred, {s, c})
+                cond = back & _reach(edges.succ(s), edges.succ, {c})
+                for t in [t for t in back if by_id[t]["module_class"] == "Iterator"]:   # `max_iter`: its counter belongs to the test
+                    cond |= {u for u, m in modules.items() if m is modules[t]}
+                members = members | cond | {c}
+                hidden = {s}
+            # The way back, drawn from the socket that ends the body to the socket that starts it
+            ends_ = [(a, o) for a, o in edges.producers(s, f"in_data{back_in}") if a != c]
+            # a `for` goes back to the start of its body; a `while` goes back to where the loop value enters the test
+            # (the condition is computed from it before the decision), i.e. to the first consumer of the `select`
+            starts_ = [(b, i) for b, i in edges.consumers(c, f"out_data{k}") if b != s]
+            if kind == "while":
+                starts_ = sorted(edges.consumers(s, "out_data")) or starts_
+            back = {"from": list(ends_[0]), "to": list(starts_[0])} if ends_ and starts_ else None
+            found.append({"kind": kind, "label": label, "s": s, "c": c, "members": members, "hidden": hidden,
+                          "body": k, "back_in": back_in, "paths": [], "back": back})
         else:
             if n_paths < 2 or s not in _reach(edges.succ(c), edges.succ, {c}):
                 continue
             paths = [(k, inside(k, [a for a in ends[k] if a != c])) for k in range(n_paths)]
             members = set().union(*(p for _, p in paths))
+            # The `Switcher` tasks stay visible: `commute` is drawn as a demultiplexer (one way in, one way out per branch)
+            # and `select` as a multiplexer, inside the block, around the branches.
             found.append({"kind": "if" if n_paths == 2 else "switch", "label": "if" if n_paths == 2 else "switch",
-                          "s": s, "c": c, "members": members, "hidden": {s, c}, "paths": paths})
+                          "s": s, "c": c, "members": members | {s, c}, "hidden": set(), "pair": {s, c}, "paths": paths})
     if not found:
         return None
+
+    hidden_all = set().union(*(st["hidden"] for st in found))
+    # A structure inside another one belongs to its body, with the tasks that only it needs (the `Iterator` of a `for`
+    # is fed by nothing, so following the data does not reach it).
+    for st in found:
+        for other in found:
+            if other is not st and other["hidden"] & st["members"]:
+                st["members"] |= other["hidden"]
 
     # The tap of a socket of the body belongs to the block (taps only: another sink fed from the body stays outside).
     tap_modules = [t.module for t in created_taps()]
@@ -151,15 +186,44 @@ def find_structures(graph, tasks):
                     and all(p in st["members"] for p in preds):
                 st["members"].add(t)
 
+    # A constant (a task that reads an array: no input) used only inside a block is part of it, and of the branch that uses
+    # it: otherwise the drawing puts it next to its consumer, across the border of the block.
+    constants = [t for t in by_id if by_id[t]["module_class"] == "Array" and edges.succ(t) and t not in hidden_all]
+    for st in found:
+        for t in constants:
+            users = set(edges.succ(t))
+            if users <= st["members"] | st["hidden"] and t not in st["members"]:
+                st["members"].add(t)
+        st["paths"] = [(k, tasks_k | {t for t in constants if set(edges.succ(t)) <= tasks_k}) for k, tasks_k in st["paths"]]
+
+    # An `elif` is an `if` whose else path holds only another `if` (and the relayers that carry the value to it): it stays
+    # a block of its own inside the `else` of the first, with its own demultiplexer and multiplexer, and is labelled `elif`.
+    chained, relays = set(), set()
+    for st in found:
+        if st["kind"] == "if" and len(st["paths"]) == 2:
+            rest = st["paths"][1][1]
+            for other in found:
+                if other is not st and other["kind"] == "if" and other["pair"] <= rest:
+                    left = rest - other["members"] - other["hidden"]
+                    if all(by_id[t]["module_class"] == "Relayer" for t in left):
+                        other["label"] = "elif"
+    for st in found:
+        if st["kind"] == "if":
+            st["branches"] = [("then", st["paths"][0][1]), ("else", st["paths"][1][1])]
+        elif st["kind"] == "switch":   # StreamPU's Switch always ends with the Default path
+            last = len(st["paths"]) - 1
+            st["branches"] = [("default" if k == last else f"case {k}", t) for k, t in st["paths"]]
+    every = found
+
     # Blocks: the structures, and the branches of the ifs, nested by containment of their tasks.
     blocks = []
     for st in found:
         st["block"] = len(blocks)
         blocks.append({"id": len(blocks), "kind": st["kind"], "label": st["label"],
-                       "all": set(st["members"]) | st["hidden"], "hidden": st["hidden"]})
-        for k, tasks_k in st["paths"]:
+                       "all": set(st["members"]) | st["hidden"], "hidden": st["hidden"] | (relays & st["members"]),
+                       "back": st.get("back")})
+        for label, tasks_k in st.get("branches", []):
             if tasks_k:
-                label = ("then", "else")[k] if len(st["paths"]) == 2 else f"case {k}"
                 blocks.append({"id": len(blocks), "kind": "path", "label": label, "all": set(tasks_k),
                                "hidden": set(), "owner": st["block"]})
     def encloses(o, b):  # o is a bigger block that holds b (a path holds the structure that fills it exactly)
@@ -171,18 +235,22 @@ def find_structures(graph, tasks):
         else:
             enclosing = sorted((o for o in blocks if o is not b and encloses(o, b)), key=lambda o: len(o["all"]))
             b["parent"] = enclosing[0]["id"] if enclosing else None
-    hidden = set().union(*(st["hidden"] for st in found))
+    hidden = set().union(*(st["hidden"] for st in every)) | relays
     out_blocks = []
     for b in blocks:
         inner = set().union(*(o["all"] for o in blocks if o["parent"] == b["id"]), set())
         out_blocks.append({"id": b["id"], "kind": b["kind"], "label": b["label"], "parent": b["parent"],
-                           "tasks": sorted(b["all"] - inner - hidden)})
+                           "tasks": sorted(b["all"] - inner - hidden), **({"back": b["back"]} if b.get("back") else {})})
 
     # Links: innermost structure first, on a working copy of the edges.
     added = set()
-    for st in sorted(found, key=lambda st: len(st["members"])):
+    for st in sorted(every, key=lambda st: len(st["members"])):
         s, c = st["s"], st["c"]
-        if st["kind"] in ("for", "while"):
+        if st["kind"] == "while":
+            # the loop value reaches the decision (and the condition) from where the loop starts
+            init = [j for j in range(2) if j != st["back_in"]][0]
+            edges.connect(edges.producers(s, f"in_data{init}"), edges.consumers(s, "out_data"), added)
+        elif st["kind"] == "for":
             init = [j for j in range(2) if j != st["back_in"]][0]
             entry = edges.consumers(c, f"out_data{st['body']}")
             exit_ = edges.consumers(c, f"out_data{1 - st['body']}")
@@ -194,18 +262,24 @@ def find_structures(graph, tasks):
                 edges.connect([(a, o) for a, o in back if a != c], exit_, added)
             else:
                 edges.connect(start, exit_, added)
-        else:
-            source = edges.producers(c, "in_data")
-            after = edges.consumers(s, "out_data")
-            for k, _ in st["paths"]:
-                entry = edges.consumers(c, f"out_data{k}")
-                if any(b == s for b, _ in entry):
-                    edges.connect(source, after, added)
-                    continue
-                edges.connect(source, entry, added)
-                edges.connect([(a, o) for a, o in edges.producers(s, f"in_data{k}") if a != c], after, added)
+        # an `if` / `switch` keeps its own demultiplexer and multiplexer: its links stay as they are
         edges.drop(st["hidden"])
     virtual = [{"source": a, "target": b, "sockets": [list(p) for p in edges.pairs[(a, b)]], "virtual": True}
                for (a, b) in sorted(added) if (a, b) in edges.pairs and a not in hidden and b not in hidden]
-    owners = {t: st["block"] for st in found for t in st["hidden"]}  # hidden task -> the block that stands for it
-    return {"blocks": out_blocks, "hidden": sorted(hidden), "edges": virtual, "owners": owners}
+    # hidden task -> the block that stands for it (a chained `if` belongs to the block of the chain)
+    owners = {}
+    for st in every:
+        mine = [f for f in found if st["hidden"] <= f["members"] | f["hidden"]]
+        owner = st if st in found else min(mine, key=lambda f: len(f["members"]))
+        owners.update({t: owner["block"] for t in st["hidden"]})
+    for t in relays:
+        owners[t] = min((f for f in found if t in f["members"]), key=lambda f: len(f["members"]))["block"]
+    glyphs = {}   # the Switcher tasks that stay visible, as the multiplexer pair of their block
+    cases = {}    # demultiplexer task -> {output socket: name of the case it feeds}
+    for st in found:
+        if st["kind"] in ("if", "switch"):
+            glyphs[st["c"]], glyphs[st["s"]] = "demux", "mux"
+            cases[st["c"]] = {f"out_data{k}": name for (k, _), (name, _) in zip(st["paths"], st["branches"])}
+        elif st["kind"] == "while":
+            glyphs[st["c"]] = "decision"
+    return {"blocks": out_blocks, "hidden": sorted(hidden), "edges": virtual, "owners": owners, "glyphs": glyphs, "cases": cases}

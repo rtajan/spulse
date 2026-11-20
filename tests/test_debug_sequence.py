@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import random
+import signal
 import subprocess
 import sys
 import time
@@ -153,3 +154,46 @@ def test_breakpoints_on_a_real_sequence(server):
     post(url, "sequence", 1)                                                                   # resume: it stops again
     again = until(lambda: state(url)["breakpoints"][0]["hits"] >= 2 and state(url))
     assert again["paused"] and again["hit"]["task"] == tone
+
+
+def post_json(url, path, body):
+    req = urllib.request.Request(url + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
+    try:
+        return 200, json.load(urllib.request.urlopen(req, timeout=8))
+    except urllib.error.HTTPError as e:
+        return e.code, json.load(e)
+
+
+def test_spulse_run_as_an_editor_launches_it_paused_with_a_session_file_and_a_python_console(tmp_path):
+    """What the VS Code debug adapter does: ``spulse run`` with SPULSE_PAUSED, find the session file, step, ask the console."""
+    import os
+    session = tmp_path / "session.json"
+    port = random.randint(20000, 40000)
+    env = {**os.environ, "SPULSE_SESSION_FILE": str(session), "SPULSE_PAUSED": "1", "SPULSE_NO_BROWSER": "1", "PYTHONUNBUFFERED": "1"}
+    proc = subprocess.Popen([sys.executable, "-m", "spulse", "run", str(ROOT / "examples" / "signals.py"), "--port", str(port)],
+                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        info = until(lambda: json.loads(session.read_text()) if session.exists() else None, seconds=30)
+        assert info["pid"] == proc.pid and info["protocol"] == 1
+        url = info["url"]
+        s = until(lambda: state(url)["paused"] and state(url))
+        assert s["frame"] == 0 and s["last"] is None                          # paused before the first frame: breakpoints can be set first
+
+        post(url, "debug_step", 1)                                            # the tone generator runs
+        until(lambda: state(url)["last"] == 0)
+        code, r = post_json(url, "/api/eval", {"expr": "x.size"})
+        assert code == 200 and r["result"] == "2048" and r["error"] is None
+        code, r = post_json(url, "/api/eval", {"expr": "float(abs(z).max()) > 0.9"})
+        assert r["result"] == "True"                                          # a tone of amplitude 1 in noise
+        code, r = post_json(url, "/api/eval", {"expr": "sock('generate qpsk', 'out').size"})
+        assert r["result"] == "2048"                                          # any socket, not only the inspected one
+        code, r = post_json(url, "/api/eval", {"expr": "1 +"})
+        assert code == 200 and r["error"].startswith("SyntaxError")
+        post(url, "sequence", 1)
+        until(lambda: not state(url)["paused"])
+        proc.send_signal(signal.SIGINT)                                       # how the extension stops it (Ctrl+C)
+        assert proc.wait(timeout=15) in (0, 130)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    assert not session.exists()                                               # removed at exit

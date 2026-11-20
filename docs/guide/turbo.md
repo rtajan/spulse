@@ -37,7 +37,9 @@ The graph draws loops and conditions the way the code writes them, instead of as
 
 - `↻ for ×10`: a counted loop (an `Iterator` drives the exit test); the dashed arc under the block is the way back;
 - `↻ while`: a loop whose exit depends on a condition;
-- `◇ if` with `then` / `else` branches, `◇ switch` with `case 0`, `case 1`...: one branch runs per frame.
+- `◇ if` and `◇ switch`: one wire arrives at the block, a **demultiplexer** (the `commute` of the `Switcher`, a trapezoid narrow on its input side) fans out to the branches (`then` / `elif` / `else`, or `case 0`, `case 1`... and `default`, the last path as built by `spu.Switch`), a **multiplexer** (`select`) brings them back to one wire out; the condition arrives at the demultiplexer as a dashed link. An `if` has two ways (`then`, `else`); an `Elif` is a block of its own, labelled `elif`, in the `else` of the first, with its own 1-to-2 demultiplexer and 2-to-1 multiplexer.
+- `↻ while`: the test is shown. The tasks that compute the condition (and the counter of `max_iter`) are inside the block, the condition arrives as a dashed link at a **diamond** (the `commute` of the `Switcher`, marked `?`), which sends the value to the body (and the dotted arc brings it back) or out of the block. A `for` has no test to show: its counter stays hidden.
+- Blocks nest: an `if` in a `for` in a `while` is drawn as three nested blocks. Try them with `examples/control_flow.py --kind for|while|if|switch|nested` (needs the `with` blocks of pystreampu).
 
 The `Switcher` (`select`, `commute`) and the `Iterator` of a `for` are hidden, and the links go round them: into the body, out of the body. Blocks nest. What is fed by the exit of a loop stays outside it, even when it shares a module with a task of the body: the decoder's `decode_siho` (final decision) is drawn after the block, not in it. They are recognised from the graph, so they appear for the `with` blocks of `streampu` (`If`, `Switch`, `For`, `While`) as well as for a loop wired by hand, as here.
 

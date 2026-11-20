@@ -76,3 +76,19 @@ def test_check_reads_the_widgets_of_every_tab(tmp_path, capsys):
                                                     {"title": "B", "widgets": [{"id": "b", "type": "mystery", "x": 0, "y": 0, "w": 2, "h": 2}]}]}))
     assert main(["check", str(f)]) == 0
     assert "mystery" in capsys.readouterr().out
+
+
+def test_run_executes_the_script_as_main_with_its_arguments_and_the_port(tmp_path):
+    script = tmp_path / "s.py"
+    script.write_text("import os, sys, json\n"
+                      "print(json.dumps([__name__, sys.argv[1:], os.environ['SPULSE_PORT'], os.environ['SPULSE_NO_BROWSER']]))\n"
+                      "sys.exit(3)\n")
+    r = subprocess.run([sys.executable, "-m", "spulse", "run", "--port", "8123", str(script), "a", "--b"],
+                       capture_output=True, text=True, cwd=ROOT)
+    assert json.loads(r.stdout) == ["__main__", ["a", "--b"], "8123", "1"]
+    assert r.returncode == 3
+
+
+def test_run_reports_a_missing_script(capsys):
+    assert main(["run", "/no/such/script.py"]) == 2
+    assert "no such script" in capsys.readouterr().err

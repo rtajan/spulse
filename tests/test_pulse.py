@@ -54,8 +54,31 @@ def test_the_page_pauses_and_stops_the_loop_of_spulse():
         frozen = seq.frames
         time.sleep(0.1)
         assert seq.frames == frozen
-        pulse.set_control("sequence", 0)          # stopped: the loop ends
-        assert _wait(lambda: pulse._finished.is_set())
+        pulse.set_control("sequence", 0)          # stopped: the loop waits to be started again
+        time.sleep(0.1)
+        stopped = seq.frames
+        time.sleep(0.1)
+        assert seq.frames == stopped and not pulse._finished.is_set()
+    finally:
+        pulse.stop()
+    assert pulse._finished.is_set()
+
+
+def test_a_stopped_sequence_starts_again_after_a_reset_of_tasks_and_modules():
+    seq = FakeSequence()
+    pulse = spulse.SPUlse(seq, port=_port(), ws_port=False, browser=False).start(n=1, sleep=0.001)
+    try:
+        assert _wait(lambda: seq.frames > 5)
+        before = [t.resets for t in seq.tasks]
+        pulse.set_control("sequence", 0)
+        time.sleep(0.1)
+        stopped = seq.frames
+        assert [m.resets for m in (t.module for t in seq.tasks)] == [0, 0]
+        pulse.set_control("sequence", 1)          # start again
+        assert _wait(lambda: seq.frames > stopped)
+        assert [m.resets for m in (t.module for t in seq.tasks)] == [1, 1]   # every module that inherits Interface_reset
+        assert all(t.resets > b for t, b in zip(seq.tasks, before))          # and every task
+        assert pulse.run_control.state_name == "running"
     finally:
         pulse.stop()
 
@@ -80,8 +103,6 @@ def test_an_error_of_the_loop_is_raised_by_run():
 def test_options_are_checked():
     with pytest.raises(TypeError, match="unknown option"):
         spulse.SPUlse(FakeSequence(), prot=8050)
-    with pytest.raises(ValueError, match="probes"):
-        spulse.SPUlse(FakeSequence(), probes="all")      # a built sequence takes no new task
     with pytest.raises(ValueError, match="probes must be"):
         spulse.SPUlse(probes="some")
 
@@ -154,3 +175,38 @@ def test_paused_at_start_is_the_default_only_when_the_page_opens_by_itself():
         assert _wait(lambda: seq.frames > 0)
     finally:
         pulse.stop()
+
+
+def test_session_file_is_written_at_start_and_removed_at_stop(session_file):
+    import os
+    from spulse import session
+    from spulse.monitor import SequenceMonitor
+    from fake_sequence import FakeSequence
+    m = SequenceMonitor(FakeSequence(), port=0)
+    m.start()
+    try:
+        info = session.read()
+        assert info["pid"] == os.getpid() and info["protocol"] == 1 and info["url"].startswith("http://")
+    finally:
+        m.stop()
+    assert not session_file.exists()
+    assert session.read() is None
+
+
+def test_a_stale_session_file_is_ignored(session_file):
+    import json
+    from spulse import session
+    session_file.parent.mkdir(parents=True)
+    session_file.write_text(json.dumps({"pid": 2 ** 22 + 12345, "url": "http://x"}))
+    assert session.read() is None
+
+
+def test_the_environment_of_an_editor_launch_sets_paused_and_probes(monkeypatch):
+    monkeypatch.setenv("SPULSE_PAUSED", "1")
+    monkeypatch.setenv("SPULSE_PROBES", "all")
+    p = spulse.SPUlse(port=0)
+    assert p._paused is True and p.probes == "all"
+    assert spulse.SPUlse(FakeSequence(), port=0).probes == "all"                        # a built sequence is rebuilt with probes
+    assert spulse.SPUlse(FakeSequence(), port=0, paused=False)._paused is False       # the code wins
+    monkeypatch.setenv("SPULSE_PAUSED", "0")
+    assert spulse.SPUlse(FakeSequence(), port=0)._paused is False

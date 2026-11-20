@@ -1,0 +1,79 @@
+{
+  "name": "spulse",
+  "displayName": "SPUlse",
+  "description": "Debug and profile StreamPU sequences: breakpoints on tasks, the sockets as variables, a Python debug console, and the SPUlse page in the editor.",
+  "version": "0.1.0",
+  "publisher": "spulse",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Debuggers", "Visualization"],
+  "keywords": ["streampu", "spu", "debugger", "profiler", "dsp"],
+  "main": "./extension.js",
+  "activationEvents": ["onDebug", "workspaceContains:.spulse/session.json", "onStartupFinished"],
+  "extensionKind": ["workspace"],
+  "contributes": {
+    "commands": [
+      { "command": "spulse.debug", "title": "Debug the current script", "category": "SPUlse" },
+      { "command": "spulse.attach", "title": "Attach to a running session", "category": "SPUlse" },
+      { "command": "spulse.stop", "title": "Stop the debug session", "category": "SPUlse" },
+      { "command": "spulse.openPanel", "title": "Open the debugger page", "category": "SPUlse" },
+      { "command": "spulse.openProfiler", "title": "Open the profiler page", "category": "SPUlse" }
+    ],
+    "configuration": {
+      "title": "SPUlse",
+      "properties": {
+        "spulse.python": {
+          "type": "string",
+          "default": "",
+          "description": "Python interpreter that runs the script (it must have spulse and streampu). Empty: the interpreter of the Python extension, else .venv/bin/python of the folder, else python3."
+        }
+      }
+    },
+    "debuggers": [
+      {
+        "type": "spulse",
+        "label": "SPUlse (StreamPU sequence)",
+        "languages": ["python"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["script"],
+            "properties": {
+              "script": { "type": "string", "description": "Python script that builds the sequence and creates a SPUlse.", "default": "${file}" },
+              "args": { "type": "array", "items": { "type": "string" }, "description": "Arguments of the script.", "default": [] },
+              "python": { "type": "string", "description": "Python interpreter (default: see the setting spulse.python)." },
+              "cwd": { "type": "string", "description": "Working folder.", "default": "${workspaceFolder}" },
+              "env": { "type": "object", "description": "Environment variables added to the script's.", "additionalProperties": { "type": "string" } },
+              "port": { "type": "integer", "description": "HTTP port of the SPUlse page (default: the one of the settings)." },
+              "probes": { "type": "boolean", "description": "A probe on every socket, so that any socket can be inspected.", "default": true },
+              "stopOnEntry": { "type": "boolean", "description": "Stop before the first task instead of running.", "default": false },
+              "timeout": { "type": "number", "description": "Seconds to wait for SPUlse to start.", "default": 60 }
+            }
+          },
+          "attach": {
+            "properties": {
+              "url": { "type": "string", "description": "Address of a running SPUlse (default: the session of this folder, .spulse/session.json)." },
+              "stopOnEntry": { "type": "boolean", "default": false }
+            }
+          }
+        },
+        "initialConfigurations": [
+          { "type": "spulse", "request": "launch", "name": "SPUlse: current file", "script": "${file}", "probes": true, "stopOnEntry": true }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "SPUlse: launch a script",
+            "body": { "type": "spulse", "request": "launch", "name": "SPUlse: ${1:script}", "script": "^\"\\${file}\"", "probes": true, "stopOnEntry": true }
+          },
+          {
+            "label": "SPUlse: attach to a running session",
+            "body": { "type": "spulse", "request": "attach", "name": "SPUlse: attach" }
+          }
+        ]
+      }
+    ],
+    "jsonValidation": [
+      { "fileMatch": [".spulse/settings.json"], "url": "./schemas/settings.schema.json" },
+      { "fileMatch": ["*.layout.json", "**/layouts/*.json"], "url": "./schemas/layout.schema.json" }
+    ]
+  }
+}

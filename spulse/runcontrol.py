@@ -21,17 +21,21 @@ NAMES = {STOPPED: "stopped", RUNNING: "running", PAUSED: "paused"}
 
 
 class RunControl:
-    def __init__(self, reset=None, sync=None, stepper=None, paused=False):
+    def __init__(self, reset=None, sync=None, stepper=None, paused=False, restart=None):
         """``reset()`` zeroes the statistics (called from ``gate``); ``sync(state)`` tells the
         pages about a state the script itself chose (``stop``); ``stepper`` (``spulse.stepper.Stepper``)
         enables the debug mode: stepping while paused, see ``exec``; ``paused``: start paused, so that no frame
-        runs before someone presses play."""
+        runs before someone presses play. ``restart()`` makes the sequence startable again (see ``wait_restart``):
+        when given, a stopped sequence is not final, its loop waits for a new state instead of ending."""
         self._reset = reset
+        self._restart = restart
+        self._closed = False
         self._sync = sync or (lambda state: None)
         self._stepper = stepper
         self._step = None          # (kind, count) asked by a page, waiting for the loop
         self._granted = None       # the step that ``gate`` let through, to be run by ``exec``
         self._capture_pending = False
+        self._evals = []           # lines of the debug console waiting for the loop, see ``evaluate``
         self._exec_used = False
         self._cond = threading.Condition()
         self._state = PAUSED if paused else RUNNING   # paused: the loop waits in gate() until a page (or the script) resumes it
@@ -63,6 +67,7 @@ class RunControl:
                     self._capture_pending = False
                     self._stepper.capture()           # on this thread: nothing executes while the loop waits here
                     self._stepper.publish(self._state == PAUSED)
+                self._run_evals()
                 if self._state == STOPPED:
                     return False
                 if self._state == PAUSED and self._step is not None:   # one step, then paused again
@@ -74,17 +79,70 @@ class RunControl:
                     self._stepper.publish(True)
                 self._cond.wait()  # paused: woken by a new state, a reset request, a step or a new selection
 
+    def _run_evals(self):
+        """Answer the console lines that wait (called from ``gate``, with the lock held, the sequence not executing)."""
+        while self._evals:
+            req = self._evals.pop(0)
+            try:
+                req["out"] = self._stepper.evaluate(req["text"])
+            finally:
+                req["done"].set()
+
+    def evaluate(self, text, timeout=5.0):
+        """Run a line of the debug console on the thread of the loop (the sockets can only be read there) and return its
+        answer, see ``Stepper.evaluate``. Paused, the answer is immediate; running, it comes at the next batch boundary.
+        Callable from any thread; raises ``ValueError`` when nobody can answer."""
+        if self._stepper is None:
+            raise ValueError("debug mode is not enabled")
+        req = {"text": text, "done": threading.Event(), "out": None}
+        with self._cond:
+            if self._state == STOPPED:
+                raise ValueError("the sequence is stopped")
+            self._evals.append(req)
+            self._cond.notify_all()
+        if not req["done"].wait(timeout):
+            with self._cond:
+                if req in self._evals:
+                    self._evals.remove(req)
+            raise ValueError("the loop did not answer: it is not at a gate (a batch is running, or the loop does not call run.gate())")
+        return req["out"]
+
+    @property
+    def restartable(self):
+        return self._restart is not None and not self._closed
+
     def set_state(self, state):
-        """Change the state (``RUNNING``, ``PAUSED`` or ``STOPPED``); stopping is final."""
+        """Change the state (``RUNNING``, ``PAUSED`` or ``STOPPED``). Stopping is final unless the run control is
+        restartable (``restart`` given): then ``RUNNING`` or ``PAUSED`` start it again, see ``wait_restart``."""
         state = int(state)
         if state not in NAMES:
             raise ValueError(f"unknown state {state}")
         with self._cond:
-            if self._state == STOPPED and state != STOPPED:
+            if self._state == STOPPED and state != STOPPED and not self.restartable:
                 raise ValueError("the sequence is stopped")
             self._state = state
             self._cond.notify_all()
         return state
+
+    def wait_restart(self):
+        """For the loop that owns the sequence, once ``gate`` returned ``False``: block until a page (or the script) asks for
+        ``RUNNING`` or ``PAUSED`` again, then run ``restart()`` (reset of every task and module) on this thread and return
+        ``True``. Returns ``False`` when the run control is not restartable or is ``close``d: the loop must end."""
+        with self._cond:
+            while self._state == STOPPED and self.restartable:
+                self._cond.wait()
+            if self._state == STOPPED or not self.restartable:
+                return False
+            self._reset_pending = False
+            self._step = self._granted = None
+        self._restart()
+        return True
+
+    def close(self):
+        """Make the stop final and release a loop that waits in ``wait_restart``."""
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()
 
     def exec(self, seq, n=1):
         """Run the sequence: call this instead of ``seq.exec_n_times(n)`` in the loop, after ``gate()``.
@@ -156,7 +214,7 @@ class RunControl:
         with self._cond:
             if self._state != PAUSED:
                 raise ValueError("pause the sequence before stepping")
-            if not self._exec_used:
+            if not self._exec_used and self.gate_calls > 1:   # paused at start, the loop is still in its first gate: it cannot be judged yet
                 raise ValueError("the loop does not call run.exec(seq, n): stepping is not available")
             self._step = (kind, count)
             self._cond.notify_all()

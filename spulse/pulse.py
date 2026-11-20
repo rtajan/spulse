@@ -55,14 +55,13 @@ class SPUlse:
         values = settings.effective()["values"]
         n_threads = values["launch.threads"] if n_threads is None else n_threads
         browser = values["launch.browser"] if browser is None else browser
-        paused = values["launch.paused"] if paused is None else paused
-        if probes is None and sequence is None and values["launch.probes"] == "all":
+        if paused is None:   # what an editor launch asks for (the VS Code debugger) is above the settings, below the code
+            env = os.environ.get("SPULSE_PAUSED")
+            paused = (env == "1") if env in ("0", "1") else values["launch.paused"]
+        if probes is None and (values["launch.probes"] == "all" or os.environ.get("SPULSE_PROBES") == "all"):
             probes = "all"
         if probes not in (None, "all"):
             raise ValueError('probes must be None or "all"')
-        if probes and sequence is not None:
-            raise ValueError('a built sequence cannot take probes any more: call spulse.probe_all() before building it '
-                             '(sequence = spu.Sequence(...)), or give SPUlse the first tasks (firsts=...) and probes="all"')
         self._sequence = sequence
         self._paused = paused
         self._firsts = firsts
@@ -115,6 +114,8 @@ class SPUlse:
 
     def build(self):
         """Build the sequence (once): probes first, then ``spu.Sequence(firsts, n_threads)``."""
+        if self._sequence is not None and self.probes == "all" and not self.probe_taps:
+            self._sequence = self._rebuild_with_probes(self._sequence)
         if self._sequence is None:
             import streampu as spu
 
@@ -123,6 +124,25 @@ class SPUlse:
                 self.probe_taps = probe_all(firsts)
             self._sequence = spu.Sequence(firsts, self.n_threads)
         return self._sequence
+
+    def _rebuild_with_probes(self, built):
+        """A built sequence takes no new task: put the probes on its sockets, then build a second sequence from the same
+        first tasks (and last tasks, exclusions, threads of the ``with spu.sequence()`` block when it is one). The first
+        one is dropped, it is not executed."""
+        import streampu as spu
+
+        if hasattr(built, "_firsts_tasks"):              # SequenceBuilder: same description, probes added
+            firsts = list(built._firsts_tasks)
+            self.probe_taps = probe_all(firsts)
+            if not self.probe_taps:
+                return built
+            return spu.Sequence(firsts, list(built._lasts_tasks), list(built._exclusions), built._n_threads,
+                                built._thread_pinning, built._sequence_pinning_policy, built._tasks_inplace)
+        firsts = [t for t in built.first_tasks[0]]
+        self.probe_taps = probe_all(firsts)
+        if not self.probe_taps:
+            return built
+        return spu.Sequence(firsts, len(built.get_tasks_per_threads()))
 
     @property
     def url(self):
@@ -148,7 +168,7 @@ class SPUlse:
             debug = self.n_threads == 1 and len(seq.get_tasks_per_threads()) == 1
         opens = bool(self.browser or (self.browser is None and _auto_browser()))
         paused = opens if self._paused is None else bool(self._paused)
-        self.run_control = self.monitor.add_run_control(debug=debug, paused=paused)
+        self.run_control = self.monitor.add_run_control(debug=debug, paused=paused, restartable=loop)
         self.monitor.start()
         if paused:
             print("spulse: paused at start, press play on the page (no frame is lost)", flush=True)
@@ -166,21 +186,25 @@ class SPUlse:
     def _loop(self, n, sleep, each):
         run, seq = self.run_control, self._sequence
         try:
-            while run.gate():
-                run.exec(seq, n)
-                if each is not None:
-                    each()
-                if seq.is_done():
-                    run.stop()
-                    print("spulse: the sequence is done; the page stays up (Ctrl-C to quit)", flush=True)
+            while True:
+                while run.gate():
+                    run.exec(seq, n)
+                    if each is not None:
+                        each()
+                    if seq.is_done():
+                        run.stop()
+                        print("spulse: the sequence is done; start it again from the page, or Ctrl-C to quit", flush=True)
+                        break
+                    if sleep:
+                        time.sleep(sleep)
+                if not run.wait_restart():   # stopped from the page: wait to be started again (every task and module is reset)
                     break
-                if sleep:
-                    time.sleep(sleep)
         except Exception as e:
             self.error = e
             traceback.print_exc()
             print("spulse: the loop stopped on this error; the page stays up (Ctrl-C to quit)", flush=True)
             try:
+                run.close()
                 run.stop()
             except Exception:
                 pass
@@ -189,10 +213,11 @@ class SPUlse:
 
     def wait(self, keep_serving=True):
         """Block until Ctrl-C. With ``keep_serving=False``, return as soon as the loop ends (stopped from the
-        page, sequence done or an error)."""
+        page, sequence done or an error); a sequence stopped from the page can be started again until then."""
         try:
             while True:
-                if not keep_serving and (self._worker is None or self._finished.is_set()):
+                if not keep_serving and (self._worker is None or self._finished.is_set()
+                                         or (self.run_control is not None and self.run_control.state_name == "stopped")):
                     return
                 time.sleep(0.2)
         except KeyboardInterrupt:
@@ -202,6 +227,8 @@ class SPUlse:
         """Stop the loop, the server and the sampler. ``show_stats`` prints the statistics of the tasks."""
         if self.run_control is not None and self.run_control.state_name != "stopped":
             self.run_control.stop()
+        if self.run_control is not None:
+            self.run_control.close()
         if self._worker is not None:
             self._worker.join()
             self._worker = None
@@ -244,12 +271,12 @@ def debug(sequence=None, *, probes=True, paused=True, n=1, sleep=0.005, **option
         ...                  # the StreamPU modules of the script, bound as usual
         spulse.debug()
 
-    ``sequence``: a built ``spu.Sequence`` (then no probes: they are added when SPUlse builds the sequence).
+    ``sequence``: a built ``spu.Sequence`` (SPUlse puts the probes on its sockets and builds a second sequence from the same tasks).
     ``probes=False``: no probe on the sockets. ``paused=False``: run at once. ``n``, ``sleep``: frames per batch and
     seconds between batches (a frame every few milliseconds by default, so that the page can follow). The other
     keywords go to ``SPUlse`` (``layout``, ``port``, ``firsts``, ``n_threads``...). Blocks until Ctrl-C; returns the
     ``SPUlse``. The page (graph settings) can hide the probes, not remove them.
     """
-    pulse = SPUlse(sequence, probes="all" if probes and sequence is None else None, paused=paused, **options)
+    pulse = SPUlse(sequence, probes="all" if probes else None, paused=paused, **options)
     pulse.run(n=n, sleep=sleep)
     return pulse

@@ -1,0 +1,870 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SPUlse settings",
+  "description": "Settings of SPUlse: ~/.config/spulse/settings.json (user) and .spulse/settings.json next to the script (project). Layers: defaults < user < project < the arguments of the code or of the command.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Where this schema is: lets an editor complete and check the file."
+    },
+    "server.host": {
+      "type": "string",
+      "default": "127.0.0.1",
+      "description": "Address the pages and the API are served on. 0.0.0.0 opens them to the network (see docs/guide/remote-access.md).",
+      "scope": "server"
+    },
+    "server.port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "default": 8050,
+      "description": "Port of the pages, the API and the WebSocket.",
+      "scope": "server"
+    },
+    "server.wsPort": {
+      "type": [
+        "integer",
+        "boolean",
+        "null"
+      ],
+      "default": null,
+      "description": "Port of the WebSocket when it is not the one of the pages; false turns it off (the pages then poll over HTTP); null: the port of the pages.",
+      "scope": "server"
+    },
+    "server.period": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 1.0,
+      "description": "Seconds between two samples of the statistics of the tasks.",
+      "scope": "server"
+    },
+    "server.window": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "default": null,
+      "description": "Seconds over which durations, shares of time and rates are measured; null: one period.",
+      "scope": "server"
+    },
+    "server.history": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 120,
+      "description": "Samples of statistics kept for the curves.",
+      "scope": "server"
+    },
+    "server.isolate": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Names of the modules whose share of time is computed apart from the rest (a threaded radio is isolated by itself).",
+      "scope": "server"
+    },
+    "server.stats": {
+      "type": "boolean",
+      "default": true,
+      "description": "Turn the statistics of the tasks on when the monitor starts, so that durations are measured without a line in the script.",
+      "scope": "server"
+    },
+    "launch.browser": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null,
+      "description": "Open the page when SPUlse starts; null: only when the script runs in a terminal of this machine.",
+      "scope": "launch"
+    },
+    "launch.paused": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null,
+      "description": "Start the sequence paused, so that no frame runs before a page is open; null: paused when the page opens by itself, running otherwise (a test, a service, SSH).",
+      "scope": "launch"
+    },
+    "launch.probes": {
+      "type": "string",
+      "enum": [
+        "off",
+        "all"
+      ],
+      "default": "off",
+      "description": "all: an idle probe on every output socket, observable with a click in the graph (about 0.2 us per probe and per frame).",
+      "scope": "launch"
+    },
+    "launch.threads": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "Threads of the sequence SPUlse builds. The step by step needs one.",
+      "scope": "launch"
+    },
+    "page.theme": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "light",
+        "dark"
+      ],
+      "default": "auto",
+      "description": "Colors of the pages: follow the system, or force light or dark.",
+      "scope": "page"
+    },
+    "breakpoints.breakpoints": {
+      "type": "array",
+      "default": [],
+      "description": "The breakpoints: [{ task, socket, condition, enabled }]. Set from the widget.",
+      "scope": "widget breakpoints"
+    },
+    "button.label": {
+      "type": "string",
+      "description": "Button text (defaults to the control's label).",
+      "scope": "widget button"
+    },
+    "button.value": {
+      "type": "number",
+      "description": "Value sent (default: the control's maximum).",
+      "scope": "widget button"
+    },
+    "constellation.range": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Half-extent of the axes (0 or absent: automatic).",
+      "scope": "widget constellation"
+    },
+    "constellation.trail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 30,
+      "default": 3,
+      "description": "Previous frames kept, fainter and fainter.",
+      "scope": "widget constellation"
+    },
+    "constellation.pointSize": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 2,
+      "description": "Point size, in pixels.",
+      "scope": "widget constellation"
+    },
+    "constellation.ideal": {
+      "type": "array",
+      "description": "Ideal points [[i, q], …], drawn as circles.",
+      "scope": "widget constellation"
+    },
+    "constellation.refresh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "default": 0,
+      "x-scale": "log",
+      "x-logMin": 20,
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "scope": "widget constellation"
+    },
+    "debug-inspector.viewer": {
+      "type": "string",
+      "enum": [
+        "socket-table",
+        "iq-time",
+        "periodogram",
+        "waterfall",
+        "constellation",
+        "histogram"
+      ],
+      "default": "socket-table",
+      "description": "Widget that displays the data.",
+      "scope": "widget debug-inspector"
+    },
+    "debug-inspector.as": {
+      "type": "string",
+      "enum": [
+        "values",
+        "iq"
+      ],
+      "default": "values",
+      "description": "Read the socket as values, or as interleaved I/Q pairs.",
+      "scope": "widget debug-inspector"
+    },
+    "field.label": {
+      "type": "string",
+      "description": "Label (defaults to the control's).",
+      "scope": "widget field"
+    },
+    "gauge.label": {
+      "type": "string",
+      "description": "Label (defaults to the source's).",
+      "scope": "widget gauge"
+    },
+    "gauge.unit": {
+      "type": "string",
+      "description": "Unit (defaults to the source's).",
+      "scope": "widget gauge"
+    },
+    "gauge.min": {
+      "type": "number",
+      "description": "Lower bound (otherwise the source's, otherwise 0).",
+      "scope": "widget gauge"
+    },
+    "gauge.max": {
+      "type": "number",
+      "description": "Upper bound (otherwise the source's, otherwise 100).",
+      "scope": "widget gauge"
+    },
+    "gauge.warn": {
+      "type": "number",
+      "description": "Above: orange.",
+      "scope": "widget gauge"
+    },
+    "gauge.alarm": {
+      "type": "number",
+      "description": "Above: red.",
+      "scope": "widget gauge"
+    },
+    "gauge.digits": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "default": 0,
+      "description": "Decimals.",
+      "scope": "widget gauge"
+    },
+    "graph.mode": {
+      "type": "string",
+      "enum": [
+        "compact",
+        "detail"
+      ],
+      "default": "compact",
+      "description": "Compact: identical tasks of parallel branches are grouped. Detailed: every task.",
+      "scope": "widget graph"
+    },
+    "graph.aggregate": {
+      "type": "string",
+      "enum": [
+        "sum",
+        "mean"
+      ],
+      "default": "sum",
+      "description": "Duration of a group of tasks: the sum or the mean of its members (compact mode).",
+      "scope": "widget graph"
+    },
+    "graph.direction": {
+      "type": "string",
+      "enum": [
+        "LR",
+        "TB"
+      ],
+      "default": "LR",
+      "description": "Graph direction: left to right or top to bottom.",
+      "scope": "widget graph"
+    },
+    "graph.sockets": {
+      "type": "boolean",
+      "default": true,
+      "description": "Write the socket names on each link and, when the sequence is paused in the debugger, the first 4 values of the socket.",
+      "scope": "widget graph"
+    },
+    "graph.structures": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too.",
+      "scope": "widget graph"
+    },
+    "graph.operators": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw the operators (Binaryop<add>, Unaryop<neg>...) as a circle holding their symbol (+, −, ×...) instead of a task card.",
+      "scope": "widget graph"
+    },
+    "graph.constants": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw a constant (an array built with streampu.array) as a pill holding its value.",
+      "scope": "widget graph"
+    },
+    "graph.slicers": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index.",
+      "scope": "widget graph"
+    },
+    "graph.incrementers": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw an Incrementer as a pill holding += 1 instead of a task card.",
+      "scope": "widget graph"
+    },
+    "graph.typeColors": {
+      "type": "boolean",
+      "default": true,
+      "description": "Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey.",
+      "scope": "widget graph"
+    },
+    "graph.panels": {
+      "type": "string",
+      "enum": [
+        "tabs",
+        "stack"
+      ],
+      "default": "tabs",
+      "description": "Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column.",
+      "scope": "widget graph"
+    },
+    "graph.probes": {
+      "type": "string",
+      "enum": [
+        "all",
+        "declared",
+        "none"
+      ],
+      "default": "all",
+      "description": "Probes drawn: all (those of probes=\"all\" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup).",
+      "scope": "widget graph"
+    },
+    "histogram.bins": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 1024,
+      "default": 64,
+      "description": "Number of bins.",
+      "scope": "widget histogram"
+    },
+    "histogram.min": {
+      "type": "number",
+      "description": "Lower bound (with max; otherwise the minimum of the values).",
+      "scope": "widget histogram"
+    },
+    "histogram.max": {
+      "type": "number",
+      "description": "Upper bound.",
+      "scope": "widget histogram"
+    },
+    "histogram.of": {
+      "type": "string",
+      "enum": [
+        "abs",
+        "re",
+        "im",
+        "phase"
+      ],
+      "default": "abs",
+      "description": "For a complex_vector: the magnitude, the real part, the imaginary part or the phase (rad).",
+      "scope": "widget histogram"
+    },
+    "histogram.log": {
+      "type": "boolean",
+      "default": false,
+      "description": "Logarithmic scale for the counts.",
+      "scope": "widget histogram"
+    },
+    "histogram.refresh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "default": 0,
+      "x-scale": "log",
+      "x-logMin": 20,
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "scope": "widget histogram"
+    },
+    "iq-time.samples": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 1000000,
+      "description": "Samples displayed (default: the whole frame).",
+      "scope": "widget iq-time"
+    },
+    "iq-time.ymin": {
+      "type": "number",
+      "description": "Lower bound of the vertical axis (with ymax; otherwise automatic).",
+      "scope": "widget iq-time"
+    },
+    "iq-time.ymax": {
+      "type": "number",
+      "description": "Upper bound of the vertical axis.",
+      "scope": "widget iq-time"
+    },
+    "iq-time.showQ": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show Q (complex_vector).",
+      "scope": "widget iq-time"
+    },
+    "iq-time.refresh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "default": 0,
+      "x-scale": "log",
+      "x-logMin": 20,
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "scope": "widget iq-time"
+    },
+    "kpi.label": {
+      "type": "string",
+      "description": "Label (defaults to the source's).",
+      "scope": "widget kpi"
+    },
+    "kpi.unit": {
+      "type": "string",
+      "description": "Unit (defaults to the source's).",
+      "scope": "widget kpi"
+    },
+    "kpi.digits": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "default": 1,
+      "description": "Decimals.",
+      "scope": "widget kpi"
+    },
+    "kpi.history": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 600,
+      "default": 60,
+      "description": "Values kept for the curve (0: no curve).",
+      "scope": "widget kpi"
+    },
+    "periodogram.nfft": {
+      "type": "integer",
+      "enum": [
+        64,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192
+      ],
+      "default": 1024,
+      "description": "FFT points (power of 2).",
+      "scope": "widget periodogram"
+    },
+    "periodogram.window": {
+      "type": "string",
+      "enum": [
+        "rect",
+        "hann",
+        "hamming",
+        "blackman"
+      ],
+      "default": "hann",
+      "description": "Weighting window.",
+      "scope": "widget periodogram"
+    },
+    "periodogram.fs": {
+      "type": "number",
+      "minimum": 0,
+      "default": 1,
+      "description": "Sampling frequency (1: normalized frequencies).",
+      "scope": "widget periodogram"
+    },
+    "periodogram.unit": {
+      "type": "string",
+      "default": "Hz",
+      "description": "Frequency unit.",
+      "scope": "widget periodogram"
+    },
+    "periodogram.ymin": {
+      "type": "number",
+      "default": -100,
+      "description": "Minimum power displayed, in dB.",
+      "scope": "widget periodogram"
+    },
+    "periodogram.ymax": {
+      "type": "number",
+      "default": 10,
+      "description": "Maximum power displayed, in dB.",
+      "scope": "widget periodogram"
+    },
+    "periodogram.refresh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "default": 0,
+      "x-scale": "log",
+      "x-logMin": 20,
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "scope": "widget periodogram"
+    },
+    "periodogram.avg": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000,
+      "default": 200,
+      "x-scale": "log",
+      "x-logMin": 20,
+      "description": "Time constant of the exponential average, in ms (0: no averaging). Independent of the refresh period: a slower refresh does not change the smoothing.",
+      "scope": "widget periodogram"
+    },
+    "select.label": {
+      "type": "string",
+      "description": "Label (defaults to the control's).",
+      "scope": "widget select"
+    },
+    "select.options": {
+      "type": "array",
+      "description": "List of {value, label}; otherwise one entry per step between min and max (50 at most).",
+      "scope": "widget select"
+    },
+    "sequence-control.confirmStop": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop).",
+      "scope": "widget sequence-control"
+    },
+    "sequence-control.floating": {
+      "type": "boolean",
+      "default": false,
+      "description": "Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others.",
+      "scope": "widget sequence-control"
+    },
+    "sequence-summary.items": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "x-choices": [
+          "uptime",
+          "frames",
+          "fps",
+          "rates",
+          "perframe",
+          "load",
+          "fifo",
+          "mem"
+        ]
+      },
+      "default": [
+        "uptime",
+        "frames",
+        "fps",
+        "rates",
+        "perframe",
+        "load",
+        "fifo",
+        "mem"
+      ],
+      "description": "Tiles displayed (rates: one tile per declared rate). Free order in JSON, \"rate:<name>\" for a single rate.",
+      "scope": "widget sequence-summary"
+    },
+    "sequence-summary.labels": {
+      "type": "object",
+      "description": "Labels to change, per tile: {\"fps\": \"Frames / s\", \"rate:crc_ok\": \"CRC OK\"}.",
+      "scope": "widget sequence-summary"
+    },
+    "sequence-summary.columns": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 12,
+      "default": 0,
+      "description": "Tiles per row (0: depends on the width).",
+      "scope": "widget sequence-summary"
+    },
+    "slider.label": {
+      "type": "string",
+      "description": "Label (defaults to the control's).",
+      "scope": "widget slider"
+    },
+    "socket-explorer.describe": {
+      "type": "object",
+      "default": {},
+      "description": "How to read each socket: { \"<task>:<socket>\": { complex, shape: \"32x32\", order: \"C\" or \"F\", show } }. Set from the widget.",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.digits": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9,
+      "default": 5,
+      "description": "Significant digits.",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.widths": {
+      "type": "object",
+      "default": {},
+      "description": "Width in pixels of each column of the list of sockets; drag the edge of a header to set it.",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.list": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the list of the sockets inside the widget. Off: place a `socket-list` widget on the page instead, so the two are resized apart.",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.showInputs": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also list the input sockets (default: only outputs and \"forward\" sockets).",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.showStatus": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also list the \"status\" sockets (each task's return code).",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.showTaps": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also list the sockets of the tap and probe tasks added by SPUlse.",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.copyAs": {
+      "type": "string",
+      "enum": [
+        "python",
+        "numpy",
+        "matlab",
+        "tsv"
+      ],
+      "default": "python",
+      "description": "Format of the copy of a selection (the Copy button, Ctrl+C): Python list, NumPy array, MATLAB or tab-separated text (spreadsheet).",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.plot": {
+      "type": "string",
+      "enum": [
+        "iq-time",
+        "periodogram",
+        "waterfall",
+        "constellation",
+        "histogram"
+      ],
+      "description": "Plot under the table (the values, or the I/Q pairs if the socket is complex).",
+      "scope": "widget socket-explorer"
+    },
+    "socket-explorer.refresh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "default": 0,
+      "x-scale": "log",
+      "x-logMin": 20,
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "scope": "widget socket-explorer"
+    },
+    "socket-list.showInputs": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also list the input sockets (default: only outputs and \"forward\" sockets).",
+      "scope": "widget socket-list"
+    },
+    "socket-list.showStatus": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also list the \"status\" sockets (each task's return code).",
+      "scope": "widget socket-list"
+    },
+    "socket-list.showTaps": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also list the sockets of the tap and probe tasks added by SPUlse.",
+      "scope": "widget socket-list"
+    },
+    "socket-list.widths": {
+      "type": "object",
+      "default": {},
+      "description": "Width in pixels of each column (task, socket, dir, type, size, read, min, max); drag the edge of a header to set it.",
+      "scope": "widget socket-list"
+    },
+    "socket-table.rows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 32,
+      "description": "Rows displayed.",
+      "scope": "widget socket-table"
+    },
+    "socket-table.offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "First element displayed.",
+      "scope": "widget socket-table"
+    },
+    "socket-table.digits": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9,
+      "default": 5,
+      "description": "Significant digits.",
+      "scope": "widget socket-table"
+    },
+    "socket-table.refresh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "default": 0,
+      "x-scale": "log",
+      "x-logMin": 20,
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "scope": "widget socket-table"
+    },
+    "source-view.maxChars": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 100000,
+      "default": 4000,
+      "description": "Maximum length displayed.",
+      "scope": "widget source-view"
+    },
+    "toggle.label": {
+      "type": "string",
+      "description": "Label (defaults to the control's).",
+      "scope": "widget toggle"
+    },
+    "toggle.on": {
+      "type": "number",
+      "description": "\"On\" value (default: the control's maximum).",
+      "scope": "widget toggle"
+    },
+    "toggle.off": {
+      "type": "number",
+      "description": "\"Off\" value (default: the control's minimum).",
+      "scope": "widget toggle"
+    },
+    "top.mode": {
+      "type": "string",
+      "enum": [
+        "compact",
+        "detail"
+      ],
+      "description": "Initial display (otherwise the user's last choice).",
+      "scope": "widget top"
+    },
+    "top.aggregate": {
+      "type": "string",
+      "enum": [
+        "sum",
+        "mean"
+      ],
+      "description": "Group durations: sum or mean.",
+      "scope": "widget top"
+    },
+    "top.columns": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "id",
+          "module",
+          "name",
+          "n_calls",
+          "calls_per_sec",
+          "avg_duration",
+          "min_duration",
+          "max_duration",
+          "share"
+        ]
+      },
+      "default": [
+        "id",
+        "module",
+        "name",
+        "n_calls",
+        "calls_per_sec",
+        "avg_duration",
+        "min_duration",
+        "max_duration",
+        "share"
+      ],
+      "description": "Columns of the table (a right click on a header also chooses them). Names that do not fit end with \"…\".",
+      "scope": "widget top"
+    },
+    "top.widths": {
+      "type": "object",
+      "default": {},
+      "description": "Width in pixels of each column, { \"name\": 220 }; drag the edge of a header to set it.",
+      "scope": "widget top"
+    },
+    "top.summary": {
+      "type": "boolean",
+      "default": false,
+      "description": "Show the summary tiles above the table (otherwise, use the sequence-summary widget).",
+      "scope": "widget top"
+    },
+    "waterfall.nfft": {
+      "type": "integer",
+      "enum": [
+        64,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192
+      ],
+      "default": 1024,
+      "description": "FFT points (power of 2).",
+      "scope": "widget waterfall"
+    },
+    "waterfall.window": {
+      "type": "string",
+      "enum": [
+        "rect",
+        "hann",
+        "hamming",
+        "blackman"
+      ],
+      "default": "hann",
+      "description": "Weighting window.",
+      "scope": "widget waterfall"
+    },
+    "waterfall.fs": {
+      "type": "number",
+      "minimum": 0,
+      "default": 1,
+      "description": "Sampling frequency (1: normalized frequencies).",
+      "scope": "widget waterfall"
+    },
+    "waterfall.unit": {
+      "type": "string",
+      "default": "Hz",
+      "description": "Frequency unit.",
+      "scope": "widget waterfall"
+    },
+    "waterfall.ymin": {
+      "type": "number",
+      "default": -100,
+      "description": "Minimum power displayed, in dB.",
+      "scope": "widget waterfall"
+    },
+    "waterfall.ymax": {
+      "type": "number",
+      "default": 10,
+      "description": "Maximum power displayed, in dB.",
+      "scope": "widget waterfall"
+    },
+    "waterfall.refresh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "default": 0,
+      "x-scale": "log",
+      "x-logMin": 20,
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "scope": "widget waterfall"
+    },
+    "waterfall.history": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 1000,
+      "default": 200,
+      "description": "Rows kept.",
+      "scope": "widget waterfall"
+    }
+  }
+}
