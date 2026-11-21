@@ -26,6 +26,8 @@ spulse = ["static/*", "static/vendor/*", "static/sdk/*", "static/widgets/*", "sc
 [project.optional-dependencies]
 dev = ["pytest", "jsonschema"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5"]
+# The MCP server of `spulse mcp` (AI agents); the official SDK needs Python 3.10 or later.
+mcp = ["mcp>=2.0,<3; python_version >= '3.10'"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

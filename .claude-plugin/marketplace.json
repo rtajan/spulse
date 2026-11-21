@@ -1,0 +1,17 @@
+{
+  "name": "spulse",
+  "owner": {
+    "name": "TAJAN Romain"
+  },
+  "metadata": {
+    "description": "SPUlse: debugging StreamPU sequences"
+  },
+  "plugins": [
+    {
+      "name": "spulse",
+      "source": "./",
+      "description": "The spulse-debug skill: debug, step through and profile StreamPU sequences with SPUlse (spulse ctl or the spulse MCP server).",
+      "version": "0.1.0"
+    }
+  ]
+}

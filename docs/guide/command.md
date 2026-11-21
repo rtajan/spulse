@@ -40,4 +40,39 @@ trial.json: 1 problem(s)
 ```
 Exit code 1 if a file has an error, 0 otherwise. What only the page can check is not covered: a source unknown to the server (it depends on the sequence) or a property refused by a widget's manifest are still reported in the widget's frame.
 
+## `spulse ctl`
+
+Drives a debug session from a shell, one command at a time: what a script, a CI job or an [AI agent](ai-agents.md) with a shell uses. Each command is a new process; the session started by `start` lives on between them and is found by the next command (the newest alive one, or `--session FILE`).
+
+```
+spulse ctl start examples/basics/02_chain.py     # paused, in debug mode; prints the tasks
+spulse ctl break add mul --if "max(abs(x)) == 0" # a breakpoint after the task, with a condition on its data
+spulse ctl continue --timeout 20                 # waits for the breakpoint
+spulse ctl inspect sub                           # dtype, min, max, mean, NaN count and first values of each socket
+spulse ctl step                                  # one task (or: step frame, step 5 for five frames)
+spulse ctl stop
+```
+
+| Command | Does |
+| --- | --- |
+| `start SCRIPT [ARGS...]` | starts the script paused, with a probe on every socket (`--no-probes` to skip them); prints the tasks, their links and the [control flow blocks](control-flow.md) |
+| `status` | `running`, `paused` or `stopped`, the frame, the task that ran last and the next one, the breakpoint that stopped it |
+| `graph` | the tasks, their links and the blocks, without the tasks SPUlse inserts to observe sockets |
+| `continue [--timeout S]` | runs and **waits** for a breakpoint, the end of the script or the timeout (30 s by default; the sequence then keeps running) |
+| `pause` | pauses a running sequence |
+| `step [task\|frame\|N]` | one task (default), the rest of the frame, or `N` frames |
+| `break add TASK [--before] [--socket S] [--if EXPR]`, `break list`, `break rm ID`, `break clear` | [breakpoints](debug.md#breakpoints); `TASK` is a name (`mul`, `Binaryop<mul>.perform`) or an id (`4`, `#4`) |
+| `inspect TASK [SOCKET] [-n N]` | the sockets of a task: dtype, size, min, max, mean, NaN count, first `N` values (at most 64) |
+| `eval EXPR` | one line of Python on the loop thread, as the page's debug console (same machine only) |
+| `profile [--top N]` | the tasks that take the most time, and what the observation costs; needs some frames to have run |
+| `output [--lines N]` | the last lines the script printed (a session started by `start`) |
+| `sessions` | the alive sessions |
+| `stop [--all]` | stops the newest session (`--all`: every one): `SIGINT`, then `SIGKILL` after 1.5 s |
+
+Text by default, `--json` (before the command) for scripts. Every output is bounded in size. A problem is one line on the standard error and exit code 1. The private session files and logs of the sessions `start` creates are in `$SPULSE_AGENT_DIR` (by default a `spulse-agent-<user>` folder in the temporary directory); `stop` removes the session file.
+
+## `spulse mcp`
+
+An [MCP](https://modelcontextprotocol.io) server on the standard input and output, with the same operations as `spulse ctl` as tools. It needs the optional extra: `pip install "spulse[mcp]"` (Python 3.10 or later). Configuration for each client, and what the tools do: [AI agents](ai-agents.md).
+
 ## `spulse --version`

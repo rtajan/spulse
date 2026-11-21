@@ -1,0 +1,16 @@
+{
+  "name": "spulse",
+  "description": "Debug, step through and profile StreamPU sequences with SPUlse: a skill that teaches an AI agent the debug loop (breakpoints on tasks, sockets, profile) through the spulse ctl command or the spulse MCP server.",
+  "version": "0.1.0",
+  "author": {
+    "name": "TAJAN Romain"
+  },
+  "homepage": "https://github.com/rtajan/spulse",
+  "repository": "https://github.com/rtajan/spulse",
+  "keywords": [
+    "streampu",
+    "debugger",
+    "dsp",
+    "breakpoints"
+  ]
+}

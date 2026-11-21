@@ -89,15 +89,22 @@ fin(x)
 
 ![a for block](img/for-loop.png)
 
-The body runs ten times per frame, and the wire after the block carries `10, 10, 10, …`. Stepping walks through the body, then starts it again at the next iteration. [04_if.py](https://github.com/rtajan/spulse/blob/main/examples/basics/04_if.py) uses `spu.If` and `spu.Else`:
+The body runs ten times per frame, and the wire after the block carries `10, 10, 10, …`. Stepping walks through the body, then starts it again at the next iteration. Two more loops use the same pattern: [04_while.py](https://github.com/rtajan/spulse/blob/main/examples/basics/04_while.py) (`spu.While`, the condition is tested before the body, which may not run at all) and [05_do_while.py](https://github.com/rtajan/spulse/blob/main/examples/basics/05_do_while.py) (`spu.DoWhile`, the body runs at least once):
+
+```python
+with spu.While(lambda v: v[0] < 10, x) as loop:
+    loop.next = inc(x)
+```
+
+[06_if.py](https://github.com/rtajan/spulse/blob/main/examples/basics/06_if.py) uses `spu.If` and `spu.Else`:
 
 ![an if block](img/if-block.png)
 
-The test `x[0] > 5` is computed by small tasks (slice, constant, comparison, cast) that feed the two-way switch; only one of the two branches runs. A more complete set (`while`, `switch`, nesting) is in [control_flow.py](https://github.com/rtajan/spulse/blob/main/examples/control_flow.py); see also [the structures](control-flow.md).
+The test `x[0] > 5` is computed by small tasks (slice, constant, comparison, cast) that feed the two-way switch; only one of the two branches runs. [07_switch.py](https://github.com/rtajan/spulse/blob/main/examples/basics/07_switch.py) does the same with `spu.Switch`, a `Case` per value and a `Default`. A more complete set (nesting, `elif`) is in [control_flow.py](https://github.com/rtajan/spulse/blob/main/examples/control_flow.py); see also [the structures](control-flow.md).
 
 ## 5. A slider on the page
 
-[05_slider.py](https://github.com/rtajan/spulse/blob/main/examples/basics/05_slider.py) is the first example that talks to SPUlse. A *control* is a value you can change while the sequence runs:
+[08_slider.py](https://github.com/rtajan/spulse/blob/main/examples/basics/08_slider.py) is the first example that talks to SPUlse. A *control* is a value you can change while the sequence runs:
 
 ```python
 import spulse
@@ -112,7 +119,7 @@ pulse.run(n=1, sleep=0.05)
 ```
 
 ```
-.venv/bin/python examples/basics/05_slider.py      # then open http://127.0.0.1:8050/
+.venv/bin/python examples/basics/08_slider.py      # then open http://127.0.0.1:8050/
 ```
 
 ![a slider declared by the script](img/slider.png)
@@ -121,14 +128,14 @@ pulse.run(n=1, sleep=0.05)
 
 ## 6. A signal and its tap
 
-A socket holds a buffer of numbers. To see it as a signal you **tap** it: SPUlse copies the frames you look at, and only while you look. [06_sine.py](https://github.com/rtajan/spulse/blob/main/examples/basics/06_sine.py) writes a small source module in Python (one task) and taps its output:
+A socket holds a buffer of numbers. To see it as a signal you **tap** it: SPUlse copies the frames you look at, and only while you look. [09_sine.py](https://github.com/rtajan/spulse/blob/main/examples/basics/09_sine.py) writes a small source module in Python (one task) and taps its output:
 
 ```python
 spulse.tap(y, "sine", complex=True, max_elmts=2 * N)    # before the sequence is built
 ```
 
 ```
-.venv/bin/python examples/basics/06_sine.py        # then open http://127.0.0.1:8050/
+.venv/bin/python examples/basics/09_sine.py        # then open http://127.0.0.1:8050/
 ```
 
 Click the small circle on the wire that leaves the source (a *probe*):

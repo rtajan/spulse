@@ -1,7 +1,8 @@
 # CI of SPUlse on GitLab. GitHub is a push mirror (Settings > Repository > Mirroring repositories); the pages are built here.
 #
-# StreamPU is not installed on the runners (building it takes about an hour), so the tests that need it are skipped;
-# what runs: the Python tests that do not need it, the JavaScript tests (Node), the schemas, and the documentation build.
+# The jobs run on the project's own runner (the tag is set once, in `.runner` below). The `tests` job installs StreamPU from
+# source, pinned to a commit: the first run compiles it (about an hour), the next ones find the wheel in the pip cache that
+# this runner keeps, so the tests that need StreamPU run too. Without StreamPU they are skipped.
 
 stages:
   - test
@@ -13,6 +14,12 @@ default:
   interruptible: true
 
 variables:
+  # The pystreampu commit the tests pass with (develop, 1.3.0.post7). Pinned to a commit so that pip caches the wheel it builds:
+  # with a branch name it would compile again at every job. Change it here to move to another StreamPU.
+  PYSTREAMPU_COMMIT: "85125b017449db236d40a9fcd2dadbe6905dcc56"
+  # PYSTREAMPU_TOKEN is NOT here (a secret does not belong in the file): it is a CI/CD variable of the GitLab project, a GitHub
+  # fine-grained token limited to the repositories pystreampu and streampu (the fork) with Contents: read-only. Mark it masked; not
+  # protected, so that pipelines of merge requests and of ordinary branches get it.
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   CHROME: /usr/bin/chromium      # read by the browser tests and scripts/browser_check.py (CI=true adds --no-sandbox)
@@ -22,11 +29,43 @@ cache:
   paths:
     - .cache/pip
 
+# Every job extends this: it picks the runner. A job goes only to a runner that has ALL of these tags.
+.runner:
+  tags:
+    - linux
+    - docker
+    - x86_64
+    - x86
+
 tests:
+  extends: .runner
   stage: test
+  timeout: 3h              # the first run compiles StreamPU (about an hour on 2 cores); the runner's own maximum must allow it too
+  interruptible: false     # a newer push must not cancel the compilation that fills the cache
+  cache:
+    key: pip
+    paths:
+      - .cache/pip
+    when: always           # keep the wheel just built even if a test then fails
   before_script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends nodejs chromium fonts-liberation > /dev/null
-    - pip install -q pytest jsonschema websockets numpy
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends nodejs chromium fonts-liberation build-essential cmake git > /dev/null
+    - pip install -q pytest jsonschema websockets numpy "mcp>=2.0,<3"
+    # pystreampu is a private GitHub repository, read with a token kept in a CI/CD variable (see PYSTREAMPU_TOKEN above). Its submodule
+    # lib/streampu points to kouchy/streampu, a private repository of another account that this token cannot read: the commit it
+    # needs (2560568, branch latency-opt) is read from the fork rtajan/streampu instead, where it is published on the branch
+    # ci/2560568. The token is sent to these two repositories only, never to the others (pybind11 is public).
+    - |
+      if [ -z "$PYSTREAMPU_TOKEN" ]; then
+        echo "PYSTREAMPU_TOKEN is not set. Create a read-only GitHub token on the pystreampu and streampu repositories and add it as a masked CI/CD variable of this project (Settings, CI/CD, Variables)." >&2
+        exit 1
+      fi
+    - git config --global url."https://x-access-token:${PYSTREAMPU_TOKEN}@github.com/rtajan/pystreampu".insteadOf "https://github.com/rtajan/pystreampu"
+    - git config --global url."https://x-access-token:${PYSTREAMPU_TOKEN}@github.com/rtajan/streampu".insteadOf "https://github.com/kouchy/streampu"
+    - pip install -q "streampu @ git+https://github.com/rtajan/pystreampu.git@${PYSTREAMPU_COMMIT}"
+    - git config --global --unset-all url."https://x-access-token:${PYSTREAMPU_TOKEN}@github.com/rtajan/pystreampu".insteadof
+    - git config --global --unset-all url."https://x-access-token:${PYSTREAMPU_TOKEN}@github.com/rtajan/streampu".insteadof
+    - pip install -q --no-deps -e .
+    - python -c "import streampu; print('StreamPU', streampu.__file__)"
   script:
     - python -m pytest tests -q -rs
   rules:
@@ -34,6 +73,7 @@ tests:
     - if: $CI_COMMIT_BRANCH
 
 docs:
+  extends: .runner
   stage: test
   before_script:
     - pip install -q "mkdocs>=1.6,<2" "mkdocs-material>=9.5"
@@ -45,6 +85,7 @@ docs:
 
 # The VS Code extension, as a file anyone with access to the project can install (see docs/guide/ides.md).
 vsix:
+  extends: .runner
   stage: build
   image: node:20
   script:
@@ -63,6 +104,7 @@ vsix:
 
 # GitLab Pages: the user guide, published from the default branch only.
 pages:
+  extends: .runner
   stage: deploy
   before_script:
     - pip install -q "mkdocs>=1.6,<2" "mkdocs-material>=9.5"

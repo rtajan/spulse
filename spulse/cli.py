@@ -3,6 +3,8 @@
     spulse run [--port 8050] [--auto] SCRIPT [ARGS...]
     spulse demo [--port 8050] [--probes] [--layout FILE] [--no-browser]
     spulse check LAYOUT.json [...]
+    spulse ctl COMMAND [...]        drive a debug session from the shell (see spulse ctl --help)
+    spulse mcp                      MCP server for AI agents (needs spulse[mcp])
     spulse --version
 """
 import argparse
@@ -116,6 +118,17 @@ def main(argv=None):
     c = sub.add_parser("check", help="check layout files (structure, grid, ids, widget types)")
     c.add_argument("layouts", nargs="+", metavar="LAYOUT")
 
+    sub.add_parser("ctl", add_help=False, help="drive a debug session from the shell (start, step, break, inspect...); for AI agents and scripts")
+
+    sub.add_parser("mcp", add_help=False, help="MCP server (stdio) with the same operations as ctl; needs the extra spulse[mcp]")
+
+    raw = sys.argv[1:] if argv is None else list(argv)
+    if raw[:1] == ["ctl"]:                       # its own parser: options such as --json come first
+        from .agent import ctl
+        return ctl.run(raw[1:])
+    if raw[:1] == ["mcp"]:
+        from .agent import mcp_server
+        return mcp_server.main(raw[1:])
     args = p.parse_args(argv)
     if args.command == "demo":
         try:

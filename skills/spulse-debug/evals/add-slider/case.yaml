@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: add-slider
+expected_outcome: |
+  counter.py declares `pulse.add_control("offset", ..., 0, 50, on_change=...)` whose callback writes the value
+  into the initializer's `data_init` (as examples/basics/08_slider.py does), before `pulse.run(...)`; the
+  original tasks are still there; the answer reports how it checked that the slider exists; no process is left
+  running.
+context:
+  scaffold_script: place-files.sh
