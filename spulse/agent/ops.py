@@ -17,6 +17,34 @@ MAX_VALUES = 64       # values per socket in ``inspect``
 MAX_TEXT = 2000       # characters of an ``eval`` result
 
 
+_CONTROL_AUTO = ("control:sequence", "control:sequence_reset", "records:log")
+
+
+def widgets(widget_type=None):
+    """The built-in widgets (``{widgets: [{type, label, description}]}``), or one with its sources, properties and size (``{widget}``).
+    It needs no session: the catalogue ships with the package."""
+    from .. import catalog
+    known = catalog.load()
+    if widget_type is None:
+        return {"widgets": [{"type": w["type"], "label": w["label"], "description": w.get("description", "")} for _, w in sorted(known.items())]}
+    if widget_type not in known:
+        raise AgentError(f"no widget {widget_type!r} (built-in: {', '.join(sorted(known))})")
+    return {"widget": known[widget_type]}
+
+
+def check_layout(paths, agent=None):
+    """Check layout files (structure, grid, then each widget's properties and sources). With ``agent`` the sources are the ones its
+    session declares, so an unknown source or an open choice between several is reported too."""
+    from .. import catalog
+    from ..cli import check_file
+    declared = catalog.Declared(agent.session.get("/api/sources")) if agent is not None else None
+    files = []
+    for path in paths:
+        errors, warnings = check_file(path, None, declared)
+        files.append({"path": str(path), "errors": errors, "warnings": warnings})
+    return {"files": files, "live": declared is not None, "ok": not any(f["errors"] for f in files)}
+
+
 class Agent:
     def __init__(self, session):
         self.session = session
@@ -243,6 +271,21 @@ class Agent:
     _STATS = ("(lambda a: {{'size': int(a.size), 'dtype': str(a.dtype), 'nan': int(np.isnan(a).sum()), "
               "'min': str(a.min()) if a.dtype.kind != 'c' else None, 'max': str(a.max()) if a.dtype.kind != 'c' else None, "
               "'mean': str(a.mean()), 'head': [str(v) for v in a[:{n}].tolist()]}})(sock({t}, {s!r}))")
+
+    def sources(self):
+        """The sources the script declares, for composing a page: the ones a widget can be bound to, with what tells them apart
+        (label, unit, bounds, dtype), and the names of the automatic ones (graph, statistics, debugger) apart."""
+        rows, auto = [], []
+        for s in self.session.get("/api/sources"):
+            ident = s["id"]
+            if ident in ("graph", "task_stats") or ident.startswith(("state:", "debug:")) or ident in _CONTROL_AUTO or ident.startswith("control:debug_"):
+                auto.append(ident)
+                continue
+            row = {k: s[k] for k in ("id", "type", "label", "unit", "min", "max", "step", "dtype", "elmts", "fps", "momentary") if s.get(k) not in (None, "")}
+            if s.get("auto"):
+                row["auto"] = True
+            rows.append(row)
+        return {"sources": rows[:MAX_ROWS * 4], "automatic": auto, "truncated": len(rows) > MAX_ROWS * 4}
 
     def inspect(self, task, socket=None, n=8):
         """Per socket of ``task`` (or one of them): dtype, size, min, max, mean, NaN count and the first ``n`` values."""

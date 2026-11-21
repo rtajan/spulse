@@ -102,10 +102,56 @@ def output(d):
     return "\n".join(d["lines"]) if d["lines"] else d.get("note") or "(no output yet)"
 
 
+def _source(r):
+    bits = [r["type"]]
+    if r.get("dtype"):
+        bits.append(f"{r['dtype']} x{r['elmts']}" if r.get("elmts") else r["dtype"])
+    if "min" in r or "max" in r:
+        bits.append(f"{r.get('min', '')}..{r.get('max', '')}" + (f" step {r['step']}" if r.get("step") else "") + (f" {r['unit']}" if r.get("unit") else ""))
+    elif r.get("unit"):
+        bits.append(r["unit"])
+    if r.get("label") and r["label"] != r["id"].split(":", 1)[-1]:
+        bits.append(f'"{r["label"]}"')
+    if r.get("momentary"):
+        bits.append("action")
+    if r.get("auto"):
+        bits.append("auto tap")
+    return f"{r['id']}  " + ", ".join(bits)
+
+
+def sources(d):
+    if not d["sources"]:
+        out = ["no source declared by the script (add_control, add_scalar, add_rate, tap...)"]
+    else:
+        out = [f"{len(d['sources'])} source(s): a widget takes one by its id (\"source\": id)"] + ["  " + _source(r) for r in d["sources"]]
+    if d.get("truncated"):
+        out.append("  ... (more not shown)")
+    if d.get("automatic"):
+        out.append("automatic, used by default by the matching widgets: " + ", ".join(d["automatic"]))
+    return "\n".join(out)
+
+
+def widgets(d):
+    from .. import catalog
+    if "widget" in d:
+        return catalog.describe(d["widget"])
+    return "\n".join(f"{w['type']:<18} {w['label']}: {w['description']}" for w in d["widgets"]) + "\n\nwidgets(type) gives the sources, properties and size of one"
+
+
+def check(d):
+    out = []
+    for f in d["files"]:
+        out.append(f"{f['path']}: {'ok' if not f['errors'] else str(len(f['errors'])) + ' problem(s)'}")
+        out += [f"  error: {e}" for e in f["errors"]] + [f"  warning: {w}" for w in f["warnings"]]
+    if not d["live"]:
+        out.append("(sources checked by their names only: with a session started, the ones the script declares are checked too)")
+    return "\n".join(out)
+
+
 def text(op, data):
     """Text of the result of operation ``op``."""
     if op in ("status", "continue", "pause", "step"):
         return status(data)
-    return {"graph": graph, "inspect": inspect, "profile": profile, "eval": evaluate, "output": output, "breakpoints": breakpoints,
+    return {"sources": sources, "widgets": widgets, "check": check, "graph": graph, "inspect": inspect, "profile": profile, "eval": evaluate, "output": output, "breakpoints": breakpoints,
             "stop": lambda d: f"session {d['result']}" + (f"; {d['left']} other alive session(s): spulse ctl stop --all" if d.get("left") else ""),
             "start": lambda d: d["text"]}[op](data)

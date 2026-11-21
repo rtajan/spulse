@@ -19,10 +19,24 @@ Both are clients of the [HTTP API](api-http.md) of a normal session: the page, t
 | `breakpoints` | add (before or after a task, on a socket, with a Python condition such as `max(abs(x)) > 0.8`), list, remove, clear |
 | `inspect` | dtype, size, min, max, mean, NaN count and first values of the sockets of a task |
 | `eval` | one line of Python on the loop (`x`, `z`, `s`, `sock(task, socket)`, `frame`, `np`); it can read **and change** anything in the script's process |
+| `sources` | the sources the script declares (controls, quantities, taps) with their bounds, unit and dtype: what a widget can be bound to |
+| `widgets`, `check_layout` | the built-in widgets and what each takes; checks a layout file against them (MCP tools; from a shell: `spulse widgets`, `spulse check`) |
 | `profile`, `output` | the tasks that take the most time; the last lines the script printed |
 | `stop` | stops the session |
 
 Tasks are given by name (`mul`, `Binaryop<mul>.perform`) or by id (`#4`); a name that matches several tasks is refused with their ids. The tasks SPUlse inserts to observe sockets never appear. Every output is bounded in size, so a long sequence or a large socket cannot flood the agent's context.
+
+## Composing a page
+
+An agent can also write the [layout](layout.md) of a page: it is a JSON file next to the script, reloaded by the page as soon as it is saved, so you see each change without relaunching. The agent needs to know what exists, and to be told when it is wrong:
+
+1. `spulse ctl start SCRIPT`, then `spulse ctl sources`: what the script declares (`control:gain`, `scalar:snr`, `tap:tone`...) with bounds, unit and dtype.
+2. `spulse widgets` and `spulse widgets TYPE`: the widgets, the sources each one takes, its properties and size.
+3. Write `<script>.layout.json`, then `spulse check LAYOUT --live`: the layout is checked against the sources the script really declares, and every message names the widget and what to change. Fix, check again.
+
+With MCP the same loop is the tools `sources`, `widgets(type)` and `check_layout(path)` (which checks against the session when there is one).
+
+The same file is what you edit on the page (right click, *Add a widget*, drag, *Save the page*): an agent and a person can alternate on it.
 
 ## MCP server
 
@@ -63,7 +77,7 @@ Install the extra in the environment that has StreamPU, and point the client at 
 
 Without the extra, `spulse mcp` says so in one line (`pip install "spulse[mcp]"`) and exits.
 
-**Permissions.** `status`, `graph`, `inspect`, `profile` and `output` are marked read-only, so a client can allow them without asking. `eval` is marked destructive: keep it on confirmation.
+**Permissions.** `status`, `graph`, `sources`, `widgets`, `check_layout`, `inspect`, `profile` and `output` are marked read-only, so a client can allow them without asking. `eval` is marked destructive: keep it on confirmation.
 
 **Lifetime.** The server owns the sessions it starts. It stops them when it exits, and `start` has a `max_time` (30 minutes by default, `0` for none) after which the session is stopped. A script that is not started by the server (one you launched with `spulse run`, or `spulse ctl start`) is found through its [session file](editor-contract.md#2-find-a-session) when no session was started.
 

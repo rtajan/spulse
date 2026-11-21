@@ -15,7 +15,7 @@ Text messages are JSON, one object per frame, with an `op` field.
 
 - `seq` counts the values published by the source since startup.
 - On subscription, the last known value is sent right away (if there is one).
-- **Coalesced values**: a slow client only receives the last value of each source, never a growing backlog. The current sources are states. Sources of type `records` would need a non-coalesced mode.
+- **Coalesced values**: a slow client only receives the last value of each source, never a growing backlog. The current sources are states, and a `records` source (the log) publishes its whole list each time, so coalescing loses nothing.
 
 ## Client to server
 

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../spulse/schemas/layout.schema.json",
+  "version": 1,
+  "title": "Link analysis",
+  "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
+  "widgets": [
+    {"id": "intro", "type": "text", "x": 0, "y": 0, "w": 6, "h": 2, "props": {"text": "## Link analysis\nSweep **SNR** and watch the eye, the error rate and the difference to the reference."}},
+    {"id": "snr", "type": "slider", "source": "control:snr_db", "x": 6, "y": 0, "w": 4, "h": 2},
+    {"id": "led", "type": "status-led", "title": "Link", "source": "scalar:snr", "x": 10, "y": 0, "w": 2, "h": 2, "props": {"good": 9, "warn": 6}},
+    {"id": "eye", "type": "eye-diagram", "source": "tap:baseband", "x": 0, "y": 2, "w": 4, "h": 8, "props": {"sps": 8, "span": 2, "offset": 0, "trail": 3}},
+    {"id": "spectrum", "type": "periodogram", "source": "tap:qpsk", "x": 4, "y": 2, "w": 4, "h": 8, "props": {"nfft": 1024, "peaks": 2, "ymin": -80, "ymax": 10}},
+    {"id": "diff", "type": "socket-diff", "title": "QPSK against its reference", "sources": {"a": "tap:qpsk", "b": "tap:reference"}, "x": 8, "y": 2, "w": 4, "h": 8, "props": {"tol": 0.2}},
+    {"id": "trend", "type": "trend", "source": "scalar:snr", "x": 0, "y": 10, "w": 4, "h": 6, "props": {"window": 60, "warn": 9, "alarm": 6}},
+    {"id": "ber", "type": "ber-curve", "title": "BER against SNR", "sources": {"x": "control:snr_db", "y": "scalar:ber"}, "x": 4, "y": 10, "w": 4, "h": 6, "props": {"xlabel": "SNR (dB)"}},
+    {"id": "alerts", "type": "alerts", "x": 8, "y": 10, "w": 4, "h": 3, "props": {"rules": [{"source": "scalar:snr", "op": "<", "value": 6, "label": "SNR too low"}, {"source": "scalar:ber", "op": ">", "value": 0.001, "label": "BER above 1e-3"}]}},
+    {"id": "log", "type": "log", "x": 8, "y": 13, "w": 4, "h": 3}
+  ]
+}

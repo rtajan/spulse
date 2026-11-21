@@ -26,19 +26,37 @@ spulse run --auto seq.py                          # a script with no SPUlse line
 
 Environment read by `SPUlse` (below the code, above the [settings](settings.md)): `SPULSE_PORT`, `SPULSE_PAUSED=0|1` (start paused: no frame runs before the debugger or the page presses play), `SPULSE_PROBES=all`, `SPULSE_NO_BROWSER`. `SPULSE_SESSION_FILE` moves the session file `.spulse/session.json`, or disables it (`off`): see [VS Code](vscode.md).
 
+## `spulse widgets`
+
+Lists the built-in widgets, and describes one: the sources it takes, its properties (type, range, default) and its usual size. It is the catalogue to read before writing a [layout](layout.md) by hand, or to give to an [AI agent](ai-agents.md) that composes a page. It is generated from the widgets' manifests ([widgets.md](widgets.md)), so it is never out of date.
+
+```
+$ spulse widgets kpi
+kpi: KPI tile
+  Value of a quantity and its recent history.
+  source: scalar  ("source": id; omitted: the only declared one of that type)
+  size: w 3 h 2 (minimum 2 x 2)
+  props:
+    label: string  Label (defaults to the source's).
+    digits: integer [0..6] = 1  Decimals.
+    ...
+```
+`spulse widgets` alone gives one line per widget; `--json` prints the catalogue as JSON.
+
 ## `spulse check`
 
-Checks layout files: valid JSON, structure, grid (overflows, overlaps), unique identifiers. A widget type that is not built into SPUlse is reported as a warning (it may be a plugin).
+Checks layout files: valid JSON, structure, grid (overflows, overlaps), unique identifiers, then each widget against its manifest: a property it does not have, of the wrong type or out of range, a source role it does not have, a source of a type it does not accept. A widget type that is not built into SPUlse is reported as a warning (it may be a plugin).
 
 ```
 $ spulse check spulse/layouts/default.json my_layout.json trial.json
 spulse/layouts/default.json: ok
 my_layout.json: ok
   warning: typo_type: widget type 'nope' is not a built-in one (a plugin?)
-trial.json: 1 problem(s)
+trial.json: 2 problem(s)
   error: widgets[1] (b): overlaps widgets[0]
+  error: k: property "digits" must be <= 6
 ```
-Exit code 1 if a file has an error, 0 otherwise. What only the page can check is not covered: a source unknown to the server (it depends on the sequence) or a property refused by a widget's manifest are still reported in the widget's frame.
+Exit code 1 if a file has an error, 0 otherwise. Without a session the type of a source is read from its identifier (`control:`, `scalar:`, `tap:`...), which cannot tell whether it exists. With **`--live`** the sources are those the running session declares (start it with `spulse ctl start SCRIPT`; `--session FILE` chooses one): an unknown source, a widget with several candidate sources and no choice, or a default source the script does not declare are then reported too, as the page would show them in the widget's frame.
 
 ## `spulse ctl`
 
@@ -56,6 +74,7 @@ spulse ctl stop
 | Command | Does |
 | --- | --- |
 | `start SCRIPT [ARGS...]` | starts the script paused, with a probe on every socket (`--no-probes` to skip them); prints the tasks, their links and the [control flow blocks](control-flow.md) |
+| `sources` | the sources the script declares (controls with their bounds and unit, quantities, taps with dtype and size), and the automatic ones apart: what a widget of a [layout](layout.md) can be bound to |
 | `status` | `running`, `paused` or `stopped`, the frame, the task that ran last and the next one, the breakpoint that stopped it |
 | `graph` | the tasks, their links and the blocks, without the tasks SPUlse inserts to observe sockets |
 | `continue [--timeout S]` | runs and **waits** for a breakpoint, the end of the script or the timeout (30 s by default; the sequence then keeps running) |

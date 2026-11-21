@@ -39,6 +39,18 @@ check("resolve: no candidate", r.errors[0].includes("no source of type scalar"))
 r = resolveSources({}, graph, SOURCES.filter(s => s.type !== "task_stats"));
 check("resolve: optional role may stay unbound", eq(r, { bindings: { graph: "graph" }, errors: [] }));
 
+const TAPS = [{ id: "tap:wave", type: "vector" }, { id: "tap:Tone.out", type: "vector", auto: true },
+  { id: "tap:Mix.out", type: "vector", auto: true }, { id: "debug:socket", type: "vector" }];
+const signal = { type: "periodogram", label: "P", accepts: ["vector", "complex_vector"] };
+r = resolveSources({}, signal, [...SOURCES, ...TAPS]);
+check("resolve: the tap the script declares wins over the automatic ones and the debugger's", eq(r, { bindings: { source: "tap:wave" }, errors: [] }));
+r = resolveSources({}, signal, [...SOURCES, ...TAPS.filter(s => s.auto)]);
+check("resolve: several automatic taps stay ambiguous, without the debugger's", r.errors[0].includes("tap:Tone.out, tap:Mix.out") && !r.errors[0].includes("debug:"));
+r = resolveSources({}, signal, [...SOURCES, TAPS[0], { id: "tap:other", type: "vector" }]);
+check("resolve: two taps of the script stay ambiguous", r.errors[0].includes("several") && r.errors[0].includes("tap:wave, tap:other"));
+r = resolveSources({ source: "debug:socket" }, signal, [...SOURCES, ...TAPS]);
+check("resolve: a source named in the layout is taken even if internal", eq(r, { bindings: { source: "debug:socket" }, errors: [] }));
+
 const seqWidget = { type: "sequence-control", label: "S", sources: {
   state: { accepts: ["control"], default: "control:sequence" },
   reset: { accepts: ["control"], default: "control:sequence_reset", required: false } } };

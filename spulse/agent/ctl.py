@@ -1,7 +1,7 @@
 """``spulse ctl``: drive a debug session from a shell, one command at a time (what an AI agent with a shell, a script or a CI job uses).
 
     spulse ctl start SCRIPT [ARGS...]       start paused, print the tasks
-    spulse ctl status | graph | output | profile | inspect TASK [SOCKET]
+    spulse ctl status | graph | sources | output | profile | inspect TASK [SOCKET]
     spulse ctl step [task|frame|N] | continue [--timeout S] | pause
     spulse ctl break add TASK [--before] [--socket S] [--if EXPR] | list | rm ID | clear
     spulse ctl eval EXPR | sessions | stop [--all]
@@ -32,6 +32,7 @@ def parser():
 
     sub.add_parser("status", help="running / paused / stopped, the position, the breakpoint that stopped it")
     sub.add_parser("graph", help="the tasks, their links and the control flow blocks")
+    sub.add_parser("sources", help="the sources the script declares (controls, quantities, taps): what a widget of a layout can be bound to")
 
     st = sub.add_parser("step", help="run one task (default), the rest of the frame, or N frames")
     st.add_argument("what", nargs="?", default="task", help="task, frame or a number of frames")
@@ -102,6 +103,8 @@ def execute(args):
         return "status", agent.status()
     if op == "graph":
         return "graph", agent.graph()
+    if op == "sources":
+        return "sources", agent.sources()
     if op == "step":
         what = args.what
         if what.isdigit():

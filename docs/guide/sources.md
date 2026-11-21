@@ -12,11 +12,12 @@ A widget subscribes to a source, never directly to StreamPU. A source has an ide
 | `state:debug` | `state` | step-by-step position: `paused`, `can_step`, `frame`, `last`, `next`, `mid_frame`, `selected`, `sockets`, `error`; metadata `tasks` (id, name, module) | `add_run_control` (debug mode) |
 | `debug:socket`, `debug:socket_iq` | `vector`, `complex_vector` | the inspected socket of the task that has just run, as values and as I/Q pairs | `add_run_control` (debug mode) |
 | `control:debug_step`, `debug_count`, `debug_task`, `debug_socket` | `control` | stepping commands, see [debug.md](debug.md) | `add_run_control` (debug mode) |
+| `records:log` | `records` | the last lines of the log, `{lines: [{t, level, text}], total}` (`level`: `info`, `warn`, `error`); the script adds its own with `monitor.log("text", level)` (or `pulse.log(...)`), SPUlse adds the layout reloaded or refused and the sequence started, paused or stopped. Always declared | automatic |
 | `scalar:<name>` | `scalar` | rate in events per second; metadata: `label`, `unit` | `add_rate` |
 | `scalar:<name>` | `scalar` | a quantity read every period; metadata: `label`, `unit`, `min`, `max` | `add_scalar` |
 | `scalar:fifo.<module>` | `scalar` | FIFO level of an isolated module (a threaded module with `fifo_level`); `min` 0, `max` capacity | automatic |
 
-The `state` type is a current structured value (the last one overwrites the previous one), as opposed to `scalar`, a number. The `records` type is reserved for tables of rows.
+The `state` type is a current structured value (the last one overwrites the previous one), as opposed to `scalar`, a number. The `records` type is a list of rows that is published whole each time (the log keeps its last 500 lines), so a slow client still gets the complete list.
 
 ## Declaring a quantity
 

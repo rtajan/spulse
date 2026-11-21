@@ -102,6 +102,10 @@ class SPUlse:
         """See ``SequenceMonitor.add_scalar``."""
         return self._declare("add_scalar", *args, **kwargs)
 
+    def log(self, *args, **kwargs):
+        """See ``SequenceMonitor.log``: a line for the ``log`` widget."""
+        return self._declare("log", *args, **kwargs)
+
     def tap(self, socket, name, **kwargs):
         """Observe ``socket`` as the source ``tap:<name>`` (see ``spulse.Tap``); before ``start``. Returns the tap."""
         if self.monitor is not None:

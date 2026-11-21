@@ -41,6 +41,22 @@ Run the script, adjust the widgets with their gear, press **Save layout** in the
 spulse check my_layout.json        # exit code 1 if it has an error; unknown widget types are warnings (a plugin?)
 ```
 
+## Composing a page by hand
+
+Write `<script>.layout.json` next to the script (the page reloads it when it is saved). Do not guess the widgets: ask.
+
+```
+spulse ctl start script.py          # the sources the script declares exist once it runs
+spulse ctl sources                  # control:gain, scalar:snr, tap:tone... with bounds, unit, dtype
+spulse widgets                      # one line per widget
+spulse widgets kpi                  # its sources ("source" or "sources": {role: id}), its props with type and range, its size
+spulse check script.layout.json --live
+```
+
+With the MCP tools: `sources`, `widgets` (with `type`), `check_layout`.
+
+The grid has 12 columns by default; `x + w` must not pass it and widgets must not overlap. Leave `source` out when the script declares a single source of the type the widget takes (the automatic taps and the `debug:*` sources do not count once the script declares a tap of its own). `check --live` reports an unknown source, a choice left open between several, a property the widget does not have: fix what it names and run it again until it says `ok`. `pulse.log("text", "warn")` adds a line to the `log` widget. Read the guide page on [layouts](https://github.com/rtajan/spulse/blob/main/docs/guide/layout.md) for tabs and side columns.
+
 ## Gotchas
 
 - Stepping and breakpoints need a single thread (`n_threads=1`, the default).

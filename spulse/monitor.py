@@ -28,6 +28,10 @@ STATIC_DIR = Path(__file__).parent / "static"
 DEFAULT_LAYOUT = Path(__file__).parent / "layouts" / "default.json"
 
 
+_LOG_KEPT = 500     # lines the log source keeps
+_LEVELS = ("info", "warn", "error")
+
+
 _UNSET = object()   # an argument that was not given: the settings decide
 
 
@@ -140,6 +144,12 @@ class SequenceMonitor:
         self.sources.add("graph", "graph")
         self.sources.add("task_stats", "task_stats", period=period)
         self.sources.publish("graph", self._graph_value())
+        self._log = deque(maxlen=_LOG_KEPT)   # the lines of the ``records:log`` source (docs/guide/sources.md)
+        self._log_total = 0
+        self._log_dirty = False
+        self._log_lock = threading.Lock()
+        self.sources.add("records:log", "records", label="Log")
+        self.sources.publish("records:log", {"lines": [], "total": 0})
         self._controls = {}
         self._controls_lock = threading.Lock()
         self._rates = []  # (name, label, counter) declared with add_rate
@@ -193,6 +203,28 @@ class SequenceMonitor:
             self.sources.add(sid, "control", **{k: v for k, v in ctrl.items() if k != "value"})
         self.sources.publish(sid, ctrl["value"])
         return self
+
+    def log(self, text, level="info"):
+        """Add a line to the ``records:log`` source, shown by the ``log`` widget (``level``: ``info``, ``warn`` or ``error``).
+
+        Safe from any thread and cheap (a lock and an append): the lines reach the pages on the next sampling period, so a
+        script may call it from a task. Only the last 500 lines are kept; a line is cut to 2000 characters.
+        """
+        if level not in _LEVELS:
+            raise ValueError(f"level must be one of {', '.join(_LEVELS)}")
+        text = str(text)
+        with self._log_lock:
+            self._log.append({"t": time.time(), "level": level, "text": text if len(text) <= 2000 else text[:2000] + "…"})
+            self._log_total += 1
+            self._log_dirty = True
+
+    def _publish_log(self):
+        with self._log_lock:
+            if not self._log_dirty:
+                return
+            value = {"lines": list(self._log), "total": self._log_total}
+            self._log_dirty = False
+        self.sources.publish("records:log", value)
 
     def add_rate(self, name, source, label=None):
         """Show how many events per second ``source`` counts, e.g. detected frames.
@@ -302,6 +334,10 @@ class SequenceMonitor:
                 except OSError:
                     pass
         self._layout_version += 1
+        if self._layout_error:
+            self.log(f"layout {p.name} refused: {self._layout_error}", "error")
+        else:
+            self.log(f"layout {p.name} reloaded")
         return True
 
     def _graph_value(self):
@@ -444,6 +480,7 @@ class SequenceMonitor:
             ctrl, _ = self._controls["sequence"]
             ctrl["value"] = state
         self.sources.publish("control:sequence", state)
+        self.log("sequence " + {RUNNING: "running", PAUSED: "paused", STOPPED: "stopped"}.get(state, f"state {state}"))
 
     def reset_stats(self):
         """Zero the counters and durations of every task. Must run on the thread that runs the
@@ -683,6 +720,7 @@ class SequenceMonitor:
                                       "avg_duration": [t["avg_duration"] for t in snap["tasks"]],
                                       "calls_per_sec": [t["calls_per_sec"] for t in snap["tasks"]]})
             self.sources.publish("task_stats", {**snap, "controls": self.controls()})
+            self._publish_log()
             for r in snap["rates"]:
                 self.sources.publish(f"scalar:{r['name']}", r["per_sec"])
             for p, part in zip(self.parts, snap["parts"]):
