@@ -4,7 +4,8 @@ const vscode = require("vscode");
 const fs = require("fs");
 const path = require("path");
 const { SpulseAdapter } = require("./lib/adapter");
-const { makeApi, makeStart, readSession } = require("./lib/host");
+const { makeApi, makeStart, readSession, killAll } = require("./lib/host");
+const { pickInterpreter, pagePath, panelHtml, statusFor } = require("./lib/decide");
 
 let statusItem, panel, panelUrl = null, pollTimer = null, discovered = null;
 const live = { url: null };   // the session this editor follows: a debug session of ours, else a session file of the workspace
@@ -34,10 +35,7 @@ class InlineAdapter {
     this._emitter = new vscode.EventEmitter();
     this.onDidSendMessage = this._emitter.event;
     const log = (text, category) => this._emitter.fire({ type: "event", seq: 0, event: "output", body: { category, output: text } });
-    const start = makeStart(log, (code) => {
-      log(`the script ended${code === null ? "" : ` (code ${code})`}\n`, "console");
-      this.adapter.finish();
-    });
+    const start = makeStart(log, () => this.adapter.finish());   // the end of the script is the end of the session: nothing to print
     this.adapter = new SpulseAdapter({
       send: (m) => this._emitter.fire(m),
       log,
@@ -45,7 +43,13 @@ class InlineAdapter {
         const s = await start(args);
         live.url = s.api.url;
         refresh();
-        return { api: s.api, stop: async () => { live.url = null; await s.stop(); refresh(); } };
+        if (vscode.workspace.getConfiguration("spulse").get("openPanelOnLaunch")) openPanel("").catch(() => {});
+        return { api: s.api, stop: async () => {
+          live.url = null;
+          await s.stop();
+          if (panel && vscode.workspace.getConfiguration("spulse").get("closePanelOnStop")) panel.dispose();
+          refresh();
+        } };
       },
     });
     this.timer = setInterval(() => this.adapter.poll().catch(() => {}), 250);
@@ -61,17 +65,12 @@ class InlineAdapter {
 }
 
 function interpreter(folder) {
-  const own = vscode.workspace.getConfiguration("spulse").get("python");
-  if (own) return own;
-  const py = vscode.workspace.getConfiguration("python", folder).get("defaultInterpreterPath");
-  if (py && py !== "python") return py;
-  if (folder) {
-    for (const rel of [".venv/bin/python", ".venv/Scripts/python.exe"]) {
-      const p = path.join(folder.uri.fsPath, rel);
-      if (fs.existsSync(p)) return p;
-    }
-  }
-  return "python3";
+  return pickInterpreter({
+    own: vscode.workspace.getConfiguration("spulse").get("python"),
+    pythonExt: vscode.workspace.getConfiguration("python", folder).get("defaultInterpreterPath"),
+    folder: folder && folder.uri.fsPath,
+    exists: fs.existsSync,
+  });
 }
 
 const configProvider = {
@@ -108,44 +107,36 @@ async function openPanel(hash) {
     return;
   }
   const external = (await vscode.env.asExternalUri(vscode.Uri.parse(url))).toString().replace(/\/$/, "");
-  const target = `${external}/?theme=${themeName()}${hash ? "#" + hash : ""}`;
+  const target = pagePath(external, themeName(), hash);
+  const cfg = vscode.workspace.getConfiguration("spulse");
   if (!panel) {
-    panel = vscode.window.createWebviewPanel("spulse", "SPUlse", { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+    panel = vscode.window.createWebviewPanel("spulse", "SPUlse", { viewColumn: cfg.get("splitEditor") ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active, preserveFocus: true },
       { enableScripts: true, retainContextWhenHidden: true });
+    if (cfg.get("collapseSideBars")) {
+      vscode.commands.executeCommand("workbench.action.closeSidebar");
+      vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar");
+    }
     panel.onDidDispose(() => { panel = null; panelUrl = null; });
   }
   panelUrl = target;
-  const origin = new URL(target).origin;
-  panel.webview.html = `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${origin} http: https:; style-src 'unsafe-inline';">
-<style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;background:transparent}</style></head>
-<body><iframe src="${target}"></iframe></body></html>`;
+  panel.webview.html = panelHtml(target);
   panel.reveal(undefined, true);
 }
 
 async function refresh() {
   discovered = discover();
   const url = currentUrl();
-  if (!url) {
-    statusItem.text = "$(circle-outline) SPUlse";
-    statusItem.tooltip = "No SPUlse session. Click to debug the current script.";
-    statusItem.command = "spulse.debug";
-    return;
+  let dbg = null, seq = null;
+  if (url) {
+    try {
+      const api = makeApi(url);
+      [dbg, seq] = await Promise.all([api.get("/api/source?id=state:debug"), api.get("/api/source?id=control:sequence")]);
+    } catch (e) { dbg = null; }
   }
-  statusItem.command = "spulse.openPanel";
-  try {
-    const api = makeApi(url);
-    const [dbg, seq] = await Promise.all([api.get("/api/source?id=state:debug"), api.get("/api/source?id=control:sequence")]);
-    const st = dbg.data || {};
-    const run = seq.data != null ? seq.data : st.paused ? 2 : 1;
-    const icon = run === 0 ? "$(debug-stop)" : run === 2 ? "$(debug-pause)" : "$(play)";
-    const words = run === 0 ? "stopped" : run === 2 ? "paused" : "running";
-    statusItem.text = `${icon} SPUlse ${words}${st.frame != null ? ` · frame ${st.frame}` : ""}`;
-    statusItem.tooltip = `${url}\nClick to open the panel`;
-  } catch (e) {
-    statusItem.text = "$(warning) SPUlse";
-    statusItem.tooltip = `${url} does not answer`;
-  }
+  const s = statusFor(url, dbg, seq);
+  statusItem.text = s.text;
+  statusItem.tooltip = s.tooltip;
+  statusItem.command = s.command;
 }
 
 function activate(context) {
@@ -180,6 +171,7 @@ function activate(context) {
 
 function deactivate() {
   clearInterval(pollTimer);
+  killAll();   // no script left running, so no port held
 }
 
 module.exports = { activate, deactivate };

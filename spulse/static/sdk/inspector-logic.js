@@ -9,6 +9,7 @@ import { manifestRoles } from "./logic.js";
  * Each field: `{key, kind, label, description, default, min, max, step, options}` where kind is
  * "select" (an enum), "integer", "number", "boolean", "text", "checks" (an array of strings picked from a list:
  * `items.enum` or `items["x-choices"]`, which also accepts values off the list) or "json" (other arrays and objects).
+ * `section` is the `x-section` of the property ("display": a boolean shown as a toggle switch in the first section; `x-label` gives it a title other than its key, `x-bulk: false` keeps it out of "All on" / "All off").
  */
 export function fieldsFor(schema) {
   const out = [];
@@ -22,9 +23,9 @@ export function fieldsFor(schema) {
     else if (def.type === "boolean") kind = "boolean";
     else if (def.type === "string") kind = "text";
     else kind = "json";
-    out.push({ key, kind, label: key, description: def.description || "", default: def.default,
+    out.push({ key, kind, label: def["x-label"] || key, bulk: def["x-bulk"] !== false, description: def.description || "", default: def.default,
       min: def.minimum, max: def.maximum, step: def.type === "integer" ? 1 : "any", options: def.enum || choices || null,
-      scale: def["x-scale"] || "linear", logMin: def["x-logMin"] });
+      section: def["x-section"] || "", scale: def["x-scale"] || "linear", logMin: def["x-logMin"] });
   }
   return out;
 }

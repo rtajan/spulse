@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "SPUlse: current file",
+      "type": "spulse",
+      "request": "launch",
+      "script": "${file}",
+      "probes": true,
+      "stopOnEntry": true
+    },
+    {
+      "name": "Run the SPUlse extension",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}/vscode", "${workspaceFolder}"]
+    }
+  ]
+}

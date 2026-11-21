@@ -14,13 +14,14 @@ export class GraphWidget extends SequenceView {
       mode: { type: "string", enum: ["compact", "detail"], default: "compact", description: "Compact: identical tasks of parallel branches are grouped. Detailed: every task." },
       aggregate: { type: "string", enum: ["sum", "mean"], default: "sum", description: "Duration of a group of tasks: the sum or the mean of its members (compact mode)." },
       direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Graph direction: left to right or top to bottom." },
-      sockets: { type: "boolean", default: true, description: "Write the socket names on each link and, when the sequence is paused in the debugger, the first 4 values of the socket." },
-      structures: { type: "boolean", default: true, description: "Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too." },
-      operators: { type: "boolean", default: true, description: "Draw the operators (Binaryop<add>, Unaryop<neg>...) as a circle holding their symbol (+, \u2212, \u00d7...) instead of a task card." },
-      constants: { type: "boolean", default: true, description: "Draw a constant (an array built with streampu.array) as a pill holding its value." },
-      slicers: { type: "boolean", default: true, description: "Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index." },
-      incrementers: { type: "boolean", default: true, description: "Draw an Incrementer as a pill holding += 1 instead of a task card." },
-      typeColors: { type: "boolean", default: true, description: "Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey." },
+      sockets: { type: "boolean", default: true, "x-section": "display", description: "Write the socket names on each link and, when the sequence is paused in the debugger, the first 4 values of the socket." },
+      structures: { type: "boolean", default: true, "x-section": "display", description: "Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too." },
+      operators: { type: "boolean", default: true, "x-section": "display", description: "Draw the operators (Binaryop<add>, Unaryop<neg>...) as a circle holding their symbol (+, \u2212, \u00d7...) instead of a task card." },
+      constants: { type: "boolean", default: true, "x-section": "display", description: "Draw a constant (an array built with streampu.array) as a pill holding its value." },
+      slicers: { type: "boolean", default: true, "x-section": "display", description: "Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index." },
+      incrementers: { type: "boolean", default: true, "x-section": "display", description: "Draw an Incrementer as a pill holding += 1 instead of a task card." },
+      tapProbes: { type: "boolean", default: true, "x-section": "display", "x-label": "Taps as probes", description: "Draw each tap as a probe on the socket it observes, without its task. Off, the tasks that taps add to the sequence (the copy of a socket) are boxes of the graph." },
+      linkColors: { type: "boolean", default: true, "x-section": "display", "x-label": "Link colors by type", "x-bulk": false, description: "Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey." },
       panels: { type: "string", enum: ["tabs", "stack"], default: "tabs", description: "Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column." },
       probes: { type: "string", enum: ["all", "declared", "none"], default: "all",
         description: "Probes drawn: all (those of probes=\"all\" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup)." } } },
@@ -36,8 +37,8 @@ export class GraphWidget extends SequenceView {
   extraOptions() {
     this.panels = new Map();  // probe id -> its open panel
     return {
-      controls: false, toolbar: false, sockets: this.props.sockets, rankdir: this.props.direction, structures: this.props.structures,
-      operators: this.props.operators, constants: this.props.constants, incrementers: this.props.incrementers, slicers: this.props.slicers, typeColors: this.props.typeColors,
+      controls: false, toolbar: false, sockets: this.props.sockets, rankdir: this.props.direction, structures: this.props.structures, tapProbes: this.props.tapProbes,
+      operators: this.props.operators, constants: this.props.constants, incrementers: this.props.incrementers, slicers: this.props.slicers, linkColors: this.props.linkColors,
       // taps are drawn as probes: a click opens (or closes) a panel observing the tap
       onProbe: probe => this.toggleProbe(probe),
       probeFilter: probe => this.props.probes === "all" || (this.props.probes === "declared" && !probe.auto),

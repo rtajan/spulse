@@ -19,7 +19,7 @@ export function layoutToSave(layout, entries, generated, active = 0, columns = n
     return rest;
   });
   for (const p of [...parked].reverse()) {
-    widgets = widgets.map(w => ((w.region === undefined || w.region === "main") && !(w.props && w.props.floating === true) && w.y >= p.y ? { ...w, y: w.y + p.h } : w));   // a floating widget is not in the grid: it was not moved up
+    if (!p.floats) widgets = widgets.map(w => ((w.region === undefined || w.region === "main") && !(w.props && w.props.floating === true) && w.y >= p.y ? { ...w, y: w.y + p.h } : w));   // a floating widget is not in the grid: it was not moved up
     widgets.unshift(p.raw);
   }
   const page = t => {
@@ -37,6 +37,18 @@ export function layoutToSave(layout, entries, generated, active = 0, columns = n
     if (!back.length) return t;
     return { ...t, widgets: t.widgets.map(w => { const e = back.find(b => b.id === w.id); if (!e) return w; const { home, ...rest } = e; return rest; }) };
   }) };
+}
+
+/**
+ * The graph keeps its display properties when you change tab: the graphs of tab `to` take the props of the first graph of tab `from`
+ * (direction, mode, sockets, operators...). Returns the layout unchanged when either tab has no graph.
+ */
+export function carryGraphProps(layout, from, to) {
+  if (!layout.tabs || from === to) return layout;
+  const src = (layout.tabs[from]?.widgets || []).find(w => w.type === "graph");
+  if (!src || !layout.tabs[to]) return layout;
+  const props = src.props || {};
+  return { ...layout, tabs: layout.tabs.map((t, i) => (i !== to ? t : { ...t, widgets: t.widgets.map(w => (w.type === "graph" ? { ...w, props: { ...props } } : w)) })) };
 }
 
 /** The tab to show for an address hash (`#debugger`): its index, else `fallback`. A tab is named by its `id`, else its title. */

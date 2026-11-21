@@ -1,6 +1,6 @@
 # Typed sources
 
-A widget subscribes to a source, never directly to StreamPU. A source has an identifier, a type, metadata and a last value. Implementation: [spulse/sources.py](../../spulse/sources.py).
+A widget subscribes to a source, never directly to StreamPU. A source has an identifier, a type, metadata and a last value. Implementation: [spulse/sources.py](https://github.com/rtajan/spulse/blob/main/spulse/sources.py).
 
 | Identifier | Type | Value | Declared by |
 | --- | --- | --- | --- |
@@ -14,9 +14,9 @@ A widget subscribes to a source, never directly to StreamPU. A source has an ide
 | `control:debug_step`, `debug_count`, `debug_task`, `debug_socket` | `control` | stepping commands, see [debug.md](debug.md) | `add_run_control` (debug mode) |
 | `scalar:<name>` | `scalar` | rate in events per second; metadata: `label`, `unit` | `add_rate` |
 | `scalar:<name>` | `scalar` | a quantity read every period; metadata: `label`, `unit`, `min`, `max` | `add_scalar` |
-| `scalar:fifo.<module>` | `scalar` | FIFO level of an isolated module (radio with `fifo_level`); `min` 0, `max` capacity | automatic |
+| `scalar:fifo.<module>` | `scalar` | FIFO level of an isolated module (a threaded module with `fifo_level`); `min` 0, `max` capacity | automatic |
 
-The `state` type is a current structured value (the last one overwrites the previous one), as opposed to `scalar`, a number. The `records` type arrives with the observation points (phase 3).
+The `state` type is a current structured value (the last one overwrites the previous one), as opposed to `scalar`, a number. The `records` type is reserved for tables of rows.
 
 ## Declaring a quantity
 

@@ -1,14 +1,6 @@
 # Getting started
 
-## Install
-
-From the repository root, in a virtual environment:
-```
-python3.13 -m venv .venv
-.venv/bin/pip install -e ".[dev]"     # spulse, websockets, pytest
-```
-StreamPU is not on PyPI: it must be installed in the same environment, or made visible with `STREAMPU_SITE=<site-packages of an environment that has it> scripts/setup-env.sh` (which also creates `.venv`).
-Dependency: `websockets` (installed with the package). Without it, the Monitor works over HTTP only. StreamPU must be installed in the same environment.
+Install the package first: [Installation](installation.md).
 
 ## The simplest way: `SPUlse`
 
@@ -47,7 +39,7 @@ Once started, `pulse.monitor` is the `SequenceMonitor`, and its methods can also
 
 ## Running the Monitor (sequence and loop of your own)
 
-For a sequence built elsewhere and a hand-written loop (like the ADSB `SequenceRunner`):
+For a sequence built elsewhere and a hand-written loop (for instance a runner class of your own):
 
 ```python
 import spulse
@@ -58,16 +50,16 @@ monitor.start()
 # ... run the sequence ...
 monitor.stop()
 ```
-`SequenceMonitor` can also be used as a context manager (`with`). Complete example: [examples/monitor_streampu.py](../../examples/monitor_streampu.py) (StreamPU only); `.venv/bin/python examples/monitor_streampu.py`.
+`SequenceMonitor` can also be used as a context manager (`with`). Complete example: [examples/monitor_streampu.py](https://github.com/rtajan/spulse/blob/main/examples/monitor_streampu.py) (StreamPU only); `.venv/bin/python examples/monitor_streampu.py`.
 
 Then open `http://127.0.0.1:8050/`: without a layout, the page is generated from what the script declares (sequence control, one tile per rate or quantity, one slider per control, graph, top, one view per tap). Adjust it with the widgets' gear, then **Save layout** saves it to `<script>.layout.json`, picked up at the next launch (see [layout](layout.md)). The original pages remain: `/graph`, `/top`, and `/embed` to embed them elsewhere.
 
 ## `SequenceMonitor` parameters
 
+The defaults below are the **settings** (`server.period`, `server.port`...): a user file, a project file `.spulse/settings.json`, and the arguments you give win in that order; see [settings](settings.md).
+
 | Parameter | Default | Role |
 | --- | --- | --- |
-The defaults of the table below are the **settings** (`server.period`, `server.port`...): a user file, a project file `.spulse/settings.json`, and the arguments you give win in that order; see [settings](settings.md).
-
 | `period` | 1.0 | seconds between two samples |
 | `window` | `period` | window (s) of the averages, time shares and rates |
 | `host`, `port` | 127.0.0.1, 8050 | address of the HTTP server |
@@ -81,7 +73,7 @@ The defaults of the table below are the **settings** (`server.period`, `server.p
 
 ```python
 monitor.add_control("gain", 40, 0, 60, unit="dB", on_change=set_gain)   # slider in the graph page
-monitor.add_rate("crc_ok", sink.send, label="CRC OK")                    # events per second
+monitor.add_rate("frames_ok", sink.send, label="Frames OK")                    # events per second
 ```
 For an action rather than a setting (a button), use `momentary=True`: `on_change` is called on every request, even with the same value, and the control rests at `min`. Any quantity is published with `add_scalar` (see [sources](sources.md)). The widgets that display them are described in [widgets.md](widgets.md).
 

@@ -10,7 +10,7 @@
 <script type="module">
   import { mount } from "/spulse/sdk/engine.js";
   const params = new URLSearchParams(location.search);
-  mount(document.getElementById("app"), { theme: params.get("theme") })
+  mount(document.getElementById("app"), { theme: params.get("theme"), host: params.get("host") })
     .then(h => { window.__spulse = h; })
     .catch(e => { document.getElementById("app").textContent = "SPUlse: " + e.message; });
 </script>

@@ -61,6 +61,31 @@ async function waitForSession(file, child, seconds) {
  * (a private one, so another session of the same project is never mistaken for this one). attach: ``url``, or the session file
  * ``sessionFile`` of the project.
  */
+const children = new Set();
+
+/** Signal the child and its process group (the script may have spawned others that hold the port). */
+function signalGroup(child, sig) {
+  try { process.kill(process.platform === "win32" ? child.pid : -child.pid, sig); } catch (e) { try { child.kill(sig); } catch (e2) { /* gone */ } }
+}
+
+/** SIGINT first (the script's own cleanup runs, as with Ctrl+C), then SIGKILL if it is not gone: the port is free on return. */
+async function killChild(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const gone = new Promise((r) => child.once("exit", r));
+  signalGroup(child, "SIGINT");
+  await Promise.race([gone, sleep(1500)]);
+  if (child.exitCode === null && child.signalCode === null) {
+    signalGroup(child, "SIGKILL");
+    await Promise.race([gone, sleep(1500)]);
+  }
+}
+
+/** Kill every process launched by the extension (the window closes or the extension is deactivated). */
+function killAll() {
+  for (const c of children) signalGroup(c, "SIGKILL");
+  children.clear();
+}
+
 function makeStart(log, onExit) {
   return async function start(args) {
     if (args.request === "attach" || (!args.script && (args.url || args.sessionFile))) {
@@ -79,13 +104,16 @@ function makeStart(log, onExit) {
     const file = path.join(os.tmpdir(), `spulse-${process.pid}-${Date.now()}.json`);
     const cmd = [...(args.pythonArgs || []), "-m", "spulse", "run"];
     if (args.port !== undefined) cmd.push("--port", String(args.port));
+    if (args.auto !== false) cmd.push("--auto");   // a script with no SPUlse line is debugged as spulse.debug() would
     cmd.push(args.script, ...(args.args || []));
     const env = {
       ...process.env, ...(args.env || {}), PYTHONUNBUFFERED: "1",
-      SPULSE_SESSION_FILE: file, SPULSE_PAUSED: "1", SPULSE_NO_BROWSER: "1",
+      SPULSE_SESSION_FILE: file, SPULSE_PAUSED: "1", SPULSE_NO_BROWSER: "1", SPULSE_EDITOR: "1",
     };
     if (args.probes) env.SPULSE_PROBES = "all";
-    const child = spawn(args.python || "python3", cmd, { cwd: args.cwd, env });
+    const child = spawn(args.python || "python3", cmd, { cwd: args.cwd, env, detached: process.platform !== "win32" });   // own process group: the stop reaches whatever the script spawned
+    children.add(child);
+    child.once("exit", () => children.delete(child));
     child.stdout.on("data", (d) => log(d.toString(), "stdout"));
     child.stderr.on("data", (d) => log(d.toString(), "stderr"));
     child.on("error", (e) => log(`cannot start ${args.python || "python3"}: ${e.message}\n`, "stderr"));
@@ -94,15 +122,11 @@ function makeStart(log, onExit) {
     return {
       api: makeApi(info.url),
       stop: async () => {
-        if (child.exitCode === null) {
-          child.kill("SIGINT");   // the script's own cleanup runs, as with Ctrl+C
-          await Promise.race([new Promise((r) => child.once("exit", r)), sleep(3000)]);
-          if (child.exitCode === null) child.kill("SIGKILL");
-        }
+        await killChild(child);
         try { fs.unlinkSync(file); } catch (e) { /* already removed by the session */ }
       },
     };
   };
 }
 
-module.exports = { makeApi, readSession, makeStart, PROTOCOL };
+module.exports = { makeApi, readSession, makeStart, killAll, PROTOCOL };

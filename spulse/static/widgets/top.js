@@ -16,13 +16,14 @@ export class TopWidget extends SequenceView {
       columns: { type: "array", items: { type: "string", enum: TOP_COLUMNS }, default: TOP_COLUMNS,
         description: "Columns of the table (a right click on a header also chooses them). Names that do not fit end with \"…\"." },
       widths: { type: "object", default: {}, description: "Width in pixels of each column, { \"name\": 220 }; drag the edge of a header to set it." },
+      hiddenTasks: { type: "boolean", default: false, "x-section": "display", description: "Also list the tasks the graph does not draw (the tasks of the taps, the Switcher and Iterator of loops and conditions). Off, the table only has the visible tasks, so the shares may not add up to 100 %." },
       summary: { type: "boolean", default: false,
         description: "Show the summary tiles above the table (otherwise, use the sequence-summary widget)." } } },
     size: { w: 5, h: 14, minW: 4, minH: 6 },
   };
 
   extraOptions() {
-    return { summary: !!this.props.summary, columns: this.props.columns, widths: this.props.widths, onProps: patch => this._keep(patch) };
+    return { hiddenTasks: !!this.props.hiddenTasks, hideHidden: true, summary: !!this.props.summary, columns: this.props.columns, widths: this.props.widths, onProps: patch => this._keep(patch) };
   }
 
   /** The columns or widths changed on the page: the page keeps them for "Save" (only what differs from the defaults). */

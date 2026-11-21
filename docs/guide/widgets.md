@@ -1,6 +1,6 @@
 # Widgets and manifest
 
-A widget is a Web Component that inherits from the SDK base class ([spulse/static/sdk/widget.js](../../spulse/static/sdk/widget.js)) and declares a **manifest**: the sources it accepts and the schema of its properties. Built-in widgets use the same API as plugins. Manifest schema: [spulse/schemas/manifest.schema.json](../../spulse/schemas/manifest.schema.json).
+A widget is a Web Component that inherits from the SDK base class ([spulse/static/sdk/widget.js](https://github.com/rtajan/spulse/blob/main/spulse/static/sdk/widget.js)) and declares a **manifest**: the sources it accepts and the schema of its properties. Built-in widgets use the same API as plugins. Manifest schema: [spulse/schemas/manifest.schema.json](https://github.com/rtajan/spulse/blob/main/spulse/schemas/manifest.schema.json).
 
 ```js
 static manifest = {
@@ -41,9 +41,9 @@ static manifest = {
 ```
 In the layout: `"sources": {"graph": "graph", "stats": "task_stats"}`, or nothing if the page has only one source of each type (see [layout](layout.md)).
 
-## Difference from the plan
+## `sources` and `accepts`
 
-The plan gave `accepts` alone. `sources` (named roles) completes it for widgets with several inputs, like the graph, which reads the topology and the statistics. `accepts` remains valid as a shortcut.
+`accepts` lists the source types a widget takes. `sources` (named roles) completes it for widgets with several inputs, like the graph, which reads the topology and the statistics. `accepts` remains valid as a shortcut.
 
 ## Writing a widget
 
@@ -60,7 +60,7 @@ class MyGauge extends Widget {
 }
 registerWidget(MyGauge);
 ```
-Complete, real example: [spulse/static/widgets/source-view.js](../../spulse/static/widgets/source-view.js).
+Complete, real example: [spulse/static/widgets/source-view.js](https://github.com/rtajan/spulse/blob/main/spulse/static/widgets/source-view.js).
 
 **What the base class does**: frame (title, body, error area), subscription to the bound sources, light/dark theme through CSS variables (`--sp-bg`, `--sp-panel`, `--sp-line`, `--sp-text`, `--sp-muted`, `--sp-accent`, `--sp-bad`), rendering at the next `requestAnimationFrame` (several `requestRender` calls make only one), resizing, isolated errors.
 
@@ -79,7 +79,7 @@ Available in the widget: `this.props` (validated properties, defaults filled in)
 
 Each widget has a **gear icon** at the top right of its frame (visible on hover or with the keyboard). It opens a panel on the right of the page, **generated from the widget's manifest**:
 
-- **General**: the title.
+- **Display** (first, only for widgets that declare it, like the graph): one toggle switch per display option (`sockets`, `structures`, `tapProbes`, `operators`, `constants`, `slicers`, `incrementers`, `linkColors`), with its description beside it, on = shown, plus **All on** / **All off** (they leave out `linkColors`, which is a colour choice, not a show/hide). A manifest puts a boolean property there with `"x-section": "display"`; `"x-label"` gives it a title other than its name (`tapProbes` reads "Taps as probes"), `"x-bulk": false` keeps it out of the two buttons.
 - **Sources**: one list per source role, which only offers sources of a compatible type (`default` or `automatic` when the layout names none). Changing source rebinds the widget immediately.
 - **Properties**: one field per property of the JSON schema: a list for an enumeration (`nfft`, `window`), a number field with its bounds, a checkbox, a text field, and a JSON area for an array or an object (`ideal`, `options`). Emptying a field restores the default value. A refused value (out of bounds, invalid JSON) shows its message under the field and the widget keeps its previous value.
 
@@ -97,9 +97,9 @@ A widget you write benefits from it without code: its manifest only needs to des
 
 | Type | Sources (role: type) | Properties | Role |
 | --- | --- | --- | --- |
-| `graph` | `graph`: graph, `stats`: task_stats | `mode` (`compact` / `detail`), `aggregate` (`sum` / `mean`), `sockets` (names on the links and, paused in the debugger, the first 4 values of each socket; true), `direction` (`LR` / `TB`, default `LR`), `structures` (boolean, default: on, in the gear), `operators` (operators as symbols in a circle, `Binaryop<add>` → +; on), `constants` (value of a constant written in its block; on), `incrementers` (an Incrementer drawn as `+= 1`; on), `slicers` (`x[a:b:c]` / `x[i]` written in the Slicer block; on), `typeColors` (links colored by data type: float32 teal, int orange, uint green, complex purple; on) | task graph, colored by share of time; search, zoom, groups; loops and conditions as blocks (see [Control flow](turbo.md#control-flow-blocks)) |
+| `graph` | `graph`: graph, `stats`: task_stats | `mode` (`compact` / `detail`), `aggregate` (`sum` / `mean`), `sockets` (names on the links and, paused in the debugger, the first 4 values of each socket; true), `direction` (`LR` / `TB`, default `LR`), `structures` (boolean, default: on, in the gear), `operators` (operators as symbols in a circle, `Binaryop<add>` → +; on), `constants` (value of a constant written in its block; on), `incrementers` (an Incrementer drawn as `+= 1`; on), `slicers` (`x[a:b:c]` / `x[i]` written in the Slicer block; on), `tapProbes` (default on: a tap is only its probe; off: the tasks that taps add are boxes of the graph), `linkColors` (links colored by data type: float32 teal, int orange, uint green, complex purple; on) | task graph, colored by share of time; search, zoom, groups; loops and conditions as blocks (see [Control flow](control-flow.md)) |
 | `controls` | none (reads every declared source) | none | every control and quantity the script declared (`add_control`, `add_scalar`, `add_rate`), each in the widget that suits it: slider, toggle, button, gauge or tile; what makes the page independent of the chain |
-| `top` | `graph`: graph, `stats`: task_stats | `mode`, `aggregate` | htop-style task table, with counters (frames, rate, load, memory)  · `columns`, `widths`: columns shown and their widths (right click on a header, drag the edge of a header); a name that does not fit ends with "…" |
+| `top` | `graph`: graph, `stats`: task_stats | `mode`, `aggregate` | htop-style task table, with counters (frames, rate, load, memory)  · `hiddenTasks` (false: the table only lists the tasks the graph draws, so the shares may not add up to 100 %; true: the tasks of the taps and the Switcher and Iterator of loops and conditions get their rows too; in the gear, with the display switches) · `columns`, `widths`: columns shown and their widths (right click on a header, drag the edge of a header); a name that does not fit ends with "…" |
 | `slider` | `source`: control | `label` | slider between `min` and `max`; a `live` control is sent while dragging, the others on release |
 | `field` | `source`: control | `label` | number field, sent on Enter or on loss of focus |
 | `toggle` | `source`: control | `label`, `on`, `off` | switch between two values (by default the control's `max` and `min`) |
@@ -120,13 +120,17 @@ A widget you write benefits from it without code: its manifest only needs to des
 | `breakpoints` | `debug`: state (default `state:debug`) | `breakpoints` | the debug mode's breakpoints: task, condition on the data, counters; see [debug.md](debug.md#breakpoints) |
 | `source-view` | `source`: any type | `maxChars` | raw value of a source as JSON |
 
+The control and quantity widgets side by side, bound to a script that declares a rate, a scalar and four controls ([examples/layouts/controls.json](https://github.com/rtajan/spulse/blob/main/examples/layouts/controls.json), shown by `.venv/bin/python examples/monitor_streampu.py --layout controls`): `kpi` and `gauge` read a quantity; `slider`, `select`, `field`, `toggle` and `button` drive a control, and `source-view` prints a raw source. The bar at the top is `sequence-control`.
+
+![kpi, gauge, slider, select, field, toggle, button and source-view](img/widgets-controls.png)
+
 Without `mode` or `aggregate`, the user's choice is remembered by the browser, as on `/graph` and `/top`. In a layout, `{"type": "graph"}` is enough: the two sources are unique, they are bound by themselves.
 
 The `graph` widget also marks, in [step-by-step mode](debug.md), the task that has just run and the next one. It draws the [taps](taps.md#taps-in-the-graph-probes) as clickable probes.
 
-The `graph` and `top` widgets use the drawing code of the `/graph` and `/top` pages (`SPUlse.mountGraph`, `SPUlse.mountTop` in [spulse.js](../../spulse/static/spulse.js)), which read their data through a `feed` supplied by the widget. The graph's control sliders are disabled in the widget: the controls have their own widgets. The controls remain available on the `/graph` page.
+The `graph` and `top` widgets use the drawing code of the `/graph` and `/top` pages (`SPUlse.mountGraph`, `SPUlse.mountTop` in [spulse.js](https://github.com/rtajan/spulse/blob/main/spulse/static/spulse.js)), which read their data through a `feed` supplied by the widget. The graph's control sliders are disabled in the widget: the controls have their own widgets. The controls remain available on the `/graph` page.
 
-**Controls**: the label, unit, bounds, step and help come from the control declared in Python (`add_control`). The five control widgets share the same behavior ([sdk/control.js](../../spulse/static/sdk/control.js)): a single request at a time (only the last value is kept if the user goes faster), values pushed by the server are ignored while the user acts and for 2.5 s afterwards, the value aligned by the server (bounds, step) is shown once the widget is at rest, and a refusal is shown in red ("not applied: ...") before the widget goes back to the value actually applied.
+**Controls**: the label, unit, bounds, step and help come from the control declared in Python (`add_control`). The five control widgets share the same behavior ([sdk/control.js](https://github.com/rtajan/spulse/blob/main/spulse/static/sdk/control.js)): a single request at a time (only the last value is kept if the user goes faster), values pushed by the server are ignored while the user acts and for 2.5 s afterwards, the value aligned by the server (bounds, step) is shown once the widget is at rest, and a refusal is shown in red ("not applied: ...") before the widget goes back to the value actually applied.
 
 **Quantities**: `kpi` and `gauge` read a `scalar` source. The `kpi` history is kept by the browser: it starts when the page opens.
 
@@ -134,7 +138,11 @@ The `graph` and `top` widgets use the drawing code of the `/graph` and `/top` pa
 
 They bind to a `vector` or `complex_vector` source, that is to a [tap](taps.md). A complex is an array of interleaved floats (I, Q, I, Q…): a tap on a `float32` socket of `2 N` elements declared with `complex=True` gives `N` samples.
 
-- **Spectra**: the periodogram and the waterfall compute the FFT in the browser ([sdk/dsp.js](../../spulse/static/sdk/dsp.js), no library; checked against numpy). The power is `|X[k]|² / (Σ window)²`: a complex sinusoid of amplitude A displays A² (0 dB for A = 1). A complex gives `nfft` points from −fs/2 to +fs/2; a real, `nfft/2 + 1` points from 0 to fs/2. Only the first `nfft` samples of the frame are used (padded with zeros if the frame is shorter). With `fs: 1` the frequencies are normalized (cycles per sample); otherwise the axis is in `unit` with a prefix (kHz, MHz).
+![Periodogram and waterfall of a tone, constellation and histogram of a QPSK source, samples in time](img/layout-signals.png)
+
+The page above is [examples/layouts/signal.json](https://github.com/rtajan/spulse/blob/main/examples/layouts/signal.json) (`.venv/bin/python examples/signals.py --layout signal`): the periodogram, the waterfall, the samples in time (`iq-time`) read the `tone` tap; the constellation, with its four ideal points as small circles, and the histogram of the magnitude read the `qpsk` tap. The two lines of the spectrum are the two sinusoids of the tone, at +0.125 and −0.3 cycle per sample.
+
+- **Spectra**: the periodogram and the waterfall compute the FFT in the browser ([sdk/dsp.js](https://github.com/rtajan/spulse/blob/main/spulse/static/sdk/dsp.js), no library; checked against numpy). The power is `|X[k]|² / (Σ window)²`: a complex sinusoid of amplitude A displays A² (0 dB for A = 1). A complex gives `nfft` points from −fs/2 to +fs/2; a real, `nfft/2 + 1` points from 0 to fs/2. Only the first `nfft` samples of the frame are used (padded with zeros if the frame is shorter). With `fs: 1` the frequencies are normalized (cycles per sample); otherwise the axis is in `unit` with a prefix (kHz, MHz).
 - **Frame size**: a tap keeps `max_elmts` elements (two per complex sample). For an FFT of `nfft` points, declare at least `2 * nfft` elements.
 - **Decimation**: a tap only copies one frame out of `every` and only sends `fps` per second; the widgets show the last frame received, not the whole stream. `iq-time` indicates when it displays the min and max of each pixel column.
 - **Theme**: the colors come from the page's CSS variables (light and dark).
@@ -160,27 +168,29 @@ The plots (`iq-time`, `periodogram`, `waterfall`, `constellation`) zoom and pan 
 | two fingers | pinch: horizontal zoom |
 
 Outside the plot frame (tick marks), the wheel scrolls the page normally. A "zoomed · double-click to reset" marker appears as long as the view is not automatic. In `iq-time`, zooming on time refits the vertical scale to the visible samples (unless you moved or fixed it). The view is not remembered: it returns to automatic if the widget is rebuilt (settings change).
-- Try it: `.venv/bin/python examples/signals.py` (click a probe of the graph to open the widget that suits it) ([signals.py](../../examples/signals.py)).
+- Try it: `.venv/bin/python examples/signals.py` (click a probe of the graph to open the widget that suits it) ([signals.py](https://github.com/rtajan/spulse/blob/main/examples/signals.py)).
 
 ## Sequence summary
 
-The `sequence-summary` widget displays the figures of the whole sequence as tiles: uptime (`uptime`), processed frames (`frames`), frames per second (`fps`), one rate per `add_rate` (`rates`), sequence time per frame (`perframe`), compute load with its gauge (`load`), radio FIFO level (`fifo`, only if there is one) and socket memory (`mem`). These are the tiles the `top` displayed above its table, computed the same way; in a dashboard, the `top` no longer shows them (`"props": {"summary": true}` brings them back).
+The `sequence-summary` widget displays the figures of the whole sequence as tiles: uptime (`uptime`), processed frames (`frames`), frames per second (`fps`), one rate per `add_rate` (`rates`), sequence time per frame (`perframe`), compute load with its gauge (`load`), radio FIFO level (`fifo`, only if there is one) and socket memory (`mem`). The figures at the top of the [signal page](#signal-widgets) are this widget. These are the tiles the `top` displayed above its table, computed the same way; in a dashboard, the `top` no longer shows them (`"props": {"summary": true}` brings them back).
 
 | Property | Default | Role |
 | --- | --- | --- |
 | `items` | all | tiles displayed, in the list's order; `"rates"` gives one rate per tile, `"rate:<name>"` a single rate. In the gear: one checkbox per tile |
-| `labels` | – | labels to change, per tile: `{"fps": "Frames / s", "rate:crc_ok": "CRC OK"}` |
+| `labels` | – | labels to change, per tile: `{"fps": "Frames / s", "rate:frames_ok": "Frames OK"}` |
 | `columns` | 0 | tiles per row (0: depends on the width) |
 
 ```json
 {"id": "summary", "type": "sequence-summary", "x": 0, "y": 4, "w": 12, "h": 2,
- "props": {"items": ["fps", "rate:crc_ok", "load"], "labels": {"fps": "Frames / s"}}}
+ "props": {"items": ["fps", "rate:frames_ok", "load"], "labels": {"fps": "Frames / s"}}}
 ```
 Sources: `task_stats` (role `stats`) and `graph` (role `graph`, for the socket memory), found by themselves.
 
 ## Sequence control
 
 The widget is a bar of round buttons like in a player: ⏸ / ▶ (pause and resume), ■ (stop: **two clicks** — the first turns the button into a red "✓ Confirm" pill for 3 s, even under the mouse; the second stops), ↺ (statistics reset), then the state (Running, Paused, Stopped). The state pills of the `graph` and `top` widgets follow too: "paused" or "stopped" instead of "running" (StreamPU does not know that the loop has stopped calling the sequence: the state comes from the sequence control). Each button has a tooltip and an `aria-label`; all are greyed out once the sequence is stopped.
+
+![The bar while the sequence is paused: resume, step a task, step the rest of the frame, step N frames, reset, stop](img/widgets-sequence-control.png)
 
 StreamPU can neither pause nor stop a sequence from the outside: `exec_n_times` goes to the end of its batch. The script's loop therefore queries SPUlse before each batch:
 
@@ -194,5 +204,5 @@ while run.gate():                    # False once the sequence is stopped
 - **Final stop**: after "Stop", the loop ends and the sequence does not restart from the page. `run.stop()` does the same from the script.
 - **Without `gate()`** in the loop, the page's requests have no effect: the loop must call it.
 - **Sources**: `control:sequence` (0 stopped, 1 running, 2 paused) and `control:sequence_reset` (action). Without `add_run_control()`, the widget shows "source not declared".
-- **Rights**: any connected client can drive. The server listens on 127.0.0.1 by default; per-role restriction will come with Debug mode (phase 3).
+- **Rights**: any connected client can drive. The server listens on 127.0.0.1 by default.
 - **Limit**: the reset only covers the tasks of thread 0 (like the current introspection).

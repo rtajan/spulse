@@ -10,7 +10,7 @@ import { buildWidget } from "./build.js";
 import { gridPlacement } from "./logic.js";
 import { arrange, borders, dragRect, moveBorder, resizeCorner } from "./arrange.js";
 import { createInspector } from "./inspector.js";
-import { layoutToSave, newEntry, pinnedEntry, tabFromHash } from "./usage-logic.js";
+import { carryGraphProps, layoutToSave, newEntry, pinnedEntry, tabFromHash } from "./usage-logic.js";
 import "../widgets/builtin.js";
 import { widgetFor } from "../widgets/controls.js";
 
@@ -166,6 +166,7 @@ export async function mount(root, opts = {}) {
   function showTab(i) {
     if (!layout.tabs || i === active) return;
     layout = layoutToSave(layout, entries, generated, active, columnsInfo(), parked);
+    layout = carryGraphProps(layout, active, i);   // the graph keeps its display properties from one tab to the other
     active = i;
     history.replaceState(null, "", "#" + encodeURIComponent(layout.tabs[i].id || layout.tabs[i].title));
     inspector.close();
@@ -403,14 +404,16 @@ export async function mount(root, opts = {}) {
     const tab = layout.tabs ? layout.tabs[active] : layout;
     // The controls widget has nothing to show when the script declared no control nor quantity: it is not built, and what is
     // under it moves up (it comes back where it was when the page is saved).
-    parked = tab.widgets.filter(w => w.type === "controls" && !(w.region in columns) && !conn.sources.some(src => widgetFor(src)))
-      .map(raw => ({ raw, y: raw.y, h: raw.h }));
+    // In VS Code (`?host=vscode`) the debug toolbar of the editor drives the sequence: the sequence-control widget is not built either.
+    parked = tab.widgets.filter(w => (w.type === "controls" && !(w.region in columns) && !conn.sources.some(src => widgetFor(src)))
+        || (opts.host === "vscode" && w.type === "sequence-control"))
+      .map(raw => ({ raw, y: raw.y, h: raw.h, floats: isFloating(raw) }));
     const shown = tab.widgets.filter(w => !parked.some(p => p.raw === w)).map(w => {
-      const up = (w.region in columns) ? 0 : parked.filter(p => w.y >= p.y + p.h).reduce((n, p) => n + p.h, 0);
+      const up = (w.region in columns) ? 0 : parked.filter(p => !p.floats && w.y >= p.y + p.h).reduce((n, p) => n + p.h, 0);
       return up ? { ...w, y: w.y - up } : w;
     });
     // the floating widgets of the other tabs, shown here too (they belong to the tab that declares them)
-    const foreign = !layout.tabs ? [] : layout.tabs.flatMap((t, i) => (i === active ? [] : t.widgets.filter(w => w.id !== undefined && isFloating(w) && !(w.region in columns))
+    const foreign = !layout.tabs ? [] : layout.tabs.flatMap((t, i) => (i === active ? [] : t.widgets.filter(w => w.id !== undefined && isFloating(w) && !(w.region in columns) && !(opts.host === "vscode" && w.type === "sequence-control"))
       .filter(w => !shown.some(o => o.id === w.id)).map(raw => ({ raw, home: i }))));
     const toBuild = [...shown.map(raw => ({ raw })), ...foreign];
     for (const { raw } of toBuild) if (raw.id !== undefined && previous.has(raw.id) && previous.get(raw.id).sig === sig(raw)) reused.set(raw.id, previous.get(raw.id).el);

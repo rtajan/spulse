@@ -1,4 +1,4 @@
-"""spulse.debug(): the debug page for a script of a dozen lines (examples/debug_quickstart.py)."""
+"""spulse.debug(): the debug page for a script of a dozen lines (examples/basics/01_add.py plus two lines)."""
 import importlib.util
 import json
 import os
@@ -20,9 +20,11 @@ pytestmark = [
 
 
 @pytest.fixture
-def quickstart():
+def quickstart(tmp_path):
+    script = tmp_path / "quickstart.py"
+    script.write_text((ROOT / "examples" / "basics" / "01_add.py").read_text() + "\nimport spulse\nspulse.debug()\n")
     port = random.randint(20000, 40000)
-    proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "debug_quickstart.py")], cwd=ROOT,
+    proc = subprocess.Popen([sys.executable, str(script)], cwd=ROOT,
                             env={**os.environ, "SPULSE_PORT": str(port), "SPULSE_NO_BROWSER": "1"},
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     url = f"http://127.0.0.1:{port}"

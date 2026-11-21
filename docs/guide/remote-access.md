@@ -10,7 +10,7 @@ The page opens its WebSocket on the address it was loaded from (`ws://<host>:<po
 
 ## How it works
 
-The HTTP server reads the start of each connection without consuming it (`MSG_PEEK`). A WebSocket request (`GET` with `Upgrade: websocket`) is handed to the WebSocket server (`WebSocketHub.adopt`), which publishes no port; any other request follows the usual HTTP path. Implementation: `_Server` and `_websocket_request` in [spulse/monitor.py](../../spulse/monitor.py), `adopt` in [spulse/ws.py](../../spulse/ws.py). Verified with `websockets` 13.1, 14.2, 15.0.1, 16.0 and 17.4.
+The HTTP server reads the start of each connection without consuming it (`MSG_PEEK`). A WebSocket request (`GET` with `Upgrade: websocket`) is handed to the WebSocket server (`WebSocketHub.adopt`), which publishes no port; any other request follows the usual HTTP path. Implementation: `_Server` and `_websocket_request` in [spulse/monitor.py](https://github.com/rtajan/spulse/blob/main/spulse/monitor.py), `adopt` in [spulse/ws.py](https://github.com/rtajan/spulse/blob/main/spulse/ws.py). Verified with `websockets` 13.1, 14.2, 15.0.1, 16.0 and 17.4.
 
 ## Options
 

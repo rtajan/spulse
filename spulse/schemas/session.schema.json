@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rtajan/spulse/spulse/schemas/session.schema.json",
+  "title": "SPUlse session file",
+  "description": "`.spulse/session.json` (or $SPULSE_SESSION_FILE): written when the monitor starts, removed at exit. An editor reads it to find a running session. A file whose process is gone is stale: check that `pid` is alive.",
+  "type": "object",
+  "required": ["protocol", "url", "host", "port", "pid"],
+  "properties": {
+    "protocol": { "const": 1, "description": "Version of this contract. A reader that does not know the value must ignore the file." },
+    "url": { "type": "string", "format": "uri", "description": "Base URL of the monitor (HTTP API, page and WebSocket)." },
+    "host": { "type": "string", "description": "Address the monitor listens on." },
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "HTTP port." },
+    "ws_port": { "type": ["integer", "null"], "minimum": 1, "maximum": 65535, "description": "WebSocket port; the HTTP port when the WebSocket is shared with it, null when there is none." },
+    "pid": { "type": "integer", "minimum": 1, "description": "Process that runs the sequence." },
+    "script": { "type": ["string", "null"], "description": "Absolute path of the script, null for an interactive session." },
+    "started": { "type": "number", "description": "Start time, seconds since the Unix epoch." }
+  },
+  "additionalProperties": true
+}

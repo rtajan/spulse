@@ -597,6 +597,13 @@
     { key: "share", label: "% of time", width: 190 },
   ];
 
+  /** Ids of the tasks the graph widget does not draw: the tasks of the taps (they are probes) and the Switcher / Iterator of the control flow blocks. */
+  function tasksNotDrawn(g) {
+    const ids = new Set((g.probes || []).map(p => p.tap_task));
+    for (const id of (g.structures && g.structures.hidden) || []) ids.add(id);
+    return ids;
+  }
+
   function mountTop(container, opts) {
     opts = Object.assign({ server: SCRIPT_ORIGIN, theme: "auto", title: "Sequence tasks", mode: null, aggregate: null }, opts);
     const feed = feedOf(opts);
@@ -872,8 +879,11 @@
 
     let stop = () => {}, reloading = false;
     const setGraph = g => {
-      graph = g;
-      graph.byId = Object.fromEntries(g.tasks.map(t => [t.id, t]));
+      // the table lists what the graph draws (opts.hideHidden, set by the widget), unless opts.hiddenTasks asks for the other tasks too
+      const gone = opts.hideHidden && !opts.hiddenTasks ? tasksNotDrawn(g) : new Set();
+      graph = gone.size ? Object.assign({}, g, { tasks: g.tasks.filter(t => !gone.has(t.id)),
+        edges: g.edges.filter(e => !gone.has(e.source) && !gone.has(e.target)) }) : g;
+      graph.byId = Object.fromEntries(graph.tasks.map(t => [t.id, t]));
       groups = findRepeatedGroups(graph);
       last = prev = null;
       open.clear();
@@ -1314,7 +1324,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       // dagre does not keep what is outside a block away from its border, so each task is laid out as a bigger box that
       // already holds the margins of the blocks around it: whatever dagre puts next to it stays clear of their borders.
       // The Switcher of an if / switch is a small shape (demultiplexer: one way in, several out; multiplexer: the reverse).
-      const showTypes = opts.typeColors == null || !!opts.typeColors;
+      const showTypes = opts.linkColors == null || !!opts.linkColors;
       const showOps = opts.operators == null || !!opts.operators;
       const opOf = n => {   // the symbol of an operator task (or of a group of identical ones)
         if (!showOps) return null;
@@ -1443,8 +1453,18 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         });
       }
 
+      // An operator (+, -, ...) fed twice by the same output (y = x + x): one link per input socket,
+      // fanned out on the circle, instead of a single link that looks like a single operand.
+      const isOp = key => { const n = vm.nodes.find(q => q.key === key); return !!n && glyphOf(n) === "op"; };
+      const drawn = [];
       for (const e of vm.edges) {
-        let pts = g.edge(e.source, e.target).points;
+        const dsts = [...new Set(e.sockets.map(([, b]) => b))].sort();
+        if (dsts.length > 1 && isOp(e.target))
+          dsts.forEach((d, i) => drawn.push({ ...e, sockets: e.sockets.filter(([, b]) => b === d), fan: i - (dsts.length - 1) / 2 }));
+        else drawn.push(e);
+      }
+      for (const e of drawn) {
+        let pts = g.edge(e.source, e.target).points.map(q => ({ ...q }));
         const a = anchors[e.source + "|" + outKey(e)];
         // leave the port perpendicular to the box before following dagre's route
         if (a) pts = [a, lr ? { x: a.x + 14, y: a.y } : { x: a.x, y: a.y + 14 }, ...pts.slice(1)];
@@ -1454,6 +1474,13 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         if (tp.width > td.w || tp.height > td.h) {
           pts = pts.slice(0, -1).concat(lr ? { x: tp.x - td.w / 2, y: Math.max(tp.y - td.h / 2 + 8, Math.min(tp.y + td.h / 2 - 8, last.y)) }
                                            : { x: Math.max(tp.x - td.w / 2 + 8, Math.min(tp.x + td.w / 2 - 8, last.x)), y: tp.y - td.h / 2 });
+        }
+        if (e.fan !== undefined) {
+          // spread the arrival (and the bend before it) across the circle, perpendicular to the flow
+          const off = e.fan * 16;
+          for (const q of pts.slice(1)) { if (lr) q.y += off; else q.x += off; }
+          const l = pts[pts.length - 1];
+          if (lr) l.y -= off * 0.45; else l.x -= off * 0.45;   // the end stays on the circle
         }
         let d = `M${pts[0].x},${pts[0].y}`;
         for (let i = 1; i < pts.length - 1; i++) {
@@ -1805,7 +1832,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       graph = g;
 /* probes: begin */      // Taps (g.probes, see SequenceMonitor.add_tap) are drawn as probes on the task they observe, not as boxes.
       // Only when the caller handles clicks on probes (opts.onProbe): the plain /graph page keeps its boxes.
-      if (opts.onProbe && g.probes && g.probes.length) {
+      if (opts.onProbe && g.probes && g.probes.length && opts.tapProbes !== false) {
         const hidden = new Set(g.probes.map(p => p.tap_task));
         graph = Object.assign({}, g, {
           tasks: g.tasks.filter(t => !hidden.has(t.id)),

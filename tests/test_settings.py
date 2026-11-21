@@ -1,5 +1,6 @@
 """The settings file in the manner of VS Code (spulse/settings.py): layers, checks, saving, and what takes them into account."""
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -129,7 +130,7 @@ def test_the_api_shows_the_settings_and_writes_the_project_file(files):
         m.stop()
 
 
-CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+CHROME = Path(os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))
 
 
 @pytest.mark.skipif(not CHROME.exists(), reason="Chrome not found")

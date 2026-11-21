@@ -15,7 +15,7 @@ Text messages are JSON, one object per frame, with an `op` field.
 
 - `seq` counts the values published by the source since startup.
 - On subscription, the last known value is sent right away (if there is one).
-- **Coalesced values**: a slow client only receives the last value of each source, never a growing backlog. The current sources are states. Sources of type `records` (phase 3+) will need a non-coalesced mode, to be defined then.
+- **Coalesced values**: a slow client only receives the last value of each source, never a growing backlog. The current sources are states. Sources of type `records` would need a non-coalesced mode.
 
 ## Client to server
 
@@ -45,7 +45,7 @@ Sources of type `vector` and `complex_vector` (the [taps](taps.md)) send each fr
 | 32 | L | source identifier, UTF-8, padded with zeros to a multiple of 8 |
 | 32+L (aligned) | 4 m | `float32` payload: m = n (vector) or 2 n (complex_vector, I then Q interleaved) |
 
-The header is a multiple of 8 bytes: the payload is aligned for a `Float32Array`. Values are always `float32` (integers are converted). The format is defined in [spulse/frames.py](../../spulse/frames.py) (Python) and [spulse/static/sdk/frames.js](../../spulse/static/sdk/frames.js) (`decodeFrame`); a test sends a frame from one to the other.
+The header is a multiple of 8 bytes: the payload is aligned for a `Float32Array`. Values are always `float32` (integers are converted). The format is defined in [spulse/frames.py](https://github.com/rtajan/spulse/blob/main/spulse/frames.py) (Python) and [spulse/static/sdk/frames.js](https://github.com/rtajan/spulse/blob/main/spulse/static/sdk/frames.js) (`decodeFrame`); a test sends a frame from one to the other.
 
 As for the other sources, a slow client only receives the last frame. On subscription, the last known frame is sent. The client never sends a binary frame (they are ignored).
 

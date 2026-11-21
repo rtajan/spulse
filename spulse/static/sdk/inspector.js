@@ -1,10 +1,10 @@
 /*
  * Settings panel of a widget: a form generated from the manifest of the widget (properties from
- * the JSON Schema, title, one choice of source per role). A change is applied at once; "Save layout" writes
+ * the JSON Schema, one choice of source per role). A change is applied at once; "Save layout" writes
  * every change of the page to the layout file, otherwise reloading the page brings the layout back.
  */
 import { manifestRoles } from "./logic.js";
-import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource, toggleChoice,
+import { fieldsFor, readField, showValue, withProp, withSource, sourceChoices, declaredSource, toggleChoice,
   hasSlider, sliderPosition, sliderValue, SLIDER_STEPS } from "./inspector-logic.js";
 
 const CSS = `
@@ -40,6 +40,17 @@ const CSS = `
 .sp-inspector .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .sp-inspector button.primary{background:var(--sp-accent);border-color:var(--sp-accent);color:#fff}
 .sp-inspector button:disabled{opacity:.5;cursor:default}
+.sp-inspector .toggles{display:flex;flex-direction:column;gap:10px}
+.sp-inspector .actions:has(.bulk){margin:0 0 8px}
+.sp-inspector .switch-row{display:flex;align-items:flex-start;gap:10px}
+.sp-inspector button.switch{flex:none;position:relative;width:34px;height:20px;padding:0;margin-top:1px;border-radius:999px;border:1px solid var(--sp-line, #c9ced6);background:var(--sp-line, #c9ced6);transition:background .15s}
+.sp-inspector button.switch::after{content:"";position:absolute;top:1px;left:1px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.sp-inspector button.switch[aria-checked=true]{background:var(--sp-accent);border-color:var(--sp-accent)}
+.sp-inspector button.switch[aria-checked=true]::after{transform:translateX(14px)}
+.sp-inspector .switch-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sp-inspector .switch-text .name{font-weight:600}
+.sp-inspector .switch-text .desc{margin:0}
+.sp-inspector button.bulk{padding:3px 10px;font-size:12px}
 .spulse-widget.sp-selected{outline:2px solid var(--sp-accent);outline-offset:-1px}
 `;
 
@@ -158,6 +169,49 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
     return row;
   }
 
+  /** What the widget draws: a toggle switch per boolean of the section, its description beside it, and "All on" / "All off" for the whole section. */
+  function displaySection(list) {
+    const sec = h("section");
+    sec.appendChild(h("h3", {}, "Display"));
+    const bar = h("div", { class: "toggles" });
+    const switches = new Map();
+    const bulkList = list.filter(f => f.bulk);   // "All on" / "All off" leave out the options that opt out (x-bulk: false)
+    const isOn = f => { const v = (current.props || {})[f.key]; return v === undefined ? f.default === true : !!v; };
+    const refresh = () => {
+      for (const [f, sw] of switches) sw.setAttribute("aria-checked", String(isOn(f)));
+      all.disabled = bulkList.every(isOn);
+      none.disabled = !bulkList.some(isOn);
+    };
+    const value = (f, on) => (on === f.default ? undefined : on);
+    for (const f of list) {
+      const id = `sp-sw-${f.key}`;
+      const sw = h("button", { type: "button", class: "switch", role: "switch", id, "aria-labelledby": id + "-name" });
+      sw.addEventListener("click", () => { apply(withProp(current, f.key, value(f, !isOn(f)))); refresh(); });
+      switches.set(f, sw);
+      const text = h("div", { class: "switch-text" });
+      const name = h("label", { class: "name", id: id + "-name", for: id }, f.label);
+      text.appendChild(name);
+      if (f.description) text.appendChild(h("div", { class: "desc" }, f.description));
+      const row = h("div", { class: "switch-row" });
+      row.append(sw, text);
+      bar.appendChild(row);
+    }
+    const all = h("button", { type: "button", class: "bulk" }, "All on");
+    const none = h("button", { type: "button", class: "bulk" }, "All off");
+    const bulk = on => () => {
+      let next = current;
+      for (const f of bulkList) next = withProp(next, f.key, value(f, on));
+      apply(next); refresh();
+    };
+    all.addEventListener("click", bulk(true));
+    none.addEventListener("click", bulk(false));
+    const tools = h("div", { class: "actions" });
+    tools.append(all, none);
+    sec.append(tools, bar);
+    refresh();
+    return sec;
+  }
+
   function build() {
     root.replaceChildren();
     const head = h("header");
@@ -168,16 +222,9 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
     head.append(titles, close);
     root.appendChild(head);
 
-    root.appendChild(h("h3", {}, "General"));
-    const tRow = h("div", { class: "field" });
-    tRow.appendChild(h("label", { for: "sp-f-title" }, "title"));
-    const title = h("input", { id: "sp-f-title", type: "text", placeholder: "no title" });
-    title.value = current.title || "";
-    const tSoon = debounced(() => apply(withTitle(current, title.value)));
-    title.addEventListener("input", () => tSoon());
-    title.addEventListener("change", () => tSoon.now());
-    tRow.appendChild(title);
-    root.appendChild(tRow);
+    const fields = fieldsFor(manifest.props);
+    const display = fields.filter(f => f.section === "display" && f.kind === "boolean");
+    if (display.length) root.appendChild(displaySection(display));
 
     const roles = Object.entries(manifestRoles(manifest));
     if (roles.length) {
@@ -195,10 +242,10 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
       }
     }
 
-    const fields = fieldsFor(manifest.props);
-    if (fields.length) {
+    const others = fields.filter(f => !display.includes(f));
+    if (others.length) {
       root.appendChild(h("h3", {}, "Properties"));
-      for (const f of fields) root.appendChild(fieldRow(f));
+      for (const f of others) root.appendChild(fieldRow(f));
     }
 
     problems = h("div", { class: "problems", role: "status" });

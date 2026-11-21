@@ -67,7 +67,7 @@ def doc_of(schema, widgets):
     labels = {w["type"]: w for w in widgets}
     out = ["# Settings", "",
            "Every option of SPUlse, in the manner of VS Code: a flat JSON file of dotted keys. *Generated* from "
-           "[settings.schema.json](../../spulse/schemas/settings.schema.json) by `scripts/gen_settings_schema.py`: do not edit this page.", "",
+           "[settings.schema.json](https://github.com/rtajan/spulse/blob/main/spulse/schemas/settings.schema.json) by `scripts/gen_settings_schema.py`: do not edit this page.", "",
            "## Where the settings live", "",
            "From the weakest to the strongest layer:", "",
            "1. the **defaults**, the ones listed below;",

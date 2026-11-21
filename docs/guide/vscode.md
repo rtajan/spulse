@@ -1,23 +1,26 @@
 # SPUlse in VS Code
 
-The extension in [`vscode/`](../../vscode/) makes SPUlse a debugger of the editor for a StreamPU sequence: the debug toolbar steps through the tasks, the Variables view shows the sockets of the task, breakpoints stop on a task or on its data, and the Debug Console is a Python prompt on the sockets.
+The extension in [`vscode/`](https://github.com/rtajan/spulse/tree/main/vscode) makes SPUlse a debugger of the editor for a StreamPU sequence: the debug toolbar steps through the tasks, the Variables view shows the sockets of the task, breakpoints stop on a task or on its data, and the Debug Console is a Python prompt on the sockets.
 
 It is plain JavaScript (no build) and only talks to the HTTP API of the running SPUlse; the page stays the single UI and opens in an editor tab.
 
 ## Install
 
+Installing the extension in VS Code, its forks (Cursor, VSCodium, Windsurf), remote setups and the other editors is in [IDEs](ides.md). In short:
+
 ```
-cd vscode && npx @vscode/vsce package      # builds spulse-0.1.0.vsix
+git clone https://github.com/rtajan/spulse.git
+cd spulse/vscode && npx @vscode/vsce package      # builds spulse-0.1.0.vsix
 code --install-extension spulse-0.1.0.vsix
 ```
 
-To try it without installing: open the `vscode/` folder in VS Code and press **F5** (a second window opens, the Extension Development Host). Open your project in that window.
+The steps, the update and the check are in [IDEs](ides.md#option-b-build-the-package-from-a-clone-of-the-repository).
 
 The Python interpreter that runs the script must have `spulse` and `streampu` (`spulse.python` setting; else the interpreter chosen with the Python extension, else `.venv/bin/python` of the folder). Over Remote-SSH the extension runs next to the code, and the page goes through the editor's port forwarding.
 
 ## Debug a script
 
-Open a script that creates a `SPUlse` (see [getting started](getting-started.md)) and press **F5**, or run *SPUlse: Debug the current script*. Or in `.vscode/launch.json`:
+Open a script that builds its StreamPU modules (it may have no line about SPUlse at all: [examples/basics/01_add.py](https://github.com/rtajan/spulse/blob/main/examples/basics/01_add.py) works as it is) and press **F5**, or run *SPUlse: Debug the current script*. Or in `.vscode/launch.json`:
 
 ```json
 { "type": "spulse", "request": "launch", "name": "SPUlse: seq", "script": "${file}", "probes": true, "stopOnEntry": true }
@@ -26,11 +29,12 @@ Open a script that creates a `SPUlse` (see [getting started](getting-started.md)
 | Property | Meaning |
 | --- | --- |
 | `script`, `args`, `cwd`, `env`, `python` | what to run |
-| `port` | HTTP port of the page (default: the setting `server.port`) |
+| `port` | HTTP port of the page (default: the setting `server.port`). If it is already taken, for example by a session in another editor, the launch takes a free port instead of failing |
+| `auto` | a script that creates no `SPUlse` is debugged anyway, as `spulse.debug()` would: **no line about SPUlse in the script** (default `true`) |
 | `probes` | a probe on every socket, so any socket can be inspected (default `true`) |
-| `stopOnEntry` | stop before the first task (default `false`: run until a breakpoint) |
+| `stopOnEntry` | stop before the first task (default `true` on launch: the sequence starts paused and does not run until you press continue; `false`: run until a breakpoint) |
 
-The script starts **paused** (`SPULSE_PAUSED=1`, no frame is lost), the editor sets the breakpoints, then lets it run. `request: "attach"` joins a session that is already running (the one in `.spulse/session.json`, or `url`).
+The page opens in a tab of the active editor group (no split; `spulse.splitEditor` to put it beside the code) and the two side bars are closed (`spulse.collapseSideBars`). Setting `spulse.openPanelOnLaunch` turns the automatic opening off. The tab closes when the session ends (stop button or end of the script); `spulse.closePanelOnStop` set to `false` keeps it open. The script starts **paused** (`SPULSE_PAUSED=1`, no frame is lost), the editor sets the breakpoints, then lets it run. `request: "attach"` joins a session that is already running (the one in `.spulse/session.json`, or `url`).
 
 | Editor | SPUlse |
 | --- | --- |
@@ -67,4 +71,8 @@ JSON files get completion and checks: `.spulse/settings.json` (all the [settings
 
 ## What is not there yet
 
-A tree view of tasks and probes in the side bar, and a settings UI generated from the schema (the JSON file with completion does the job). See [plan-vscode.md](../plan-vscode.md).
+A tree view of tasks and probes in the side bar, and a settings UI generated from the schema (the JSON file with completion does the job).
+
+## The debug toolbar
+
+In the editor, the toolbar of VS Code (continue, pause, step over, step out, restart, stop) drives the sequence, so the panel opens the page with `?host=vscode` and the `sequence-control` widget is not built there. The layout file is not changed (the widget comes back in a browser tab). Check: start a debug session, open the panel, and see the graph without SPUlse's own toolbar while the editor's toolbar steps the tasks.

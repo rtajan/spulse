@@ -1,7 +1,9 @@
+import errno
 import json
 import math
 import os
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -106,6 +108,7 @@ class SequenceMonitor:
                         tsk.reset()
         self.period = period
         self.host = host
+        _session.claim()
         self.port = port
         self.window = period if window is None else window
         self._ws_shared = ws_port is None  # the WebSocket on the HTTP port (see _Server)
@@ -707,7 +710,17 @@ class SequenceMonitor:
     def start(self):
         self._t0 = time.time()
         self._sampler.start()
-        self._server = _Server((self.host, self.port), _make_handler(self))
+        try:
+            self._server = _Server((self.host, self.port), _make_handler(self))
+        except OSError as e:
+            if e.errno != errno.EADDRINUSE or not _under_editor():
+                raise
+            # Another session (another window, another editor) holds the port: nobody types this URL under an editor,
+            # which reads the session file, so take a free port instead of failing the launch.
+            self._server = _Server((self.host, 0), _make_handler(self))
+        self.port = self._server.server_address[1]   # the real one when 0 was asked
+        if self._ws_shared:
+            self.ws_port = self.port
         self._server.monitor = self
         self._server.daemon_threads = True
         self._server_thread = threading.Thread(target=self._server.serve_forever,
@@ -718,15 +731,16 @@ class SequenceMonitor:
         if self._taps:
             self._tap_pump = TapPump(self.sources, list(self._taps.values()), refresh=self._refresh_tap)
             self._tap_pump.start()
-        print(f"SPUlse: {self.url}/", flush=True)
+        say = print if _chatty() else _quiet   # the editor opens the page itself: nothing to tell its console
+        say(f"SPUlse: {self.url}/", flush=True)
         if self._layout_note:
-            print(f"spulse: {self._layout_note}", flush=True)
+            say(f"spulse: {self._layout_note}", flush=True)
         elif self._layout_path is not None and self._layout is not None:
-            print(f"spulse: layout {self._layout_path}", flush=True)
+            say(f"spulse: layout {self._layout_path}", flush=True)
         elif self._layout_path is not None:
-            print(f"spulse: automatic layout; saving from the page creates {self._layout_path}", flush=True)
+            say(f"spulse: automatic layout; saving from the page creates {self._layout_path}", flush=True)
         else:
-            print("spulse: automatic layout (give layout=... to save changes from the page)", flush=True)
+            say("spulse: automatic layout (give layout=... to save changes from the page)", flush=True)
         return self
 
     def _start_ws(self):
@@ -805,6 +819,21 @@ def _websocket_request(sock, wait=2.0):
             pass
     head = data.split(b"\r\n\r\n", 1)[0].lower().replace(b"upgrade:websocket", b"upgrade: websocket")
     return head.startswith(b"get ") and b"\r\nupgrade: websocket" in head
+
+
+def _under_editor():
+    """True in a process started by an editor extension (it sets ``SPULSE_EDITOR``): a quiet terminal, a free port if busy."""
+    return bool(os.environ.get("SPULSE_EDITOR"))
+
+
+def _chatty():
+    """Whether the start-up lines (URL, layout, paused, probes) are printed: not from an editor extension, nor under a debugger
+    (the editor's Debug Console shows them as noise: the page and the status bar say it already)."""
+    return not _under_editor() and not any(m in sys.modules for m in ("debugpy", "pydevd"))
+
+
+def _quiet(*args, **kwargs):
+    pass
 
 
 class _Server(ThreadingHTTPServer):

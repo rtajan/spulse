@@ -1,19 +1,27 @@
 # Layout format
 
-A layout is a JSON file that describes a page: a grid and the widgets placed on it. It is written by hand; the editor (phase 5) will produce the same format. Schema: [spulse/schemas/layout.schema.json](../../spulse/schemas/layout.schema.json). The page you get without writing anything is [spulse/layouts/default.json](../../spulse/layouts/default.json): two tabs, *Debugger* and *Profiler*, whose widgets name no chain (they bind by themselves to what the script declares). Write a layout only to change it: give `layout="mine.json"`, or save from the page (the gear of a widget, *Save layout*) to create `<script>.layout.json`.
+A layout is a JSON file that describes a page: a grid and the widgets placed on it. It is written by hand; a future editor will produce the same format. Schema: [spulse/schemas/layout.schema.json](https://github.com/rtajan/spulse/blob/main/spulse/schemas/layout.schema.json). The page you get without writing anything is [spulse/layouts/default.json](https://github.com/rtajan/spulse/blob/main/spulse/layouts/default.json): two tabs, *Debugger* and *Profiler*, whose widgets name no chain (they bind by themselves to what the script declares). Write a layout only to change it: give `layout="mine.json"`, or save from the page (the gear of a widget, *Save layout*) to create `<script>.layout.json`.
 
 ```json
 {
   "version": 1,
-  "title": "ADSB",
+  "title": "My page",
   "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
   "widgets": [
-    {"id": "k_crc", "type": "kpi", "x": 3, "y": 0, "w": 3, "h": 2,
-     "title": "CRC OK", "source": "scalar:crc_ok", "props": {"unit": "/s"}},
+    {"id": "k_ok", "type": "kpi", "x": 3, "y": 0, "w": 3, "h": 2,
+     "title": "Frames OK", "source": "scalar:frames_ok", "props": {"unit": "/s"}},
     {"id": "graph", "type": "graph", "x": 0, "y": 2, "w": 8, "h": 12}
   ]
 }
 ```
+
+Here is a page made of six signal widgets and a row of figures, written as [examples/layouts/signal.json](https://github.com/rtajan/spulse/blob/main/examples/layouts/signal.json) and shown by `examples/signals.py`:
+
+```
+.venv/bin/python examples/signals.py --layout signal
+```
+
+![A layout of signal widgets: sequence summary, spectrum, waterfall, constellation, samples and histogram](img/layout-signals.png)
 
 ## Page
 
@@ -51,7 +59,13 @@ A layout is a JSON file that describes a page: a grid and the widgets placed on 
 | `sources` | no | `{role: identifier}`, for a multi-source widget; exclusive with `source` |
 | `props` | no | widget properties, validated by its manifest schema |
 
-Source identifiers are those of [sources.md](sources.md): `task_stats`, `control:gain`, `scalar:crc_ok`...
+Source identifiers are those of [sources.md](sources.md): `task_stats`, `control:gain`, `scalar:frames_ok`...
+
+### Placing a widget
+
+`x` and `y` count grid cells from the top left, `w` and `h` are the width and the height in cells. The drawing shows four widgets on the 12 columns: a widget that spans the whole width (`w: 12`), and three that share the rows below it. Widgets may touch but not overlap.
+
+![Four widgets on the grid, with their x, y, w and h](img/layout-grid.svg)
 
 ## Rules
 
@@ -72,7 +86,7 @@ monitor.start()
 ```
 then open `http://127.0.0.1:8050/` (or `/dashboard`). The layout is served by `GET /api/layout`.
 
-**Finding the file.** A name (`.json` optional) or a relative path is searched, in order: next to the launched script, in its `layouts/` folder, in the current folder, in its `layouts/`, then among the package's layouts ([`default`](../../spulse/layouts/default.json): graph and top). A file that is not found is not an error: the page uses the automatic layout and **Save layout** creates the file (next to the script).
+**Finding the file.** A name (`.json` optional) or a relative path is searched, in order: next to the launched script, in its `layouts/` folder, in the current folder, in its `layouts/`, then among the package's layouts ([`default`](https://github.com/rtajan/spulse/blob/main/spulse/layouts/default.json): graph and top). A file that is not found is not an error: the page uses the automatic layout and **Save layout** creates the file (next to the script).
 
 **Without `layout`**, the Monitor takes `<script>.layout.json` next to the script if it exists (`signals.py` → `signals.layout.json`). Otherwise it **generates** the page from the declared sources: a row of cards (sequence control, one `kpi` tile per rate or quantity, a `gauge` when it has bounds, one `slider` per control, a `toggle` for a 0/1 control, a `button` for an action), then the sequence summary (`sequence-summary`), the graph and the top side by side, one `periodogram` per complex tap or one `iq-time` per real tap, and the debug inspector. It is a starting point: adjust it from the page, then save it.
 
@@ -123,6 +137,8 @@ Like the side bars of VS Code, a page (or a tab) can have a column on the **left
 | `side.width`, `right.width` | 380 | width in pixels, from 160 to 900 |
 | `side.collapsed`, `right.collapsed` | false | starts folded |
 | `region` (a widget) | `main` | `side` or `right`: in that column, a grid of **one column** (`x = 0`, `w = 1`, rows and gaps like the grid of the page); `main`: in the grid |
+
+![The Debugger tab: Breakpoints in the left column, Sockets and Variables in the right column, the graph in the middle](img/debugger-step.png)
 
 The widgets of a column are stacked: the border between two of them moves like in the grid, the corner changes the height. They do not count for the overlaps of the grid (each column has its own). The package page's Debugger tab has Breakpoints on the left and the socket list and the variables on the right; the graph takes the rest.
 

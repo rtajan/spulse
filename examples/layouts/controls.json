@@ -1,0 +1,17 @@
+{
+  "$schema": "../../spulse/schemas/layout.schema.json",
+  "version": 1,
+  "title": "Controls and quantities",
+  "grid": {"cols": 12, "rowHeight": 40, "gap": 8},
+  "widgets": [
+    {"id": "run", "type": "sequence-control", "x": 0, "y": 0, "w": 12, "h": 2},
+    {"id": "frames", "type": "kpi", "title": "Frames", "source": "scalar:frames", "x": 0, "y": 2, "w": 3, "h": 5, "props": {"unit": "/s"}},
+    {"id": "duty", "type": "gauge", "title": "Duty cycle", "source": "scalar:duty", "x": 3, "y": 2, "w": 3, "h": 5, "props": {"warn": 60, "alarm": 85}},
+    {"id": "idle", "type": "slider", "title": "Pause", "source": "control:idle", "x": 6, "y": 2, "w": 6, "h": 2},
+    {"id": "batch", "type": "select", "title": "Batch size", "source": "control:batch", "x": 6, "y": 4, "w": 3, "h": 3},
+    {"id": "field", "type": "field", "title": "Pause (field)", "source": "control:idle", "x": 9, "y": 4, "w": 3, "h": 3},
+    {"id": "enabled", "type": "toggle", "title": "Compute", "source": "control:enabled", "x": 0, "y": 7, "w": 3, "h": 2},
+    {"id": "burst", "type": "button", "title": "Burst", "source": "control:burst", "x": 3, "y": 7, "w": 3, "h": 2, "props": {"label": "Send a burst"}},
+    {"id": "raw", "type": "source-view", "title": "source-view: scalar:duty", "source": "scalar:duty", "x": 6, "y": 7, "w": 6, "h": 2}
+  ]
+}
