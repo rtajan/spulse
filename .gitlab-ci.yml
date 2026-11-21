@@ -1,0 +1,75 @@
+# CI of SPUlse on GitLab. GitHub is a push mirror (Settings > Repository > Mirroring repositories); the pages are built here.
+#
+# StreamPU is not installed on the runners (building it takes about an hour), so the tests that need it are skipped;
+# what runs: the Python tests that do not need it, the JavaScript tests (Node), the schemas, and the documentation build.
+
+stages:
+  - test
+  - build
+  - deploy
+
+default:
+  image: python:3.12
+  interruptible: true
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  CHROME: /usr/bin/chromium      # read by the browser tests and scripts/browser_check.py (CI=true adds --no-sandbox)
+
+cache:
+  key: pip
+  paths:
+    - .cache/pip
+
+tests:
+  stage: test
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends nodejs chromium fonts-liberation > /dev/null
+    - pip install -q pytest jsonschema websockets numpy
+  script:
+    - python -m pytest tests -q -rs
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+docs:
+  stage: test
+  before_script:
+    - pip install -q "mkdocs>=1.6,<2" "mkdocs-material>=9.5"
+  script:
+    - mkdocs build --strict --site-dir public-check
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+
+# The VS Code extension, as a file anyone with access to the project can install (see docs/guide/ides.md).
+vsix:
+  stage: build
+  image: node:20
+  script:
+    - cd vscode && npx --yes @vscode/vsce package
+  artifacts:
+    name: spulse-vsix
+    paths:
+      - vscode/*.vsix
+    expire_in: 90 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - vscode/**/*
+
+# GitLab Pages: the user guide, published from the default branch only.
+pages:
+  stage: deploy
+  before_script:
+    - pip install -q "mkdocs>=1.6,<2" "mkdocs-material>=9.5"
+  script:
+    - mkdocs build --strict --site-dir public
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

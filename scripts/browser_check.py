@@ -37,6 +37,8 @@ async def run(args):
     prof = tempfile.mkdtemp(prefix="spulse-chrome-")
     cmd = [CHROME, "--headless=new", "--disable-gpu", f"--remote-debugging-port={port}", f"--user-data-dir={prof}",
            f"--window-size={w},{h}", "--hide-scrollbars", "about:blank"]
+    if os.environ.get("CI"):   # a container runs as root: Chrome refuses its sandbox there
+        cmd.append("--no-sandbox")
     if args.dark:
         cmd.append("--force-dark-mode")
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

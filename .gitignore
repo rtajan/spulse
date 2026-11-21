@@ -9,6 +9,9 @@ dist/
 
 # Documentation site (mkdocs build)
 site/
+public/
+public-check/
+.cache/
 
 # Private stuff
 private/
