@@ -1,0 +1,163 @@
+# Tutorial
+
+Six small examples, from a sequence of nine lines to a signal observed on the page. Every script is in [examples/basics/](https://github.com/rtajan/spulse/tree/main/examples/basics). Install first ([installation](installation.md)), then from the repository root:
+
+```
+.venv/bin/spulse run examples/basics/01_add.py
+```
+
+`spulse run` runs the script, finds the sequence it built and opens a debug session on it, **paused**. The terminal prints the address (<http://127.0.0.1:8050/> by default). In VS Code, open the file and press F5 instead ([IDEs](ides.md)).
+
+![how the pieces fit](img/architecture.svg)
+
+## 1. The smallest sequence
+
+[01_add.py](https://github.com/rtajan/spulse/blob/main/examples/basics/01_add.py): random integers, doubled, thrown away. There is no line about SPUlse: `spulse run` is enough.
+
+```python
+import streampu as spu
+
+N = 256
+src = spu.source_random(N, dtype=spu.int32)
+x = src.generate()[0]
+y = spu.add(x, x)
+spu.sink_no(N, spu.int32).send(y, auto_exec=False)
+```
+
+Open the address. The page has two tabs, **Debugger** and **Profiler**, and the Debugger shows:
+
+![the Debugger tab at start](img/debugger-start.png)
+
+- in the middle, the **graph** of the sequence: one box per task, one wire per link, the numbers on the wires are the first values of the socket;
+- on top of the graph, the **toolbar**: ▶ run, ⏭ next task, ⏩ rest of the frame, ×N run N frames, ↻ reset the statistics, ■ stop. It shows **Paused**: nothing has run yet;
+- on the right, **Variables** (the values of the socket you picked) and **Sockets** (every socket of the sequence, with min and max);
+- on the left, the **Breakpoints**.
+
+Press ▶ (or Space): the graph colours by share of time and the page shows the sequence running. Press it again to pause.
+
+## 2. Step through a few tasks
+
+[02_chain.py](https://github.com/rtajan/spulse/blob/main/examples/basics/02_chain.py) has a branch and four operations:
+
+```python
+N = 8
+src = spu.source_random(N, dtype=spu.int32)
+x = src.generate()[0]
+a = spu.add(x, x)        # 2x
+b = spu.sub(a, x)        # x again
+c = spu.mul(a, b)        # 2x^2
+spu.sink_no(N, spu.int32).send(c, auto_exec=False)
+```
+
+```
+.venv/bin/spulse run examples/basics/02_chain.py
+```
+
+Pause, then press **Next task** (→) three times. Each press runs **one task** of the frame, in the order of the sequence.
+
+![stepping: ran, next](img/debugger-step.png)
+
+The graph marks the task that ran last (**ran**, solid outline) and the one that comes next (**next**, dashed). Click a task: its sockets appear in **Variables**; here `in0` of the subtraction holds `0 1 0 1 …`. The same ideas as a source-level debugger apply, with tasks instead of lines:
+
+![the step model](img/step-model.svg)
+
+| To do | Click | Key |
+| --- | --- | --- |
+| run one task | ⏭ | → |
+| run until the end of the frame | ⏩ | Shift + → |
+| run N frames, then pause | ×N | N |
+| pause or resume | ⏸ / ▶ | Space |
+
+## 3. Stop on a condition
+
+Still on `02_chain.py`: **right-click** the multiplication in the graph, choose *Break after*, and type `max(x) > 1` in the condition field. Or in Python, with [`POST /api/breakpoints`](api-http.md). Press ▶: the sequence runs and stops as soon as the product holds a value above 1.
+
+![stopped by a breakpoint](img/breakpoint.png)
+
+The left column says what stopped it ("Stopped after #4 Binaryop<mul> … max(x) > 1"), the graph marks the task, and the sockets show the data of that frame. `x` is the first output socket of the task; `z` reads it as complex numbers; `s[i]` is the task's socket *i*. The full list of names and functions is in [Debug mode](debug.md#breakpoints). A condition costs a few microseconds per frame, and only when a breakpoint is active.
+
+## 4. Loops and conditions
+
+StreamPU blocks are drawn as blocks. [03_for_loop.py](https://github.com/rtajan/spulse/blob/main/examples/basics/03_for_loop.py):
+
+```python
+x = ini()
+with spu.For(10, x) as loop:
+    loop.next = inc(x)
+fin(x)
+```
+
+![a for block](img/for-loop.png)
+
+The body runs ten times per frame, and the wire after the block carries `10, 10, 10, …`. Stepping walks through the body, then starts it again at the next iteration. [04_if.py](https://github.com/rtajan/spulse/blob/main/examples/basics/04_if.py) uses `spu.If` and `spu.Else`:
+
+![an if block](img/if-block.png)
+
+The test `x[0] > 5` is computed by small tasks (slice, constant, comparison, cast) that feed the two-way switch; only one of the two branches runs. A more complete set (`while`, `switch`, nesting) is in [control_flow.py](https://github.com/rtajan/spulse/blob/main/examples/control_flow.py); see also [the structures](turbo.md#control-flow-blocks).
+
+## 5. A slider on the page
+
+[05_slider.py](https://github.com/rtajan/spulse/blob/main/examples/basics/05_slider.py) is the first example that talks to SPUlse. A *control* is a value you can change while the sequence runs:
+
+```python
+import spulse
+
+def set_start(value):
+    ini.data_init[0][:] = value          # what the initializer sends at every frame
+
+
+pulse = spulse.SPUlse()
+pulse.add_control("start", 0, 0, 100, on_change=set_start)
+pulse.run(n=1, sleep=0.05)
+```
+
+```
+.venv/bin/python examples/basics/05_slider.py      # then open http://127.0.0.1:8050/
+```
+
+![a slider declared by the script](img/slider.png)
+
+`add_control(name, value, min, max, on_change=...)` adds a slider; `on_change(value)` is called when it moves (the value is clamped and aligned on `step`). `pulse.run(n=…)` owns the loop: *n* frames per batch, `sleep` seconds between two batches. See [getting started](getting-started.md) for the other parameters and for a loop of your own.
+
+## 6. A signal and its tap
+
+A socket holds a buffer of numbers. To see it as a signal you **tap** it: SPUlse copies the frames you look at, and only while you look. [06_sine.py](https://github.com/rtajan/spulse/blob/main/examples/basics/06_sine.py) writes a small source module in Python (one task) and taps its output:
+
+```python
+spulse.tap(y, "sine", complex=True, max_elmts=2 * N)    # before the sequence is built
+```
+
+```
+.venv/bin/python examples/basics/06_sine.py        # then open http://127.0.0.1:8050/
+```
+
+Click the small circle on the wire that leaves the source (a *probe*):
+
+![a tap observed in the graph](img/sine-tap.png)
+
+A panel opens beside the graph. Its menu switches between time signal, constellation, spectrum, waterfall and table. The tap costs about 0.2 µs per frame while nobody watches and a couple of microseconds per copied frame while someone does; the graph shows the cost (**1 probe · +4.14 µs / frame**). See [taps](taps.md).
+
+`spulse.debug()` or `spulse run --auto` go further: with `probes="all"` every socket gets an idle probe, so you can look at any wire with one click, without declaring anything.
+
+## 7. Where the time goes: the Profiler
+
+Switch to the **Profiler** tab while the sequence runs:
+
+![the Profiler tab](img/profiler.png)
+
+Each box of the graph carries its average duration and a share-of-time bar; the table on the right lists every task with its calls, durations (average, min, max) and percentage of the total. The probes are tasks too (**Tap … observe**): that is where their cost shows. Sort a column, filter by name, or switch between the cumulated view and the per-call view with the two buttons above the table.
+
+## 8. Keep the page you built
+
+Move and resize the widgets (the handle at the top left of each one), open a widget's gear for its settings, then **Save layout**: the page is written to `<script>.layout.json` next to the script. It is picked up at the next launch and reloaded as soon as you edit the file. The format is [layout](layout.md); the widgets are [widgets](widgets.md); all the options are [settings](settings.md).
+
+## Next
+
+| To… | Read |
+| --- | --- |
+| install the VS Code debugger | [IDEs](ides.md) |
+| understand the data model | [Concepts](concepts.md) |
+| step, break, read sockets, use the console | [Debug mode](debug.md) |
+| look at a signal | [Taps](taps.md), [Widgets](widgets.md) |
+| run on another machine | [Remote access](remote-access.md) |
+| choose a command-line option | [The `spulse` command](command.md) |

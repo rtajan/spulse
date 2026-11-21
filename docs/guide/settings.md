@@ -1,6 +1,6 @@
 # Settings
 
-Every option of SPUlse, in the manner of VS Code: a flat JSON file of dotted keys. *Generated* from [settings.schema.json](../../spulse/schemas/settings.schema.json) by `scripts/gen_settings_schema.py`: do not edit this page.
+Every option of SPUlse, in the manner of VS Code: a flat JSON file of dotted keys. *Generated* from [settings.schema.json](https://github.com/rtajan/spulse/blob/main/spulse/schemas/settings.schema.json) by `scripts/gen_settings_schema.py`: do not edit this page.
 
 ## Where the settings live
 
@@ -126,7 +126,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `graph.constants` | boolean | `true` | Draw a constant (an array built with streampu.array) as a pill holding its value. |
 | `graph.slicers` | boolean | `true` | Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index. |
 | `graph.incrementers` | boolean | `true` | Draw an Incrementer as a pill holding += 1 instead of a task card. |
-| `graph.typeColors` | boolean | `true` | Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey. |
+| `graph.linkColors` | boolean | `true` | Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey. |
 | `graph.panels` | `tabs` / `stack` | `"tabs"` | Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column. |
 | `graph.probes` | `all` / `declared` / `none` | `"all"` | Probes drawn: all (those of probes="all" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup). |
 

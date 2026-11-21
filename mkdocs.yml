@@ -1,0 +1,80 @@
+site_name: SPUlse
+site_description: Observe, step through and debug StreamPU sequences from the browser or from VS Code.
+repo_url: https://github.com/rtajan/spulse
+repo_name: rtajan/spulse
+edit_uri: edit/main/docs/guide/
+docs_dir: docs/guide
+site_dir: site
+copyright: SPUlse
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: deep orange
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: deep orange
+      toggle: { icon: material/weather-sunny, name: Light mode }
+  font: { text: Inter, code: JetBrains Mono }
+  icon: { repo: fontawesome/brands/github }
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed: { alternate_style: true }
+  - pymdownx.highlight: { anchor_linenums: true }
+  - pymdownx.inlinehilite
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Installation: installation.md
+      - Your editor: ides.md
+      - Tutorial: tutorial.md
+      - Concepts: concepts.md
+  - Use it:
+      - Getting started: getting-started.md
+      - The spulse command: command.md
+      - Debug mode: debug.md
+      - VS Code: vscode.md
+      - Taps and probes: taps.md
+      - Turbo demodulation: turbo.md
+      - Remote access: remote-access.md
+  - Customize:
+      - Settings: settings.md
+      - Layout format: layout.md
+      - Widgets: widgets.md
+      - Embed the views: integration.md
+  - Reference:
+      - Typed sources: sources.md
+      - WebSocket protocol: protocol.md
+      - HTTP API: api-http.md

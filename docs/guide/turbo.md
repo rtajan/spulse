@@ -1,6 +1,6 @@
 # Turbo demodulation (a sequence with a loop)
 
-[examples/turbo.py](../../examples/turbo.py) observes an iterative receiver: an LDPC (4224, 2112) code over a GMSK modulation, where the demodulator and the decoder exchange soft information several times on the same frame (the `BFERI` simulation of AFF3CT). The loop is a `Switcher` plus an `Iterator` of StreamPU. The modules come from [pyaff3ct](/Users/rtajan/workspace/pyaff3ct), whose example `examples/turbo_demodulation.py` is the model.
+[examples/turbo.py](https://github.com/rtajan/spulse/blob/main/examples/turbo.py) observes an iterative receiver: an LDPC (4224, 2112) code over a GMSK modulation, where the demodulator and the decoder exchange soft information several times on the same frame (the `BFERI` simulation of AFF3CT). The loop is a `Switcher` plus an `Iterator` of StreamPU. The modules come from pyaff3ct, whose example `examples/turbo_demodulation.py` is the model.
 
 ## Environment
 
@@ -15,7 +15,7 @@ The code (4224, 2112) needs the files of `<pyaff3ct>/lib/aff3ct/conf` (`scripts/
 
 ## How the script is written
 
-[examples/turbo.py](../../examples/turbo.py) has two parts. **1. The sequence**, in StreamPU only: the modules, their tasks bound one after the other, and the sequence itself, `spu.Sequence(src.generate, mnt.check_errors)`, defined by its first task (the random source) and its last (the error counter); StreamPU finds the tasks in between, the loop included. With `--debug` or `--probes`, `spulse.probe_all()` comes just before: the probes are tasks added to the graph, so they must exist before the sequence is built. **2. Giving it to SPUlse**: `spulse.SPUlse(sequence, ...)` then `pulse.run()`.
+[examples/turbo.py](https://github.com/rtajan/spulse/blob/main/examples/turbo.py) has two parts. **1. The sequence**, in StreamPU only: the modules, their tasks bound one after the other, and the sequence itself, `spu.Sequence(src.generate, mnt.check_errors)`, defined by its first task (the random source) and its last (the error counter); StreamPU finds the tasks in between, the loop included. With `--debug` or `--probes`, `spulse.probe_all()` comes just before: the probes are tasks added to the graph, so they must exist before the sequence is built. **2. Giving it to SPUlse**: `spulse.SPUlse(sequence, ...)` then `pulse.run()`.
 
 ## Run
 
