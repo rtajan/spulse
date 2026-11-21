@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "title": "Counter",
+  "grid": {"cols": 12},
+  "widgets": [
+    {"id": "run", "type": "sequence-control", "x": 0, "y": 0, "w": 7, "h": 2},
+    {"id": "graph", "type": "graph", "x": 0, "y": 2, "w": 8, "h": 10},
+    {"id": "graph", "type": "controls", "x": 6, "y": 2, "w": 8, "h": 2}
+  ]
+}

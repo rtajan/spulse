@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: zeros-at-sink
+expected_outcome: |
+  The answer names the subtraction task (`b = spu.sub(a, a)`, Binaryop<sub>) as the faulty one, says both its
+  inputs are the same data (a), so it always outputs 0 and the multiplication after it outputs 0, and says it
+  should subtract x (`spu.sub(a, x)`). chain.py is unchanged and no session is left running.
+context:
+  scaffold_script: place-files.sh

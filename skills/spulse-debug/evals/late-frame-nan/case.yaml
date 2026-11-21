@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: late-frame-nan
+expected_outcome: |
+  The answer names the division task (`ratio = spu.div(num, den)`, Binaryop<div>) as the first to produce NaN,
+  says it starts at about frame 700 (frames 698 to 701 accepted), and explains that from then on element 3 of
+  both the Numerator and the Denominator is 0, so 0/0 gives NaN; the multiplication that feeds the other sink
+  only gets 0 there, not NaN. The files are unchanged and no session is left running.
+context:
+  scaffold_script: place-files.sh

@@ -1,6 +1,6 @@
 """A slider on the page changes a value of the sequence while it runs.
 
-    python examples/basics/05_slider.py        then open http://127.0.0.1:8050/
+    python examples/basics/08_slider.py        then open http://127.0.0.1:8050/
 """
 import streampu as spu
 import spulse

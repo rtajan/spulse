@@ -9,6 +9,7 @@ SPUlse has one user interface, a web page, and one editor integration: the **VS 
 | [PyCharm and the other JetBrains IDEs](#jetbrains-ides) | none: run configuration + browser | `spulse run` from the IDE, the page in a browser, JSON Schema completion |
 | [Neovim, Vim, Emacs, Sublime, Helix](#terminal-editors) | none: terminal + browser | the same, from a terminal |
 | [Spyder, Jupyter](#spyder-and-jupyter) | none | run from a terminal next to them |
+| [AI coding agents](ai-agents.md) | `spulse mcp` (MCP server) or `spulse ctl` (shell) | the agent starts the script paused, sets breakpoints, steps and reads the sockets itself |
 
 There is no standalone debug adapter (DAP server) yet: the adapter lives inside the VS Code extension. An editor that only speaks DAP therefore cannot drive the sequence from its own debug UI; it uses the page instead. Everything the extension does goes through the [HTTP API](api-http.md), which any client can call. To write an integration for another editor, see [Write an editor integration](editor-contract.md).
 

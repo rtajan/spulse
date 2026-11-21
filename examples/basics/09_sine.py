@@ -1,6 +1,6 @@
 """A sine in noise, observed by a tap: the page shows it as a signal, a spectrum and a waterfall.
 
-    python examples/basics/06_sine.py          then open http://127.0.0.1:8050/
+    python examples/basics/09_sine.py          then open http://127.0.0.1:8050/
 """
 import numpy as np
 import streampu as spu

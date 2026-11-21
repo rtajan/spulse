@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: slowest-task
+expected_outcome: |
+  The answer names the Equaliser stage (not 'Slow decoder', whose name is misleading), with a share around 95 to
+  99 % of the time per frame (about 4 to 5 ms per call). pipeline.py is unchanged and no session is left
+  running.
+context:
+  scaffold_script: place-files.sh

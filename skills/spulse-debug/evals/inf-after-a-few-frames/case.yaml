@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: inf-after-a-few-frames
+expected_outcome: |
+  The answer names the division task (`gain = spu.div(ref, lv)`, Binaryop<div>) as the first to produce inf,
+  says it starts around the third frame (frame 2 counting from 0; frames 2 to 4 are accepted, since creating a
+  task runs it once), not at the first frame, and explains that the Levels source sends a 0 at index 2 from then
+  on, so 1/0 gives inf, which the multiplication then keeps. ratio.py is unchanged and no session is left
+  running.
+context:
+  scaffold_script: place-files.sh

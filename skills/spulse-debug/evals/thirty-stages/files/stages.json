@@ -1,0 +1,152 @@
+[
+ {
+  "name": "norm-01",
+  "op": "add",
+  "value": 34
+ },
+ {
+  "name": "gain-02",
+  "op": "mul",
+  "value": 2
+ },
+ {
+  "name": "scale-03",
+  "op": "add",
+  "value": 19
+ },
+ {
+  "name": "bias-04",
+  "op": "mul",
+  "value": 1000
+ },
+ {
+  "name": "dc-offset-05",
+  "op": "add",
+  "value": 8
+ },
+ {
+  "name": "norm-06",
+  "op": "mul",
+  "value": 1
+ },
+ {
+  "name": "bias-07",
+  "op": "add",
+  "value": 27
+ },
+ {
+  "name": "gain-08",
+  "op": "mul",
+  "value": 3
+ },
+ {
+  "name": "scale-09",
+  "op": "add",
+  "value": 26
+ },
+ {
+  "name": "dc-offset-10",
+  "op": "mul",
+  "value": 4096
+ },
+ {
+  "name": "mixer-11",
+  "op": "add",
+  "value": 9
+ },
+ {
+  "name": "trim-12",
+  "op": "mul",
+  "value": 1
+ },
+ {
+  "name": "mixer-13",
+  "op": "add",
+  "value": 36
+ },
+ {
+  "name": "trim-14",
+  "op": "mul",
+  "value": 2
+ },
+ {
+  "name": "agc-15",
+  "op": "add",
+  "value": 8
+ },
+ {
+  "name": "norm-16",
+  "op": "mul",
+  "value": 2
+ },
+ {
+  "name": "trim-17",
+  "op": "add",
+  "value": 6
+ },
+ {
+  "name": "boost-18",
+  "op": "mul",
+  "value": 2
+ },
+ {
+  "name": "norm-19",
+  "op": "add",
+  "value": 10
+ },
+ {
+  "name": "gain-20",
+  "op": "mul",
+  "value": 3
+ },
+ {
+  "name": "norm-21",
+  "op": "add",
+  "value": 2
+ },
+ {
+  "name": "boost-22",
+  "op": "mul",
+  "value": 2
+ },
+ {
+  "name": "gain-23",
+  "op": "add",
+  "value": 4
+ },
+ {
+  "name": "shift-24",
+  "op": "mul",
+  "value": 1
+ },
+ {
+  "name": "boost-25",
+  "op": "add",
+  "value": 24
+ },
+ {
+  "name": "norm-26",
+  "op": "mul",
+  "value": 1
+ },
+ {
+  "name": "agc-27",
+  "op": "add",
+  "value": 16
+ },
+ {
+  "name": "mixer-28",
+  "op": "mul",
+  "value": 3
+ },
+ {
+  "name": "trim-29",
+  "op": "add",
+  "value": 16
+ },
+ {
+  "name": "dc-offset-30",
+  "op": "mul",
+  "value": 2
+ }
+]

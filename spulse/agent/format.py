@@ -1,0 +1,111 @@
+"""Operation results (dicts from ``ops.py``) as compact text, the same for the ``spulse ctl`` and ``spulse mcp`` fronts."""
+
+
+def _task(ref):
+    return f"{ref['label']} (#{ref['id']})" if ref else "none"
+
+
+def _where(d):
+    """The one-line position: what ran last, what runs next."""
+    return f"frame {d['frame']}, last {_task(d['last'])}, next {_task(d['next'])}" + (" [mid-frame]" if d.get("mid_frame") else "")
+
+
+def breakpoints(rows):
+    if not rows:
+        return "no breakpoints"
+    lines = []
+    for b in rows:
+        sock = f" socket {b['socket']}" if b.get("socket") is not None else ""
+        cond = f" if {b['condition']}" if b.get("condition") else ""
+        flag = "" if b.get("enabled", True) else " (disabled)"
+        err = f"  ERROR: {b['error']}" if b.get("error") else ""
+        lines.append(f"[{b['id']}] {b['when']} {_task(b['task'])}{sock}{cond}{flag}, hit {b.get('hits', 0)}x{err}")
+    return "\n".join(lines)
+
+
+def status(d, with_breakpoints=True):
+    if d.get("state") == "ended":
+        out = ["ended: the process exited"]
+        out += ["  | " + l for l in d.get("output", [])]
+        return "\n".join(out)
+    head = f"{d['state']}: {_where(d)}"
+    lines = [head]
+    if d.get("how") == "timeout":
+        lines[0] = f"still {d['state']} after the timeout: {_where(d)}"
+    if d.get("reason") == "breakpoint" and d.get("hit"):
+        h = d["hit"]
+        cond = f" if {h['condition']}" if h.get("condition") else ""
+        lines.append(f"stopped by breakpoint [{h['id']}] {h['when']} {_task(h['task'])}{cond}")
+        if h.get("error"):
+            lines.append(f"  condition error: {h['error']}")
+    elif d.get("reason") in ("step", "pause") and d["state"] == "paused":
+        lines.append(f"stopped by: {d['reason']}")
+    if d.get("error"):
+        lines.append(f"loop error: {d['error']}")
+    if d.get("resumed_mid_frame") and d.get("reason") == "breakpoint":
+        lines.append(f"note: it resumed in the middle of a frame, after {_task(d['resumed_mid_frame'])}: the tasks up to there had already run in that frame, so an earlier task "
+                     "may match too. To find the FIRST task that goes wrong, set the breakpoints while the sequence is paused at the start of a frame (right after start), "
+                     "or finish the frame first (step frame) and look again")
+    if with_breakpoints and d.get("breakpoints"):
+        lines.append("breakpoints:")
+        lines += ["  " + l for l in breakpoints(d["breakpoints"]).splitlines()]
+    return "\n".join(lines)
+
+
+def graph(d):
+    lines = [f"{len(d['tasks'])} tasks" + (" (list truncated)" if d.get("truncated") else "")]
+    for t in d["tasks"]:
+        lines.append(f"#{t['id']} {t['label']}   in: {', '.join(t['inputs']) or '-'}   out: {', '.join(t['outputs']) or '-'}")
+    if d["edges"]:
+        lines.append("links:")
+        for e in d["edges"]:
+            lines.append(f"  #{e['source']} -> #{e['target']}  " + ", ".join(f"{a}->{b}" for a, b in e["sockets"]))
+    if d["blocks"]:
+        lines.append("control flow:")
+        depth = {}
+        for b in d["blocks"]:
+            depth[b["id"]] = depth.get(b["parent"], -1) + 1
+            lines.append("  " * (depth[b["id"]] + 1) + f"{b['kind']} '{b['label']}': tasks " + ", ".join(f"#{t}" for t in b["tasks"]))
+    return "\n".join(lines)
+
+
+def inspect(d):
+    lines = [f"sockets of {_task(d['task'])}"]
+    for s in d["sockets"]:
+        stats = f"min {s.get('min')} max {s.get('max')} mean {s.get('mean')}" if "mean" in s else f"min {s.get('min')} max {s.get('max')}"
+        nan = f", {s['nan']} NaN" if s.get("nan") else ""
+        lines.append(f"  [{s['index']}] {s['name']} ({s['dir']}) {s['dtype']}[{s['size']}]  {stats}{nan}")
+        head = s.get("head")
+        shown = "[" + ", ".join(map(str, head)) + ("" if len(head) >= s["size"] else ", ...") + "]" if head is not None else "unavailable"
+        lines.append(f"      first values: {shown}" + (f"   ({s['note']})" if s.get("note") else ""))
+    return "\n".join(lines)
+
+
+def profile(d):
+    if not d["rows"]:
+        return "no task statistics yet"
+    basis = "last second, sequence running" if d.get("basis") == "window" else "whole run: the sequence is paused, its last-second window is empty"
+    lines = [f"top {len(d['rows'])} of {d['n_tasks']} tasks by share of time ({basis})"]
+    for r in d["rows"]:
+        rate = f"{r['calls_per_sec']:9.1f} calls/s" if r.get("calls_per_sec") is not None else f"{r['n_calls']:>9} calls  "
+        lines.append(f"  {100 * (r['share'] or 0):5.1f}%  {r['avg_us']:9.2f} us/call  {rate}  {_task(r['task'])}")
+    if d.get("observation_share"):
+        lines.append(f"  observation (taps and probes): {100 * d['observation_share']:.1f}% of the time")
+    return "\n".join(lines)
+
+
+def evaluate(d):
+    return f"error: {d['error']}" if d.get("error") else f"{d['result']}  ({d.get('type')})"
+
+
+def output(d):
+    return "\n".join(d["lines"]) if d["lines"] else d.get("note") or "(no output yet)"
+
+
+def text(op, data):
+    """Text of the result of operation ``op``."""
+    if op in ("status", "continue", "pause", "step"):
+        return status(data)
+    return {"graph": graph, "inspect": inspect, "profile": profile, "eval": evaluate, "output": output, "breakpoints": breakpoints,
+            "stop": lambda d: f"session {d['result']}" + (f"; {d['left']} other alive session(s): spulse ctl stop --all" if d.get("left") else ""),
+            "start": lambda d: d["text"]}[op](data)

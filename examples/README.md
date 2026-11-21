@@ -11,9 +11,12 @@ Run them from the repository root with the environment where `spulse` and `strea
 | [basics/01_add.py](basics/01_add.py) | the smallest sequence: source, add, sink | `spulse run examples/basics/01_add.py` |
 | [basics/02_chain.py](basics/02_chain.py) | a branch, four tasks: stepping, breakpoints | `spulse run examples/basics/02_chain.py` |
 | [basics/03_for_loop.py](basics/03_for_loop.py) | a `for` block drawn as one box | `spulse run examples/basics/03_for_loop.py` |
-| [basics/04_if.py](basics/04_if.py) | an `if` / `else` block | `spulse run examples/basics/04_if.py` |
-| [basics/05_slider.py](basics/05_slider.py) | a slider that changes the sequence while it runs | `python examples/basics/05_slider.py` |
-| [basics/06_sine.py](basics/06_sine.py) | a tap on a signal: time, spectrum, waterfall | `python examples/basics/06_sine.py` |
+| [basics/04_while.py](basics/04_while.py) | a `while` block: condition tested before the body | `spulse run examples/basics/04_while.py` |
+| [basics/05_do_while.py](basics/05_do_while.py) | a `do ... while` block: the body runs at least once | `spulse run examples/basics/05_do_while.py` |
+| [basics/06_if.py](basics/06_if.py) | an `if` / `else` block | `spulse run examples/basics/06_if.py` |
+| [basics/07_switch.py](basics/07_switch.py) | a `switch` block with two cases and a default | `spulse run examples/basics/07_switch.py` |
+| [basics/08_slider.py](basics/08_slider.py) | a slider that changes the sequence while it runs | `python examples/basics/08_slider.py` |
+| [basics/09_sine.py](basics/09_sine.py) | a tap on a signal: time, spectrum, waterfall | `python examples/basics/09_sine.py` |
 
 ## Larger examples
 

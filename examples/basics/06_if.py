@@ -1,6 +1,6 @@
 """An `if` / `else` block: which branch runs depends on the data.
 
-    spulse run examples/basics/04_if.py
+    spulse run examples/basics/06_if.py
 """
 import streampu as spu
 
