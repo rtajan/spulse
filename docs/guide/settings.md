@@ -51,6 +51,28 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | --- | --- | --- | --- |
 | `page.theme` | `auto` / `light` / `dark` | `"auto"` | Colors of the pages: follow the system, or force light or dark. |
 
+## Widget `alerts`
+
+*Alerts.* A list of conditions on quantities or controls (snr < 6): the ones that hold now, and when each one started or stopped holding.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `alerts.rules` | array | `[]` | The conditions: [{source, op, value, label?}]; op is one of < <= > >= == !=. Each source is a scalar or control id. |
+| `alerts.history` | integer | `20` | Changes remembered under the list (0: none). |
+
+## Widget `ber-curve`
+
+*Measure against a parameter.* Plots a quantity (an error rate) against a parameter you sweep (a control such as the gain or Eb/N0): each value of the parameter gets the mean of what was measured there. Del or the Clear button starts again.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `ber-curve.log` | boolean | `true` | Logarithmic axis for the measure. |
+| `ber-curve.floor` | number | `1e-06` | On a logarithmic axis, the lowest value shown: a measure of zero is drawn there, as an empty circle. |
+| `ber-curve.digits` | integer | `2` | Decimals of the parameter: values closer than this share a point. |
+| `ber-curve.settle` | integer | `2` | Samples of the measure ignored after the parameter changes (what was measured before the change). |
+| `ber-curve.ref` | array | the widget's own | A reference curve [[x, y], …], dashed (the theory). |
+| `ber-curve.xlabel` | string | the widget's own | Label of the horizontal axis (defaults to the parameter's). |
+
 ## Widget `breakpoints`
 
 *Breakpoints (debug).* Stops the sequence when a task has just run, or when a condition on its data is true (e.g. max(abs(x)) > 0.8).
@@ -88,6 +110,19 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | --- | --- | --- | --- |
 | `debug-inspector.viewer` | `socket-table` / `iq-time` / `periodogram` / `waterfall` / `constellation` / `histogram` | `"socket-table"` | Widget that displays the data. |
 | `debug-inspector.as` | `values` / `iq` | `"values"` | Read the socket as values, or as interleaved I/Q pairs. |
+
+## Widget `eye-diagram`
+
+*Eye diagram.* The frame cut into symbols of `sps` samples and laid over each other (span symbols wide): an open eye is a clean signal.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `eye-diagram.sps` | integer | `8` | Samples per symbol. |
+| `eye-diagram.span` | integer | `2` | Symbols shown side by side. |
+| `eye-diagram.offset` | integer | `0` | Samples skipped at the start of the frame: moves the eye so that it is centred. |
+| `eye-diagram.of` | `re` / `im` / `abs` | `"re"` | For a complex_vector: the real part, the imaginary part or the magnitude. |
+| `eye-diagram.trail` | integer | `4` | Previous frames kept, fainter. |
+| `eye-diagram.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
 
 ## Widget `field`
 
@@ -167,6 +202,17 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `kpi.digits` | integer | `1` | Decimals. |
 | `kpi.history` | integer | `60` | Values kept for the curve (0: no curve). |
 
+## Widget `log`
+
+*Log.* The messages the script logs (pulse.log) and the events of SPUlse: layout reloaded or refused, sequence started, paused or stopped.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `log.lines` | integer | `200` | Lines kept on screen. |
+| `log.minLevel` | `info` / `warn` / `error` | `"info"` | Hide the messages below this level. |
+| `log.filter` | string | `""` | Only the lines that contain this text (case ignored). |
+| `log.follow` | boolean | `true` | Stay at the last line while new ones arrive (unless you scroll up). |
+
 ## Widget `periodogram`
 
 *Periodogram.* Power spectrum of the frame in dB (FFT in the browser), averaged over several frames.
@@ -180,6 +226,8 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `periodogram.ymin` | number | `-100` | Minimum power displayed, in dB. |
 | `periodogram.ymax` | number | `10` | Maximum power displayed, in dB. |
 | `periodogram.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `periodogram.peaks` | integer | `0` | Mark the strongest lines (frequency and level) of the spectrum: how many (0: none). |
+| `periodogram.readout` | boolean | `true` | Frequency and level under the pointer, with a cross on the curve. |
 | `periodogram.avg` | integer | `200` | Time constant of the exponential average, in ms (0: no averaging). Independent of the refresh period: a slower refresh does not change the smoothing. |
 
 ## Widget `select`
@@ -217,6 +265,15 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `slider.label` | string | the widget's own | Label (defaults to the control's). |
+
+## Widget `socket-diff`
+
+*Difference of two signals.* Compares two frames (two taps, or a tap and a reference): the difference along the frame, where it first exceeds the tolerance, how many elements differ.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `socket-diff.tol` | number | `0` | An element differs when \|a − b\| is above this (0: any difference). |
+| `socket-diff.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
 
 ## Widget `socket-explorer`
 
@@ -265,6 +322,29 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | --- | --- | --- | --- |
 | `source-view.maxChars` | integer | `4000` | Maximum length displayed. |
 
+## Widget `status-led`
+
+*Status LED.* A green, orange or red pastille for a quantity or a 0/1 control, against two thresholds.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `status-led.label` | string | the widget's own | Label (defaults to the source's). |
+| `status-led.good` | number | the widget's own | Green from this value (a control defaults to 0.5, so that on is green; a quantity has none and stays grey without it). |
+| `status-led.warn` | number | the widget's own | Orange from this value, between good and bad (optional). |
+| `status-led.direction` | `above` / `below` | `"above"` | above: a higher value is better (SNR); below: a lower one is (error rate). |
+| `status-led.digits` | integer | `1` | Decimals of the value. |
+| `status-led.showValue` | boolean | `true` | Show the value under the label. |
+
+## Widget `text`
+
+*Text.* A title or a note on the page, in a small Markdown (# headings, - lists, **bold**, *italic*, `code`, [links](https://…)). Takes no source.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `text.text` | string | `""` | The text, in Markdown. |
+| `text.align` | `left` / `center` / `right` | `"left"` | Alignment. |
+| `text.size` | `small` / `normal` / `large` | `"normal"` | Text size. |
+
 ## Widget `toggle`
 
 *Switch.* Toggles a control between two values.
@@ -287,6 +367,21 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `top.widths` | object | `{}` | Width in pixels of each column, { "name": 220 }; drag the edge of a header to set it. |
 | `top.hiddenTasks` | boolean | `false` | Also list the tasks the graph does not draw (the tasks of the taps, the Switcher and Iterator of loops and conditions). Off, the table only has the visible tasks, so the shares may not add up to 100 %. |
 | `top.summary` | boolean | `false` | Show the summary tiles above the table (otherwise, use the sequence-summary widget). |
+
+## Widget `trend`
+
+*Trend.* A quantity over the last seconds or minutes as a curve, with optional warning and alarm lines.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `trend.window` | number | `60` | Seconds shown. |
+| `trend.ymin` | number | the widget's own | Lower bound of the axis (absent: automatic). |
+| `trend.ymax` | number | the widget's own | Upper bound of the axis (absent: automatic). |
+| `trend.log` | boolean | `false` | Logarithmic axis (values of zero or less are not drawn): for an error rate. |
+| `trend.warn` | number | the widget's own | A dashed orange line at this value. |
+| `trend.alarm` | number | the widget's own | A dashed red line at this value. |
+| `trend.label` | string | the widget's own | Label (defaults to the source's). |
+| `trend.unit` | string | the widget's own | Unit (defaults to the source's). |
 
 ## Widget `waterfall`
 

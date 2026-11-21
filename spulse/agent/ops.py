@@ -17,7 +17,7 @@ MAX_VALUES = 64       # values per socket in ``inspect``
 MAX_TEXT = 2000       # characters of an ``eval`` result
 
 
-_CONTROL_AUTO = ("control:sequence", "control:sequence_reset")
+_CONTROL_AUTO = ("control:sequence", "control:sequence_reset", "records:log")
 
 
 def widgets(widget_type=None):

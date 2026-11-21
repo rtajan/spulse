@@ -169,3 +169,35 @@ def test_a_widget_without_source_takes_the_tap_the_script_declares_not_the_autom
                                  {"id": "debug:socket", "type": "vector"}])
     errors, _ = catalog.check_widgets(page, declared=declared)
     assert errors == ['p: several sources fit "source" (tap:a, tap:b): choose one']
+
+
+def test_every_example_layout_passes_check(capsys):
+    layouts = sorted(str(p) for p in (ROOT / "examples" / "layouts").glob("*.json"))
+    assert "analysis.json" in " ".join(layouts)
+    assert main(["check", *layouts]) == 0, capsys.readouterr().out
+
+
+def test_the_rules_of_an_alerts_widget_are_checked_like_sources(tmp_path, capsys):
+    page = {"version": 1, "widgets": [{"id": "a", "type": "alerts", "x": 0, "y": 0, "w": 4, "h": 3, "props": {"rules": [
+        {"source": "scalar:snr", "op": "<", "value": 6},
+        {"source": "tap:wave", "op": "<", "value": 1},
+        {"source": "scalar:nope", "op": "=>", "value": 1, "colour": "red"},
+        {"op": "<"}]}}]}
+    errors, _ = catalog.check_widgets(page)
+    text = "\n".join(errors)
+    assert 'rules"[1]: source "tap:wave" is vector or complex_vector, expected scalar or control' in text
+    assert 'rules"[2]: property "op" must be one of' in text and 'rules"[2]: unknown key "colour"' in text
+    assert 'rules"[3] has no "source"' in text and 'rules"[3] has no "value"' in text
+    assert 'rules"[0]' not in text
+    errors, _ = catalog.check_widgets(page, declared=catalog.Declared([{"id": "scalar:snr", "type": "scalar"}]))
+    assert any('rules"[2]: unknown source "scalar:nope" (declared: scalar:snr)' in e for e in errors)
+
+
+def test_the_catalogue_has_the_analysis_widgets_with_what_an_agent_needs():
+    known = catalog.load()
+    for t in ("text", "trend", "socket-diff", "eye-diagram", "ber-curve", "alerts", "log", "status-led"):
+        assert t in known and known[t]["description"]
+    assert set(catalog.roles(known["socket-diff"])) == {"a", "b"} and set(catalog.roles(known["ber-curve"])) == {"x", "y"}
+    assert catalog.roles(known["text"]) == {} and catalog.roles(known["alerts"]) == {}
+    assert catalog.roles(known["log"])["source"]["accepts"] == ["records"]
+    assert {"peaks", "readout"} <= set(known["periodogram"]["props"])

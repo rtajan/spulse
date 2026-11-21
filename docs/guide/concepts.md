@@ -35,7 +35,7 @@ Details: [sources](sources.md), [protocol](protocol.md).
 
 ## The page and its widgets
 
-The page is a **layout**: a JSON file that places **widgets** on a grid, in tabs. Without a file, SPUlse generates a page from what the script declares: the **Debugger** and **Profiler** tabs. A widget is a Web Component with a manifest (which sources it accepts and which properties it has); the built-in ones (graph, top, sliders, KPI, gauge, sequence control, periodogram, waterfall, constellation, temporal IQ, socket explorer, breakpoints…) use the same API as a plugin. See [layout](layout.md) and [widgets](widgets.md). There is no build step: the widgets are ES modules served as they are.
+The page is a **layout**: a JSON file that places **widgets** on a grid, in tabs. Without a file, SPUlse generates a page from what the script declares: the **Debugger** and **Profiler** tabs. A widget is a Web Component with a manifest (which sources it accepts and which properties it has); the built-in ones (graph, top, sliders, KPI, gauge, sequence control, periodogram, waterfall, constellation, temporal IQ, eye diagram, trend, BER curve, difference of two signals, alerts, log, socket explorer, breakpoints…) use the same API as a plugin. See [layout](layout.md) and [widgets](widgets.md). There is no build step: the widgets are ES modules served as they are.
 
 ## Reading data: taps and probes
 

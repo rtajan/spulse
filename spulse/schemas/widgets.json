@@ -2,6 +2,127 @@
   "version": 1,
   "widgets": [
     {
+      "type": "alerts",
+      "label": "Alerts",
+      "description": "A list of conditions on quantities or controls (snr < 6): the ones that hold now, and when each one started or stopped holding.",
+      "size": {
+        "w": 4,
+        "h": 4,
+        "minW": 3,
+        "minH": 2
+      },
+      "props": {
+        "rules": {
+          "type": "array",
+          "default": [],
+          "description": "The conditions: [{source, op, value, label?}]; op is one of < <= > >= == !=. Each source is a scalar or control id.",
+          "items": {
+            "type": "object",
+            "required": [
+              "source",
+              "op",
+              "value"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "x-source": [
+                  "scalar",
+                  "control"
+                ],
+                "description": "A scalar or control source, e.g. scalar:snr."
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "<",
+                  "<=",
+                  ">",
+                  ">=",
+                  "==",
+                  "!="
+                ]
+              },
+              "value": {
+                "type": "number"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "history": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200,
+          "default": 20,
+          "description": "Changes remembered under the list (0: none)."
+        }
+      }
+    },
+    {
+      "type": "ber-curve",
+      "label": "Measure against a parameter",
+      "description": "Plots a quantity (an error rate) against a parameter you sweep (a control such as the gain or Eb/N0): each value of the parameter gets the mean of what was measured there. Del or the Clear button starts again.",
+      "sources": {
+        "x": {
+          "accepts": [
+            "control",
+            "scalar"
+          ],
+          "label": "Parameter (x)"
+        },
+        "y": {
+          "accepts": [
+            "scalar"
+          ],
+          "label": "Measure (y)"
+        }
+      },
+      "size": {
+        "w": 6,
+        "h": 6,
+        "minW": 3,
+        "minH": 3
+      },
+      "props": {
+        "log": {
+          "type": "boolean",
+          "default": true,
+          "description": "Logarithmic axis for the measure."
+        },
+        "floor": {
+          "type": "number",
+          "minimum": 1e-300,
+          "default": 1e-06,
+          "description": "On a logarithmic axis, the lowest value shown: a measure of zero is drawn there, as an empty circle."
+        },
+        "digits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "default": 2,
+          "description": "Decimals of the parameter: values closer than this share a point."
+        },
+        "settle": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "default": 2,
+          "description": "Samples of the measure ignored after the parameter changes (what was measured before the change)."
+        },
+        "ref": {
+          "type": "array",
+          "description": "A reference curve [[x, y], …], dashed (the theory)."
+        },
+        "xlabel": {
+          "type": "string",
+          "description": "Label of the horizontal axis (defaults to the parameter's)."
+        }
+      }
+    },
+    {
       "type": "breakpoints",
       "label": "Breakpoints (debug)",
       "description": "Stops the sequence when a task has just run, or when a condition on its data is true (e.g. max(abs(x)) > 0.8).",
@@ -169,6 +290,70 @@
           ],
           "default": "values",
           "description": "Read the socket as values, or as interleaved I/Q pairs."
+        }
+      }
+    },
+    {
+      "type": "eye-diagram",
+      "label": "Eye diagram",
+      "description": "The frame cut into symbols of `sps` samples and laid over each other (span symbols wide): an open eye is a clean signal.",
+      "accepts": [
+        "vector",
+        "complex_vector"
+      ],
+      "size": {
+        "w": 5,
+        "h": 6,
+        "minW": 3,
+        "minH": 3
+      },
+      "props": {
+        "sps": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 256,
+          "default": 8,
+          "description": "Samples per symbol."
+        },
+        "span": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4,
+          "default": 2,
+          "description": "Symbols shown side by side."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 0,
+          "description": "Samples skipped at the start of the frame: moves the eye so that it is centred."
+        },
+        "of": {
+          "type": "string",
+          "enum": [
+            "re",
+            "im",
+            "abs"
+          ],
+          "default": "re",
+          "description": "For a complex_vector: the real part, the imaginary part or the magnitude."
+        },
+        "trail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "default": 4,
+          "description": "Previous frames kept, fainter."
+        },
+        "refresh": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "default": 0,
+          "x-scale": "log",
+          "x-logMin": 20,
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
         }
       }
     },
@@ -512,6 +697,49 @@
       }
     },
     {
+      "type": "log",
+      "label": "Log",
+      "description": "The messages the script logs (pulse.log) and the events of SPUlse: layout reloaded or refused, sequence started, paused or stopped.",
+      "accepts": [
+        "records"
+      ],
+      "size": {
+        "w": 6,
+        "h": 6,
+        "minW": 3,
+        "minH": 2
+      },
+      "props": {
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 200,
+          "description": "Lines kept on screen."
+        },
+        "minLevel": {
+          "type": "string",
+          "enum": [
+            "info",
+            "warn",
+            "error"
+          ],
+          "default": "info",
+          "description": "Hide the messages below this level."
+        },
+        "filter": {
+          "type": "string",
+          "default": "",
+          "description": "Only the lines that contain this text (case ignored)."
+        },
+        "follow": {
+          "type": "boolean",
+          "default": true,
+          "description": "Stay at the last line while new ones arrive (unless you scroll up)."
+        }
+      }
+    },
+    {
       "type": "periodogram",
       "label": "Periodogram",
       "description": "Power spectrum of the frame in dB (FFT in the browser), averaged over several frames.",
@@ -581,6 +809,18 @@
           "x-scale": "log",
           "x-logMin": 20,
           "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+        },
+        "peaks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "default": 0,
+          "description": "Mark the strongest lines (frequency and level) of the spectrum: how many (0: none)."
+        },
+        "readout": {
+          "type": "boolean",
+          "default": true,
+          "description": "Frequency and level under the pointer, with a cross on the curve."
         },
         "avg": {
           "type": "integer",
@@ -764,6 +1004,50 @@
         "label": {
           "type": "string",
           "description": "Label (defaults to the control's)."
+        }
+      }
+    },
+    {
+      "type": "socket-diff",
+      "label": "Difference of two signals",
+      "description": "Compares two frames (two taps, or a tap and a reference): the difference along the frame, where it first exceeds the tolerance, how many elements differ.",
+      "sources": {
+        "a": {
+          "accepts": [
+            "vector",
+            "complex_vector"
+          ],
+          "label": "A"
+        },
+        "b": {
+          "accepts": [
+            "vector",
+            "complex_vector"
+          ],
+          "label": "B"
+        }
+      },
+      "size": {
+        "w": 6,
+        "h": 5,
+        "minW": 3,
+        "minH": 3
+      },
+      "props": {
+        "tol": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "An element differs when |a − b| is above this (0: any difference)."
+        },
+        "refresh": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "default": 0,
+          "x-scale": "log",
+          "x-logMin": 20,
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
         }
       }
     },
@@ -1014,6 +1298,94 @@
       }
     },
     {
+      "type": "status-led",
+      "label": "Status LED",
+      "description": "A green, orange or red pastille for a quantity or a 0/1 control, against two thresholds.",
+      "accepts": [
+        "scalar",
+        "control"
+      ],
+      "size": {
+        "w": 3,
+        "h": 2,
+        "minW": 2,
+        "minH": 1
+      },
+      "props": {
+        "label": {
+          "type": "string",
+          "description": "Label (defaults to the source's)."
+        },
+        "good": {
+          "type": "number",
+          "description": "Green from this value (a control defaults to 0.5, so that on is green; a quantity has none and stays grey without it)."
+        },
+        "warn": {
+          "type": "number",
+          "description": "Orange from this value, between good and bad (optional)."
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "above",
+            "below"
+          ],
+          "default": "above",
+          "description": "above: a higher value is better (SNR); below: a lower one is (error rate)."
+        },
+        "digits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "default": 1,
+          "description": "Decimals of the value."
+        },
+        "showValue": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the value under the label."
+        }
+      }
+    },
+    {
+      "type": "text",
+      "label": "Text",
+      "description": "A title or a note on the page, in a small Markdown (# headings, - lists, **bold**, *italic*, `code`, [links](https://…)). Takes no source.",
+      "size": {
+        "w": 4,
+        "h": 2,
+        "minW": 1,
+        "minH": 1
+      },
+      "props": {
+        "text": {
+          "type": "string",
+          "default": "",
+          "description": "The text, in Markdown."
+        },
+        "align": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "default": "left",
+          "description": "Alignment."
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "small",
+            "normal",
+            "large"
+          ],
+          "default": "normal",
+          "description": "Text size."
+        }
+      }
+    },
+    {
       "type": "toggle",
       "label": "Switch",
       "description": "Toggles a control between two values.",
@@ -1126,6 +1498,58 @@
           "type": "boolean",
           "default": false,
           "description": "Show the summary tiles above the table (otherwise, use the sequence-summary widget)."
+        }
+      }
+    },
+    {
+      "type": "trend",
+      "label": "Trend",
+      "description": "A quantity over the last seconds or minutes as a curve, with optional warning and alarm lines.",
+      "accepts": [
+        "scalar"
+      ],
+      "size": {
+        "w": 6,
+        "h": 4,
+        "minW": 3,
+        "minH": 2
+      },
+      "props": {
+        "window": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3600,
+          "default": 60,
+          "description": "Seconds shown."
+        },
+        "ymin": {
+          "type": "number",
+          "description": "Lower bound of the axis (absent: automatic)."
+        },
+        "ymax": {
+          "type": "number",
+          "description": "Upper bound of the axis (absent: automatic)."
+        },
+        "log": {
+          "type": "boolean",
+          "default": false,
+          "description": "Logarithmic axis (values of zero or less are not drawn): for an error rate."
+        },
+        "warn": {
+          "type": "number",
+          "description": "A dashed orange line at this value."
+        },
+        "alarm": {
+          "type": "number",
+          "description": "A dashed red line at this value."
+        },
+        "label": {
+          "type": "string",
+          "description": "Label (defaults to the source's)."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit (defaults to the source's)."
         }
       }
     },

@@ -60,8 +60,37 @@ _TYPES = {"string": lambda v: isinstance(v, str), "integer": lambda v: isinstanc
           "boolean": lambda v: isinstance(v, bool), "object": lambda v: isinstance(v, dict), "array": lambda v: isinstance(v, list)}
 
 
-def check_props(widget, props):
-    """Problems of ``props`` against the properties of the widget (type, enum, minimum, maximum; unknown names)."""
+def _check_item(schema, item, where, declared):
+    """Problems of one object of an array property (``items`` in the manifest): unknown or missing keys, types, enums, and the
+    sources named by a key marked ``x-source`` (a list of the types it may have)."""
+    if not isinstance(item, dict):
+        return [f"{where} must be an object"]
+    errors, defs = [], schema.get("properties", {})
+    for key in schema.get("required", []):
+        if key not in item:
+            errors.append(f'{where} has no "{key}"')
+    for key, v in item.items():
+        d = defs.get(key)
+        if d is None:
+            errors.append(f'{where}: unknown key "{key}" (known: {", ".join(sorted(defs))})')
+            continue
+        errors += [f"{where}: {e}" for e in check_props({"props": {key: d}}, {key: v})]
+        wanted = d.get("x-source")
+        if wanted and isinstance(v, str):
+            types = source_types(v, declared)
+            if types is None:
+                if declared is not None:
+                    errors.append(f'{where}: unknown source "{v}" (declared: {", ".join(sorted(declared)) or "none"})')
+                else:
+                    errors.append(f'{where}: "{v}" does not look like a source id (control:..., scalar:..., tap:...)')
+            elif not set(types) & set(wanted):
+                errors.append(f'{where}: source "{v}" is {" or ".join(types)}, expected {" or ".join(wanted)}')
+    return errors
+
+
+def check_props(widget, props, declared=None):
+    """Problems of ``props`` against the properties of the widget (type, enum, minimum, maximum; unknown names; the objects of an
+    array that has ``items``, see ``_check_item``)."""
     errors, defs = [], widget.get("props", {})
     for key, v in (props or {}).items():
         d = defs.get(key)
@@ -79,6 +108,9 @@ def check_props(widget, props):
                 errors.append(f'property "{key}" must be >= {d["minimum"]}')
             if "maximum" in d and v > d["maximum"]:
                 errors.append(f'property "{key}" must be <= {d["maximum"]}')
+        elif isinstance(v, list) and isinstance(d.get("items"), dict) and d["items"].get("type") == "object":
+            for i, item in enumerate(v):
+                errors += _check_item(d["items"], item, f'property "{key}"[{i}]', declared)
     return errors
 
 
@@ -138,7 +170,7 @@ def check_widgets(layout, catalogue=None, declared=None):
             if props is not None and not isinstance(props, dict):
                 errors.append(f"{name}: props must be an object")
                 props = None
-            errors += [f"{name}: {e}" for e in check_props(widget, props) + check_sources(widget, w, declared)]
+            errors += [f"{name}: {e}" for e in check_props(widget, props, declared) + check_sources(widget, w, declared)]
     return errors, warnings
 
 
