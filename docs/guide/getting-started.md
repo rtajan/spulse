@@ -1,6 +1,6 @@
-# Getting started
+# Python API
 
-Install the package first: [Installation](installation.md).
+What to write in a script when you want more than `spulse run`: sliders, rates, signal views, or a loop of your own. Install the package first: [Installation](installation.md).
 
 ## The simplest way: `SPUlse`
 

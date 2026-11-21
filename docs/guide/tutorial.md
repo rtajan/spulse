@@ -124,7 +124,7 @@ pulse.run(n=1, sleep=0.05)
 
 ![a slider declared by the script](img/slider.png)
 
-`add_control(name, value, min, max, on_change=...)` adds a slider; `on_change(value)` is called when it moves (the value is clamped and aligned on `step`). `pulse.run(n=…)` owns the loop: *n* frames per batch, `sleep` seconds between two batches. See [getting started](getting-started.md) for the other parameters and for a loop of your own.
+`add_control(name, value, min, max, on_change=...)` adds a slider; `on_change(value)` is called when it moves (the value is clamped and aligned on `step`). `pulse.run(n=…)` owns the loop: *n* frames per batch, `sleep` seconds between two batches. See the [Python API](getting-started.md) for the other parameters and for a loop of your own.
 
 ## 6. A signal and its tap
 

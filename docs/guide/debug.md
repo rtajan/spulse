@@ -20,7 +20,7 @@ Debug mode advances the sequence **one task, one frame or N frames at a time**, 
 
 ## In your script
 
-**With `SPUlse`** (`pulse.run(...)`, see [getting started](getting-started.md)): nothing to do, SPUlse owns the loop.
+**With `SPUlse`** (`pulse.run(...)`, see the [Python API](getting-started.md)): nothing to do, SPUlse owns the loop.
 
 **With your own loop**, it calls `run.exec(seq, n)` instead of `seq.exec_n_times(n)`:
 

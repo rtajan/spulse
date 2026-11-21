@@ -2,7 +2,7 @@
 
 Read this when the user wants more than debugging: a slider that changes a parameter while the sequence runs, a signal shown next to a task, a page layout saved with the script, or the script run on its own with SPUlse's loop. For debugging alone, none of it is needed: `spulse run --auto script.py` (what `start` does) debugs a script with **no SPUlse line in it**.
 
-Pages of the guide, each with the full options: [getting started](https://github.com/rtajan/spulse/blob/main/docs/guide/getting-started.md), [debug mode](https://github.com/rtajan/spulse/blob/main/docs/guide/debug.md), [taps](https://github.com/rtajan/spulse/blob/main/docs/guide/taps.md), [layout](https://github.com/rtajan/spulse/blob/main/docs/guide/layout.md), [settings](https://github.com/rtajan/spulse/blob/main/docs/guide/settings.md). Read the one you need rather than guessing an option.
+Pages of the guide, each with the full options: [Python API](https://github.com/rtajan/spulse/blob/main/docs/guide/getting-started.md), [debug mode](https://github.com/rtajan/spulse/blob/main/docs/guide/debug.md), [taps](https://github.com/rtajan/spulse/blob/main/docs/guide/taps.md), [layout](https://github.com/rtajan/spulse/blob/main/docs/guide/layout.md), [settings](https://github.com/rtajan/spulse/blob/main/docs/guide/settings.md). Read the one you need rather than guessing an option.
 
 ## The shape of a script
 
