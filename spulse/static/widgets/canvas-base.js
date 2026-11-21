@@ -170,7 +170,7 @@ export class CanvasWidget extends Widget {
     if (!this.frame) {
       this.ctx.fillStyle = colors.muted;
       this.ctx.font = "12px system-ui, sans-serif";
-      this.ctx.fillText(this.bindings.source ? "waiting for a frame…" : "no source", 12, 20);
+      this.ctx.fillText(Object.keys(this.bindings).length ? "waiting for a frame…" : "no source", 12, 20);
       return;
     }
     this.plot = null;
