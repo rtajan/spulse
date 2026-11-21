@@ -1,7 +1,7 @@
 "use strict";
 /*
  * Debug adapter (DAP) of SPUlse: the editor's debug toolbar and panels drive a StreamPU sequence through the HTTP API
- * of the monitor (docs/plan-vscode.md, level 3). Pure logic: no VS Code, no Node module. The host gives it
+ * of the monitor (docs/guide/vscode.md). Pure logic: no VS Code, no Node module. The host gives it
  *
  *   host.start(args)   -> Promise<{api, stop()}>   launch or attach; api = {get(path), post(path, body)} -> Promise<json>
  *   host.send(message) -> deliver a DAP message to the editor
@@ -9,7 +9,7 @@
  *
  * so that the same code runs in the extension and in the tests (JavaScriptCore, no network).
  *
- * Mapping (see the plan): continue / pause = control "sequence" (1 / 2); next = one task (debug_step 1); stepIn = the rest of
+ * Mapping: continue / pause = control "sequence" (1 / 2); next = one task (debug_step 1); stepIn = the rest of
  * the frame (2); stepOut = N frames (3); function breakpoints "Module.task" or "before Module.task" = /api/breakpoints with the
  * condition of the breakpoint; Variables = the sockets of the inspected task; Debug Console and Watch = /api/eval (Python, run
  * on the loop thread of the sequence).
@@ -70,7 +70,7 @@ class SpulseAdapter {
 
   async on_launch(args) {
     this.attached = false;
-    this.stopOnEntry = !!args.stopOnEntry;
+    this.stopOnEntry = args.stopOnEntry !== false;   // a launch stops before the first task unless told otherwise
     await this.connect(args);
   }
 
@@ -131,7 +131,7 @@ class SpulseAdapter {
     if (ref === SCOPE_SOCKETS) {
       const inTask = (st.workspace || []).filter((w) => w.task === idx && !w.status);
       return {
-        variables: (st.sockets || []).map((s, k) => {
+        variables: (st.sockets || []).map((s, k) => ({ s, k })).filter(({ s }) => s.name !== "status").map(({ s, k }) => {
           const w = inTask.find((x) => x.index === k) || {};
           return {
             name: s.name,
@@ -213,11 +213,14 @@ class SpulseAdapter {
   }
 
   async on_disconnect() { await this.end(); }
-  async on_terminate() { await this.end(); }
+  async on_terminate() { await this.end(true); }
 
-  async end() {
+  /** Stop the script. After a terminate request the editor keeps the session open until it receives "terminated": send it. */
+  async end(notify) {
+    const already = this.terminated;
     this.terminated = true;
     if (this.session) { const s = this.session; this.session = null; await s.stop(); }
+    if (notify && !already) this.event("terminated");
   }
 
   // --- following the sequence -----------------------------------------------------------------------
@@ -236,7 +239,7 @@ class SpulseAdapter {
     const before = this.run;
     this.state = st;
     this.run = seq && seq.data != null ? seq.data : st.paused ? 2 : 1;
-    const key = [st.frame, st.last, st.next, st.mid_frame].join(":");
+    const key = [st.frame, st.steps, st.last, st.next, st.mid_frame].join(":");
     if (this.run === 0) return this.finish();
     if (before === null) {   // the first reading is the starting point, not a change
       this.lastKey = key;

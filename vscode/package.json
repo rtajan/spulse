@@ -22,6 +22,26 @@
     "configuration": {
       "title": "SPUlse",
       "properties": {
+        "spulse.openPanelOnLaunch": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open the SPUlse page in an editor tab when a debug session starts."
+        },
+        "spulse.closePanelOnStop": {
+          "type": "boolean",
+          "default": true,
+          "description": "Close the SPUlse page when the debug session ends (stop button or end of the script)."
+        },
+        "spulse.splitEditor": {
+          "type": "boolean",
+          "default": false,
+          "description": "Open the SPUlse page in a new editor group beside the code instead of a tab in the active group."
+        },
+        "spulse.collapseSideBars": {
+          "type": "boolean",
+          "default": true,
+          "description": "Close the primary and secondary side bars when the SPUlse page opens, to give it the whole window."
+        },
         "spulse.python": {
           "type": "string",
           "default": "",
@@ -44,8 +64,9 @@
               "cwd": { "type": "string", "description": "Working folder.", "default": "${workspaceFolder}" },
               "env": { "type": "object", "description": "Environment variables added to the script's.", "additionalProperties": { "type": "string" } },
               "port": { "type": "integer", "description": "HTTP port of the SPUlse page (default: the one of the settings)." },
+              "auto": { "type": "boolean", "description": "A script that creates no SPUlse is debugged anyway, as spulse.debug() would (no line about SPUlse needed).", "default": true },
               "probes": { "type": "boolean", "description": "A probe on every socket, so that any socket can be inspected.", "default": true },
-              "stopOnEntry": { "type": "boolean", "description": "Stop before the first task instead of running.", "default": false },
+              "stopOnEntry": { "type": "boolean", "description": "Stop before the first task (default); false runs until a breakpoint.", "default": true },
               "timeout": { "type": "number", "description": "Seconds to wait for SPUlse to start.", "default": 60 }
             }
           },

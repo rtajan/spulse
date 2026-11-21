@@ -4,7 +4,7 @@ const vscode = require("vscode");
 const fs = require("fs");
 const path = require("path");
 const { SpulseAdapter } = require("./lib/adapter");
-const { makeApi, makeStart, readSession } = require("./lib/host");
+const { makeApi, makeStart, readSession, killAll } = require("./lib/host");
 
 let statusItem, panel, panelUrl = null, pollTimer = null, discovered = null;
 const live = { url: null };   // the session this editor follows: a debug session of ours, else a session file of the workspace
@@ -45,7 +45,13 @@ class InlineAdapter {
         const s = await start(args);
         live.url = s.api.url;
         refresh();
-        return { api: s.api, stop: async () => { live.url = null; await s.stop(); refresh(); } };
+        if (vscode.workspace.getConfiguration("spulse").get("openPanelOnLaunch")) openPanel("").catch(() => {});
+        return { api: s.api, stop: async () => {
+          live.url = null;
+          await s.stop();
+          if (panel && vscode.workspace.getConfiguration("spulse").get("closePanelOnStop")) panel.dispose();
+          refresh();
+        } };
       },
     });
     this.timer = setInterval(() => this.adapter.poll().catch(() => {}), 250);
@@ -108,10 +114,15 @@ async function openPanel(hash) {
     return;
   }
   const external = (await vscode.env.asExternalUri(vscode.Uri.parse(url))).toString().replace(/\/$/, "");
-  const target = `${external}/?theme=${themeName()}${hash ? "#" + hash : ""}`;
+  const target = `${external}/?theme=${themeName()}&host=vscode${hash ? "#" + hash : ""}`;
+  const cfg = vscode.workspace.getConfiguration("spulse");
   if (!panel) {
-    panel = vscode.window.createWebviewPanel("spulse", "SPUlse", { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+    panel = vscode.window.createWebviewPanel("spulse", "SPUlse", { viewColumn: cfg.get("splitEditor") ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active, preserveFocus: true },
       { enableScripts: true, retainContextWhenHidden: true });
+    if (cfg.get("collapseSideBars")) {
+      vscode.commands.executeCommand("workbench.action.closeSidebar");
+      vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar");
+    }
     panel.onDidDispose(() => { panel = null; panelUrl = null; });
   }
   panelUrl = target;
@@ -180,6 +191,7 @@ function activate(context) {
 
 function deactivate() {
   clearInterval(pollTimer);
+  killAll();   // no script left running, so no port held
 }
 
 module.exports = { activate, deactivate };
