@@ -228,3 +228,30 @@ def test_next_after_the_last_task_wraps_to_the_first_visible_one():
     st.order_known = True
     st.last, st._pos = 2, 3                # task 2 ran, task 3 (hidden) is the one that comes next
     assert st.visible(st.next, 1) == 0     # the next frame starts with the first task, not with the hidden tap
+
+
+def test_an_editor_launch_takes_a_free_port_when_busy_and_keeps_the_terminal_quiet(tmp_path):
+    """Two editors on one machine: the second launch must not fail with "Address already in use", and neither prints a banner."""
+    import os
+    import socket
+    held = socket.socket()
+    held.bind(("127.0.0.1", 0))
+    held.listen()
+    busy = held.getsockname()[1]
+    session = tmp_path / "session.json"
+    env = {**os.environ, "SPULSE_SESSION_FILE": str(session), "SPULSE_PAUSED": "1", "SPULSE_NO_BROWSER": "1",
+           "SPULSE_EDITOR": "1", "PYTHONUNBUFFERED": "1"}
+    proc = subprocess.Popen([sys.executable, "-m", "spulse", "run", "--auto", str(ROOT / "examples" / "basics" / "01_add.py"),
+                             "--port", str(busy)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        info = until(lambda: json.loads(session.read_text()) if session.exists() else None, seconds=30)
+        assert info["port"] not in (0, busy) and info["url"].endswith(str(info["port"])) and info["ws_port"] == info["port"]
+        assert state(info["url"])["paused"]                                   # the page answers on the port it really got
+        proc.send_signal(signal.SIGINT)
+        out, err = proc.communicate(timeout=15)
+        assert out == b"", out                                                # no "SPUlse: http://..." in the debug console
+        assert b"Address already in use" not in err
+    finally:
+        held.close()
+        if proc.poll() is None:
+            proc.kill()

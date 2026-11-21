@@ -14,6 +14,8 @@ cd spulse/vscode && npx @vscode/vsce package      # builds spulse-0.1.0.vsix
 code --install-extension spulse-0.1.0.vsix
 ```
 
+The steps, the update and the check are in [IDEs](ides.md#option-b-build-the-package-from-a-clone-of-the-repository).
+
 The Python interpreter that runs the script must have `spulse` and `streampu` (`spulse.python` setting; else the interpreter chosen with the Python extension, else `.venv/bin/python` of the folder). Over Remote-SSH the extension runs next to the code, and the page goes through the editor's port forwarding.
 
 ## Debug a script
@@ -27,7 +29,7 @@ Open a script that builds its StreamPU modules (it may have no line about SPUlse
 | Property | Meaning |
 | --- | --- |
 | `script`, `args`, `cwd`, `env`, `python` | what to run |
-| `port` | HTTP port of the page (default: the setting `server.port`) |
+| `port` | HTTP port of the page (default: the setting `server.port`). If it is already taken, for example by a session in another editor, the launch takes a free port instead of failing |
 | `auto` | a script that creates no `SPUlse` is debugged anyway, as `spulse.debug()` would: **no line about SPUlse in the script** (default `true`) |
 | `probes` | a probe on every socket, so any socket can be inspected (default `true`) |
 | `stopOnEntry` | stop before the first task (default `true` on launch: the sequence starts paused and does not run until you press continue; `false`: run until a breakpoint) |

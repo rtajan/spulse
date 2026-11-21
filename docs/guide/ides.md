@@ -10,7 +10,7 @@ SPUlse has one user interface, a web page, and one editor integration: the **VS 
 | [Neovim, Vim, Emacs, Sublime, Helix](#terminal-editors) | none: terminal + browser | the same, from a terminal |
 | [Spyder, Jupyter](#spyder-and-jupyter) | none | run from a terminal next to them |
 
-There is no standalone debug adapter (DAP server) yet: the adapter lives inside the VS Code extension. An editor that only speaks DAP therefore cannot drive the sequence from its own debug UI; it uses the page instead. Everything the extension does goes through the [HTTP API](api-http.md), which any client can call.
+There is no standalone debug adapter (DAP server) yet: the adapter lives inside the VS Code extension. An editor that only speaks DAP therefore cannot drive the sequence from its own debug UI; it uses the page instead. Everything the extension does goes through the [HTTP API](api-http.md), which any client can call. To write an integration for another editor, see [Write an editor integration](editor-contract.md).
 
 Whatever the editor, [install the package](installation.md) first: the interpreter that runs your script needs `spulse` and `streampu`.
 
@@ -30,16 +30,41 @@ code --install-extension spulse-0.1.0.vsix
 
 Or in VS Code: *Extensions* view, the `…` menu, **Install from VSIX…**, pick the file. No restart is needed.
 
-### Option B: build it from the repository
+### Option B: build the package from a clone of the repository
+
+Use this when there is no release yet, or to install the version you are working on. It needs `git` and Node.js (18 or later, for `npx`); nothing else, because the extension is plain JavaScript and has no build step or dependencies to install.
 
 ```
 git clone https://github.com/rtajan/spulse.git
 cd spulse/vscode
-npx @vscode/vsce package                    # writes spulse-0.1.0.vsix (no build step: the extension is plain JavaScript)
+npx @vscode/vsce package
+```
+
+`npx` downloads `vsce` (the official packaging tool) the first time and asks to confirm. The command writes `spulse-<version>.vsix` in `vscode/`, the version being the one in `vscode/package.json` (`0.1.0` below). The file is not tracked by git; rebuild it after each `git pull`.
+
+Install it:
+
+```
 code --install-extension spulse-0.1.0.vsix
 ```
 
-If the `code` command is missing: Command Palette, **Shell Command: Install 'code' command in PATH** (macOS), or use *Install from VSIX…*.
+Or, from VS Code: *Extensions* view, the `…` menu, **Install from VSIX…**, pick the file. No restart is needed. To check that it is there:
+
+```
+code --list-extensions --show-versions | grep spulse       # spulse.spulse@0.1.0
+```
+
+**Update.** Pull, rebuild, and install the new file over the old one (`--force` reinstalls the same version number, useful while developing):
+
+```
+git pull && cd vscode && npx @vscode/vsce package && code --install-extension spulse-0.1.0.vsix --force
+```
+
+Then run *Developer: Reload Window* in the windows that were open. **Remove:** `code --uninstall-extension spulse.spulse`.
+
+If the `code` command is missing: Command Palette, **Shell Command: Install 'code' command in PATH** (macOS), or use *Install from VSIX…*. The same file installs in the [forks](#vs-code-forks-and-remote-setups) and on a [remote machine](#vs-code-forks-and-remote-setups); build it once and copy it.
+
+The package contains only the extension. The Python side (`spulse` and `streampu`) is installed separately, see [Installation](installation.md): the extension runs the interpreter you point it to below.
 
 ### Option C: try it without installing
 
@@ -82,9 +107,10 @@ The extension only uses the public extension API, so the same `.vsix` installs i
 | Cursor | `cursor --install-extension spulse-0.1.0.vsix` |
 | VSCodium | `codium --install-extension spulse-0.1.0.vsix` |
 | Windsurf | `windsurf --install-extension spulse-0.1.0.vsix` |
+| Antigravity | *Extensions* view, `…` menu, **Install from VSIX…** (its gallery is Open VSX, the file works the same) |
 | any of them | *Extensions* view, `…` menu, **Install from VSIX…** |
 
-The project's automated tests do not run inside these editors. If something differs, the page in a browser always works.
+The package installs without error in Cursor 3.31 and Antigravity IDE 1.107. The project's automated tests do not run inside these editors, and a debug session there is not confirmed yet. If something differs, the page in a browser always works.
 
 **Remote development.** The extension runs next to your code (`extensionKind: workspace`), and the page goes through the editor's port forwarding:
 

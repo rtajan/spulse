@@ -79,7 +79,6 @@ def run_script(script, argv=(), port=None, auto=False):
         script_globals = runpy.run_path(str(path), run_name="__main__")
         from . import session
         if auto and not session.claimed:
-            print("spulse: the script created no SPUlse, debugging its sequence (spulse.debug())", flush=True)
             import types
             main = types.ModuleType("__main__")      # the layout, the settings and the session go next to the script, not next to spulse
             main.__file__ = str(path.resolve())

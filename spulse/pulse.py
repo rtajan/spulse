@@ -16,7 +16,7 @@ import time
 import traceback
 import webbrowser
 
-from .monitor import SequenceMonitor
+from .monitor import SequenceMonitor, _chatty, _quiet, _under_editor
 from . import session as _session
 from . import settings
 from .tap import Tap, created_taps, probe_all, script_firsts
@@ -172,11 +172,12 @@ class SPUlse:
         paused = opens if self._paused is None else bool(self._paused)
         self.run_control = self.monitor.add_run_control(debug=debug, paused=paused, restartable=loop)
         self.monitor.start()
+        say = print if _chatty() else _quiet   # the editor shows the state itself
         if paused:
-            print("spulse: paused at start, press play on the page (no frame is lost)", flush=True)
+            say("spulse: paused at start, press play on the page (no frame is lost)", flush=True)
         n_probes = sum(1 for t in created_taps() if getattr(t, "auto", False))   # asked with probes="all", or by spulse.probe_all()
         if n_probes:
-            print(f"spulse: {n_probes} probes (idle until observed; their cost is shown in the graph)", flush=True)
+            say(f"spulse: {n_probes} probes (idle until observed; their cost is shown in the graph)", flush=True)
         if loop:
             self._finished.clear()
             self._worker = threading.Thread(target=self._loop, args=(n, sleep, each), name="SPUlse-loop", daemon=True)
@@ -223,7 +224,8 @@ class SPUlse:
                     return
                 time.sleep(0.2)
         except KeyboardInterrupt:
-            print()
+            if not _under_editor():
+                print()
 
     def stop(self, show_stats=False):
         """Stop the loop, the server and the sampler. ``show_stats`` prints the statistics of the tasks."""

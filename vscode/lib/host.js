@@ -108,7 +108,7 @@ function makeStart(log, onExit) {
     cmd.push(args.script, ...(args.args || []));
     const env = {
       ...process.env, ...(args.env || {}), PYTHONUNBUFFERED: "1",
-      SPULSE_SESSION_FILE: file, SPULSE_PAUSED: "1", SPULSE_NO_BROWSER: "1",
+      SPULSE_SESSION_FILE: file, SPULSE_PAUSED: "1", SPULSE_NO_BROWSER: "1", SPULSE_EDITOR: "1",
     };
     if (args.probes) env.SPULSE_PROBES = "all";
     const child = spawn(args.python || "python3", cmd, { cwd: args.cwd, env, detached: process.platform !== "win32" });   // own process group: the stop reaches whatever the script spawned
