@@ -7,7 +7,12 @@ name = "spulse"
 version = "0.0.1"
 description = "Web observation and control of StreamPU sequences"
 requires-python = ">=3.9"
-dependencies = ["websockets>=13"]
+dependencies = [
+    "websockets>=13",
+    # Built from source the first time (C++ compiler and CMake needed, about one hour);
+    # skipped when a streampu distribution is already installed.
+    "streampu @ git+https://github.com/rtajan/pystreampu.git",
+]
 
 [project.scripts]
 spulse = "spulse.cli:main"
@@ -20,6 +25,7 @@ spulse = ["static/*", "static/vendor/*", "static/sdk/*", "static/widgets/*", "sc
 
 [project.optional-dependencies]
 dev = ["pytest", "jsonschema"]
+docs = ["mkdocs>=1.6", "mkdocs-material>=9.5"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
