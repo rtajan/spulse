@@ -62,7 +62,7 @@ def reference(out):
     out[0::2], out[1::2] = last["clean"].real, last["clean"].imag
 
 
-pulse = spulse.SPUlse(port=args.port, layout=args.layout)
+pulse = spulse.SPUlse(port=args.port, layout=args.layout, paused=False)   # a live demo: no frame waits for play
 wave = source("Baseband", N, baseband)
 iq = source("QPSK", 2 * N, qpsk)
 ref = source("Reference", 2 * N, reference)
