@@ -1,11 +1,12 @@
 site_name: SPUlse
-site_description: Observe, step through and debug StreamPU sequences from the browser or from VS Code.
+site_description: A debugger for StreamPU sequences. Step through tasks, break on data, see every socket as a signal, in the browser, VS Code or an AI agent.
+site_url: https://rtajan.pages.bordeaux-inp.fr/spulse/
 repo_url: https://github.com/rtajan/spulse
 repo_name: rtajan/spulse
 edit_uri: edit/main/docs/guide/
 docs_dir: docs/guide
 site_dir: site
-copyright: SPUlse
+copyright: Copyright &copy; 2026 Romain Tajan · MIT License
 
 theme:
   name: material
@@ -62,7 +63,7 @@ nav:
       - Tutorial: tutorial.md
       - Concepts: concepts.md
   - Use it:
-      - Getting started: getting-started.md
+      - Python API: getting-started.md
       - The spulse command: command.md
       - Debug mode: debug.md
       - AI agents: ai-agents.md
