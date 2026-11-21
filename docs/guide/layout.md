@@ -70,7 +70,7 @@ Source identifiers are those of [sources.md](sources.md): `task_stats`, `control
 ## Rules
 
 - Widgets do not overlap (touching is allowed) and stay within the grid.
-- **Omitted source**: if the widget's manifest accepts a type for which the page has only one source (`graph`, `task_stats`), it is used. If there are several (several `scalar`), omitting it is an error.
+- **Omitted source**: if the widget's manifest accepts a type for which the page has only one source (`graph`, `task_stats`), it is used. If there are several (several `scalar`), omitting it is an error. Two kinds of sources are not counted: the internal ones of the debugger (`debug:*`), and the taps SPUlse puts on every socket in debug mode (`auto`) as soon as the script declares a tap of its own, so a signal widget without `source` takes `tap:wave` rather than failing on a list of every socket. A source you name is always taken.
 - **Incompatible source**: a source whose type is not in the manifest's `accepts` is refused at display time, in the widget's frame, without breaking the page.
 - A `props` entry unknown to the widget's schema is reported, not ignored.
 
@@ -166,3 +166,5 @@ spulse.load_layout("my_layout.json")   # raises ValueError with the list of prob
 spulse.check_layout(layout_dict)       # returns the list of problems
 ```
 The JSON schema also allows validation and autocompletion in an editor (`"$schema"` at the top of the file).
+
+From a shell, [`spulse check`](command.md#spulse-check) also checks each widget's properties and sources against its manifest, and [`spulse widgets`](command.md#spulse-widgets) lists what every widget takes.

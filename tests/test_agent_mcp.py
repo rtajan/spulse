@@ -1,5 +1,6 @@
 """spulse mcp: the MCP server on the same operations. Needs the optional extra (the `mcp` SDK, Python 3.10 or later)."""
 import asyncio
+import json
 import os
 import subprocess
 import sys
@@ -16,7 +17,7 @@ from mcp import Client, StdioServerParameters  # noqa: E402
 
 from spulse.agent import mcp_server  # noqa: E402
 
-TOOLS = ["start", "status", "graph", "continue", "pause", "step", "breakpoints", "inspect", "eval", "profile", "output", "stop"]
+TOOLS = ["start", "status", "graph", "sources", "widgets", "check_layout", "continue", "pause", "step", "breakpoints", "inspect", "eval", "profile", "output", "stop"]
 
 
 def call(server, name, **arguments):
@@ -44,7 +45,7 @@ def test_the_server_offers_one_tool_per_operation_with_the_hints_that_let_a_clie
     tools, instructions = asyncio.run(go())
     by = {t.name: t for t in tools}
     assert sorted(by) == sorted(TOOLS)
-    assert all(by[n].annotations.read_only_hint for n in ("status", "graph", "inspect", "profile", "output"))
+    assert all(by[n].annotations.read_only_hint for n in ("status", "graph", "sources", "widgets", "check_layout", "inspect", "profile", "output"))
     assert not any(by[n].annotations.read_only_hint for n in ("start", "continue", "step", "breakpoints", "stop", "eval"))
     assert by["eval"].annotations.destructive_hint
     assert all(t.description for t in tools), "an agent chooses a tool from its description"
@@ -199,3 +200,38 @@ def test_over_stdio_an_agent_finds_the_bug_and_closing_the_client_leaves_no_proc
     while _spulse_pids() - before and time.time() < deadline:
         time.sleep(0.2)
     assert not _spulse_pids() - before, "the server left the session it started running"
+
+
+SOURCES = [{"id": "control:gain", "type": "control", "label": "Gain", "unit": "dB", "min": 0, "max": 60, "step": 1},
+           {"id": "scalar:snr", "type": "scalar", "label": "SNR", "unit": "dB", "min": -10, "max": 40},
+           {"id": "tap:tone", "type": "complex_vector", "dtype": "complex64", "elmts": 1024, "fps": 20},
+           {"id": "control:sequence", "type": "control"}, {"id": "debug:socket", "type": "vector"}]
+
+
+def test_sources_widgets_and_check_layout_let_an_agent_compose_a_page(server, fake, tmp_path):
+    fake.sources = SOURCES
+    err, text = call(server, "sources")
+    assert not err and "control:gain  control, 0..60 step 1 dB" in text and "tap:tone  complex_vector, complex64 x1024" in text
+    assert "automatic" in text and "control:sequence" in text.split("automatic")[1]
+    err, text = call(server, "widgets")
+    assert not err and "periodogram" in text
+    err, text = call(server, "widgets", type="kpi")
+    assert not err and "source: scalar" in text and "digits: integer [0..6] = 1" in text
+    err, text = call(server, "widgets", type="nope")
+    assert err and "no widget 'nope'" in text
+    page = tmp_path / "p.layout.json"
+    page.write_text(json.dumps({"version": 1, "widgets": [
+        {"id": "k", "type": "kpi", "x": 0, "y": 0, "w": 3, "h": 2, "props": {"digits": 9}},
+        {"id": "s", "type": "slider", "source": "control:volume", "x": 3, "y": 0, "w": 3, "h": 2}]}))
+    err, text = call(server, "check_layout", path=str(page))
+    assert not err and 'k: property "digits" must be <= 6' in text and 'k: source "scalar:fps"' not in text
+    assert "k: several sources fit" not in text and 'k: no source of type scalar' not in text    # one scalar: the only candidate
+    assert 's: unknown source "control:volume"' in text and "sources checked by their names only" not in text
+
+
+def test_check_layout_without_a_session_says_the_sources_were_only_checked_by_name(agent_dir, tmp_path):
+    srv, _ = mcp_server.build()
+    page = tmp_path / "p.layout.json"
+    page.write_text(json.dumps({"version": 1, "widgets": [{"id": "s", "type": "slider", "source": "scalar:x", "x": 0, "y": 0, "w": 3, "h": 2}]}))
+    err, text = call(srv, "check_layout", path=str(page))
+    assert not err and 's: source "scalar:x" is scalar, "source" accepts control' in text and "checked by their names only" in text

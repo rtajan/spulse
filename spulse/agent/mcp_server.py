@@ -11,6 +11,7 @@ import sys
 import threading
 
 from . import format as fmt
+from . import ops
 from . import session as sess
 from .ops import Agent
 from .session import AgentError
@@ -27,6 +28,7 @@ Loop: start(script) -> graph -> breakpoints(add, ...) -> continue -> status / in
 - A breakpoint condition is a short expression on the data of a socket (x = the socket, z = the same as complex, s[i] = socket i of the task, frame = the frame number), written with plain functions only: `max(abs(x)) > 0.8`, `any(isnan(x))`, `all(x == 0)`. Attributes and `np.` are refused (`x.max()`, `np.isnan(x)`); the refusal says what is allowed.
 - continue waits up to `timeout` seconds; if it says it is still running, call continue again to wait more, or pause.
 - inspect shows dtype, min, max, mean, NaN count and the first values of a task's sockets; eval runs one line of Python on the loop (it can read or change anything: use it only when inspect is not enough).
+- To compose a page (a layout): sources -> widgets(type) -> write `<script>.layout.json` next to the script -> check_layout -> fix and check again. The page reloads the file by itself.
 - profile needs some frames to have run first (continue for a second or two, then pause).
 - ALWAYS call stop when you are done: the script keeps running until then (the server also stops it on exit)."""
 
@@ -144,6 +146,36 @@ def build(state=None):
                 return a.add_breakpoint(task, when, socket, condition)
             raise AgentError("breakpoints: action is list, add, remove or clear")
         return run("breakpoints", call)
+
+    @server.tool(annotations=read)
+    def sources() -> str:
+        """The sources the script declares: controls (sliders, buttons), quantities (`scalar:`), taps (`tap:`) with their type, bounds, unit and
+        dtype. A widget of a layout is bound to one by its id; this is what to read before writing a layout."""
+        return run("sources", lambda a: a.sources())
+
+    @server.tool(annotations=read)
+    def widgets(type: str | None = None) -> str:
+        """The built-in widgets a layout can use. Without `type`: one line each. With `type` (e.g. `kpi`): the sources it takes, its properties
+        (type, range, default) and its size. Needs no session."""
+        try:
+            return fmt.text("widgets", ops.widgets(type))
+        except AgentError as e:
+            raise ToolError(str(e)) from None
+
+    @server.tool(annotations=read)
+    def check_layout(path: str, live: bool = True) -> str:
+        """Check a layout file (`<script>.layout.json`): structure, grid (overflow, overlap, ids), then each widget's properties and sources.
+        With `live` and a session started, the sources are checked against the ones the script declares. Fix what it names, check again."""
+        agent = None
+        if live:
+            try:
+                agent = state.current()
+            except AgentError:
+                pass                     # no session: the sources are checked by their names, and the answer says so
+        try:
+            return fmt.text("check", ops.check_layout([path], agent))
+        except AgentError as e:
+            raise ToolError(str(e)) from None
 
     @server.tool(annotations=read)
     def inspect(task: str, socket: str | None = None, n: int = 8) -> str:

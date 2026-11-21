@@ -36,6 +36,17 @@ export function checkManifest(manifest) {
 }
 
 /**
+ * The sources a widget may take by itself when its layout names none. The internal ones are never candidates (`debug:*`, the socket
+ * the debugger shows), and the taps SPUlse puts on every socket (`auto`) only when the script declares no tap of its own: a script
+ * that declares one tap and a widget that omits `source` get that tap, instead of an error that lists every socket of the sequence.
+ */
+export function candidateSources(spec, sources) {
+  const fit = sources.filter(s => spec.accepts.includes(s.type) && !s.id.startsWith("debug:"));
+  const own = fit.filter(s => !s.auto);
+  return own.length ? own : fit;
+}
+
+/**
  * Bind the sources of a widget entry of the layout to the roles of its manifest.
  * `sources` is the list of declared sources (`{id, type, ...}`). A role with a `default` source
  * is bound to it when the layout says nothing and the server declares it.
@@ -64,7 +75,7 @@ export function resolveSources(entry, manifest, sources) {
       if (spec.required) errors.push(`source "${spec.default}" is not declared by the server: choose one for "${role}"`);
       continue;
     }
-    const candidates = sources.filter(s => spec.accepts.includes(s.type));
+    const candidates = candidateSources(spec, sources);
     if (candidates.length === 1) bindings[role] = candidates[0].id;
     else if (spec.required) {
       errors.push(candidates.length

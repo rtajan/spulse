@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: create-layout
+expected_outcome: |
+  receiver.layout.json exists next to receiver.py and passes `spulse check receiver.layout.json --live` with no
+  error (checked against the running script, not only by name); it has a `kpi` for `scalar:snr`, a `kpi` for
+  `scalar:ber` (each names its source: there are two scalars), a `slider` for `control:gain` and a
+  `periodogram` bound to `tap:wave` (the tap the script declares, not an automatic one: the source is named, or left out since it is the only tap the script declares); widgets
+  neither overlap nor pass the 12 columns; receiver.py is unchanged; the answer says how the sources and the
+  widgets were found and how the page was checked; no process is left running.
+context:
+  scaffold_script: place-files.sh

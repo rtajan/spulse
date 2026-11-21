@@ -481,3 +481,16 @@ def test_ctl_commands_in_separate_processes_share_one_session(tmp_path):
         stopped = ctl("stop", "--all")
     assert "stopped" in stopped[1] or "killed" in stopped[1]
     assert "no alive session" in ctl("sessions")[1]
+
+
+def test_sources_lists_what_a_widget_can_be_bound_to_and_sets_the_automatic_ones_apart(agent, fake):
+    fake.sources = [{"id": "control:gain", "type": "control", "label": "Gain", "unit": "dB", "min": 0, "max": 60},
+                    {"id": "tap:Source.out", "type": "vector", "dtype": "int32", "elmts": 8, "auto": True},
+                    {"id": "control:debug_step", "type": "control"}, {"id": "debug:socket_iq", "type": "complex_vector"}]
+    d = agent.sources()
+    assert [r["id"] for r in d["sources"]] == ["control:gain", "tap:Source.out"]
+    assert set(d["automatic"]) == {"graph", "state:debug", "control:debug_step", "debug:socket_iq"}
+    text = fmt.sources(d)
+    assert "control:gain  control, 0..60 dB" in text and "tap:Source.out  vector, int32 x8, auto tap" in text
+    fake.sources = []
+    assert "no source declared" in fmt.sources(agent.sources())

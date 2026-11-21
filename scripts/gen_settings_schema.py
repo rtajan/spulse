@@ -1,4 +1,4 @@
-"""Write spulse/schemas/settings.schema.json and docs/guide/settings.md: the list of every option of SPUlse.
+"""Write spulse/schemas/settings.schema.json, spulse/schemas/widgets.json and docs/guide/settings.md: every option of SPUlse and the catalogue of its widgets.
 
     .venv/bin/python scripts/gen_settings_schema.py          # rewrite both files
     .venv/bin/python scripts/gen_settings_schema.py --check  # exit 1 if they are out of date (the test suite does it)
@@ -21,8 +21,9 @@ sys.path.insert(0, str(ROOT / "tests"))
 from spulse.settings import OPTIONS, SCHEMA_PATH  # noqa: E402
 
 DOC = ROOT / "docs" / "guide" / "settings.md"
+CATALOGUE = ROOT / "spulse" / "schemas" / "widgets.json"
 READ = ("(async()=>{await import('/spulse/widgets/builtin.js');const w=await import('/spulse/sdk/widget.js');"
-        "return JSON.stringify(w.widgetTypes().map(t=>({type:t.type,label:t.label,description:t.description||'',props:(t.props||{}).properties||{}})))})()")
+        "return JSON.stringify(w.widgetTypes().map(t=>({type:t.type,label:t.label,description:t.description||'',props:(t.props||{}).properties||{},accepts:t.accepts||null,sources:t.sources||null,size:t.size||null})))})()")
 
 
 def manifests():
@@ -57,6 +58,19 @@ def build(widgets):
             "description": "Settings of SPUlse: ~/.config/spulse/settings.json (user) and .spulse/settings.json next to the script (project). "
                            "Layers: defaults < user < project < the arguments of the code or of the command.",
             "type": "object", "additionalProperties": False, "properties": props}
+
+
+def catalogue_of(widgets):
+    """What ``spulse widgets`` prints and ``spulse check`` validates against: each widget's sources, properties and size."""
+    out = []
+    for w in sorted(widgets, key=lambda w: w["type"]):
+        entry = {"type": w["type"], "label": w["label"], "description": w["description"]}
+        for key in ("accepts", "sources", "size"):
+            if w.get(key):
+                entry[key] = w[key]
+        entry["props"] = w["props"]
+        out.append(entry)
+    return {"version": 1, "widgets": out}
 
 
 def text_of(schema):
@@ -109,7 +123,7 @@ def main():
     args = ap.parse_args()
     widgets = manifests()
     schema = build(widgets)
-    files = {SCHEMA_PATH: text_of(schema), DOC: doc_of(schema, widgets)}
+    files = {SCHEMA_PATH: text_of(schema), CATALOGUE: text_of(catalogue_of(widgets)), DOC: doc_of(schema, widgets)}
     stale = [p for p, t in files.items() if not p.exists() or p.read_text(encoding="utf-8") != t]
     if args.check:
         for p in stale:

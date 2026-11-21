@@ -2,7 +2,8 @@
 
     spulse run [--port 8050] [--auto] SCRIPT [ARGS...]
     spulse demo [--port 8050] [--probes] [--layout FILE] [--no-browser]
-    spulse check LAYOUT.json [...]
+    spulse check LAYOUT.json [...] [--live]
+    spulse widgets [TYPE] [--json]  the widgets a layout can use: sources, properties, size
     spulse ctl COMMAND [...]        drive a debug session from the shell (see spulse ctl --help)
     spulse mcp                      MCP server for AI agents (needs spulse[mcp])
     spulse --version
@@ -13,22 +14,27 @@ import re
 import sys
 from pathlib import Path
 
+from . import catalog
 from .layout import check_layout
 
 WIDGETS_DIR = Path(__file__).parent / "static" / "widgets"
 
 
 def builtin_widgets():
-    """Types of the widgets shipped with SPUlse, read from their manifests (``type: "...", label``)."""
-    types = set()
-    for f in WIDGETS_DIR.glob("*.js"):
-        types.update(re.findall(r'type: "([a-z][a-z0-9-]*)", label', f.read_text(encoding="utf-8")))
-    return types
+    """Types of the widgets shipped with SPUlse (the catalogue generated from their manifests)."""
+    return set(catalog.load())
 
 
-def check_file(path, known=None):
-    """Problems of a layout file, as text lines (empty: valid). Unknown widget types are reported too: a plugin
-    widget is unknown here, so they are warnings, not errors."""
+def declared_sources(session_file=None):
+    """The sources the newest alive session declares (``spulse ctl start`` first), for ``check --live``: see ``catalog.Declared``."""
+    from .agent import session as sess
+    return catalog.Declared(sess.connect(session_file).get("/api/sources"))
+
+
+def check_file(path, known=None, declared=None):
+    """Problems of a layout file, as text lines (empty: valid): its structure, then each widget's properties and sources against the
+    catalogue (what the page would show in the faulty widget's frame). Unknown widget types are warnings, not errors: a plugin
+    widget is unknown here. ``declared``: ``{id: type}`` of a running session, to also check that the sources exist."""
     try:
         layout = json.loads(Path(path).read_text(encoding="utf-8"))
     except OSError as e:
@@ -36,21 +42,8 @@ def check_file(path, known=None):
     except json.JSONDecodeError as e:
         return [f"not valid JSON: {e.msg} (line {e.lineno}, column {e.colno})"], []
     errors = check_layout(layout)
-    warnings = []
-    known = builtin_widgets() if known is None else known
-    pages = []
-    if isinstance(layout, dict):
-        if isinstance(layout.get("widgets"), list):
-            pages.append(layout["widgets"])
-        for t in layout.get("tabs") if isinstance(layout.get("tabs"), list) else []:
-            if isinstance(t, dict) and isinstance(t.get("widgets"), list):
-                pages.append(t["widgets"])
-    for widgets in pages:
-        for i, w in enumerate(widgets):
-            if isinstance(w, dict) and isinstance(w.get("type"), str) and w["type"] not in known:
-                name = w.get("id", f"widgets[{i}]")
-                warnings.append(f"{name}: widget type {w['type']!r} is not a built-in one (a plugin?)")
-    return errors, warnings
+    more, warnings = catalog.check_widgets(layout, known, declared)
+    return errors + more, warnings
 
 
 def _version():
@@ -115,8 +108,15 @@ def main(argv=None):
                    help="if the script ends without creating a SPUlse, debug its sequence as spulse.debug() would (the script needs no spulse line)")
     r.add_argument("args", nargs=argparse.REMAINDER, help="arguments of the script")
 
-    c = sub.add_parser("check", help="check layout files (structure, grid, ids, widget types)")
+    c = sub.add_parser("check", help="check layout files (structure, grid, ids, widget types, properties, sources)")
     c.add_argument("layouts", nargs="+", metavar="LAYOUT")
+    c.add_argument("--live", action="store_true",
+                   help="also check the sources against the ones the running session declares (spulse ctl start SCRIPT first)")
+    c.add_argument("--session", metavar="FILE", help="session file to use with --live (default: the newest alive session)")
+
+    w = sub.add_parser("widgets", help="the built-in widgets a layout can use: sources they take, properties, size")
+    w.add_argument("type", nargs="?", help="describe this widget only")
+    w.add_argument("--json", action="store_true", help="print the catalogue as JSON")
 
     sub.add_parser("ctl", add_help=False, help="drive a debug session from the shell (start, step, break, inspect...); for AI agents and scripts")
 
@@ -144,9 +144,16 @@ def main(argv=None):
     if args.command == "run":
         return run_script(args.script, args.args, args.port, args.auto)
     if args.command == "check":
-        known, bad = builtin_widgets(), 0
+        known, bad, declared = catalog.load(), 0, None
+        if args.live:
+            from .agent.session import AgentError
+            try:
+                declared = declared_sources(args.session)
+            except AgentError as e:
+                print(f"spulse check --live: {e}", file=sys.stderr)
+                return 2
         for path in args.layouts:
-            errors, warnings = check_file(path, known)
+            errors, warnings = check_file(path, known, declared)
             print(f"{path}: {'ok' if not errors else f'{len(errors)} problem(s)'}")
             for e in errors:
                 print(f"  error: {e}")
@@ -154,6 +161,21 @@ def main(argv=None):
                 print(f"  warning: {w}")
             bad += bool(errors)
         return 1 if bad else 0
+    if args.command == "widgets":
+        known = catalog.load()
+        if args.type and args.type not in known:
+            print(f"spulse widgets: no widget {args.type!r} (built-in: {', '.join(sorted(known))})", file=sys.stderr)
+            return 2
+        shown = [known[args.type]] if args.type else [known[t] for t in sorted(known)]
+        if args.json:
+            print(json.dumps(shown[0] if args.type else shown, indent=2))
+        elif args.type:
+            print(catalog.describe(shown[0]))
+        else:
+            for w in shown:
+                print(f"{w['type']:<18} {w['label']}: {w.get('description', '')}")
+            print("\nspulse widgets TYPE   sources, properties and size of one widget")
+        return 0
     p.print_help()
     return 0
 

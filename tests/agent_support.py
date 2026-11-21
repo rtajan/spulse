@@ -32,6 +32,7 @@ class Fake:
     def __init__(self):
         self.protocol = 1
         self.run, self.frame, self.last, self.next, self.hit, self.steps = 2, 0, None, 0, None, 0
+        self.sources = []     # what the script declares, besides the automatic sources
         self.bps, self.posted, self.controls, self.exprs = [], [], [], []
         self.on_play = None
         self.on_step = None
@@ -50,7 +51,8 @@ class Fake:
         if path == "/api/info":
             return {"protocol": self.protocol}
         if path == "/api/sources":
-            return [{"id": "graph", "type": "graph"}] + ([{"id": "state:debug", "type": "state", "tasks": TASKS}] if self.debug else [])
+            return ([{"id": "graph", "type": "graph"}] + self.sources
+                    + ([{"id": "state:debug", "type": "state", "tasks": TASKS}] if self.debug else []))
         if path == "/api/source":
             return {"data": self.run} if query == "id=control:sequence" else {"data": self.debug_state() if self.debug else None}
         if path == "/api/graph":
