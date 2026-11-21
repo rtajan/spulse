@@ -15,9 +15,8 @@
     ]},
     {"id": "profiler", "title": "Profiler",
       "widgets": [
-        {"id": "summary", "type": "sequence-summary", "x": 0, "y": 0, "w": 12, "h": 2},
-        {"id": "profile_graph", "type": "graph", "x": 0, "y": 2, "w": 7, "h": 16},
-        {"id": "top", "type": "top", "x": 7, "y": 2, "w": 5, "h": 16}
+        {"id": "profile_graph", "type": "graph", "x": 0, "y": 0, "w": 7, "h": 18},
+        {"id": "top", "type": "top", "x": 7, "y": 0, "w": 5, "h": 18}
     ]}
   ]
 }

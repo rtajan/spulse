@@ -12,7 +12,7 @@ function makeServer() {
     state: {
       paused: true, frame: 0, last: null, next: 0, mid_frame: false, hit: null,
       selected: { task: -1, socket: 0, inspected: 1 },
-      sockets: [{ name: "in", dir: "in", dtype: "float32", elmts: 2 }, { name: "out", dir: "out", dtype: "float32", elmts: 4 }],
+      sockets: [{ name: "in", dir: "in", dtype: "float32", elmts: 2 }, { name: "out", dir: "out", dtype: "float32", elmts: 4 }, { name: "status", dir: "out", dtype: "int32", elmts: 1 }],
       workspace: [
         { task: 1, index: 1, name: "out", dir: "out", dtype: "float32", elmts: 4, min: -1, max: 2.5, head: [1, 2, 0.25, 0.123456], status: false },
       ],
@@ -70,7 +70,7 @@ async function main() {
   let r = await request("initialize", {});
   check("capabilities", r.success && r.body.supportsFunctionBreakpoints && r.body.supportsConfigurationDoneRequest);
 
-  r = await request("launch", { script: "seq.py" });
+  r = await request("launch", { script: "seq.py", stopOnEntry: false });
   check("launch ok", r.success, r);
   check("initialized event", events("initialized").length === 1);
 

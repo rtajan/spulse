@@ -197,3 +197,34 @@ def test_spulse_run_as_an_editor_launches_it_paused_with_a_session_file_and_a_py
         if proc.poll() is None:
             proc.kill()
     assert not session.exists()                                               # removed at exit
+
+
+def test_run_auto_debugs_a_script_that_has_no_spulse_line(tmp_path):
+    """examples/basics/01_add.py has no line about SPUlse: ``spulse run --auto`` does what ``spulse.debug()`` would."""
+    import os
+    text = (ROOT / "examples" / "basics" / "01_add.py").read_text()
+    script = tmp_path / "plain.py"
+    script.write_text(text)
+    session = tmp_path / "session.json"
+    port = random.randint(20000, 40000)
+    env = {**os.environ, "SPULSE_SESSION_FILE": str(session), "SPULSE_PAUSED": "1", "PYTHONUNBUFFERED": "1"}
+    proc = subprocess.Popen([sys.executable, "-m", "spulse", "run", "--auto", "--port", str(port), str(script)],
+                            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        info = until(lambda: json.loads(session.read_text()) if session.exists() else None, seconds=30)
+        s = until(lambda: state(info["url"])["paused"] and state(info["url"]))
+        assert s["frame"] == 0 and s["last"] is None                              # paused before any frame, probes on the sockets
+        assert len([w for w in s["workspace"] if w["tap"]]) > 0
+    finally:
+        proc.send_signal(signal.SIGINT)
+        out = proc.communicate(timeout=15)[0].decode()
+    assert str(tmp_path / "plain.layout.json") in out                             # next to the script, not in the spulse package
+
+
+def test_next_after_the_last_task_wraps_to_the_first_visible_one():
+    from spulse.stepper import Stepper
+    st = Stepper([object()] * 4, lambda d: None, lambda *a: None)
+    st._hidden = {3}                       # a tap after the last task of the frame
+    st.order_known = True
+    st.last, st._pos = 2, 3                # task 2 ran, task 3 (hidden) is the one that comes next
+    assert st.visible(st.next, 1) == 0     # the next frame starts with the first task, not with the hidden tap

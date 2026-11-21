@@ -41,9 +41,12 @@ class Stepper:
         self.tasks = tasks
         self._publish_state = publish_state
         self._publish_frames = publish_frames
-        self.order = list(range(len(tasks)))   # order in which a frame runs its tasks, learned at the first frame boundary
+        self.order = list(range(len(tasks)))   # tasks in the order of their first run in a frame, learned at the first frame boundary
+        self._trace = list(self.order)          # every task run by a frame, in order: a loop makes a task appear several times
+        self._pos = 0                           # position in ``_trace`` of the task that runs next
         self._frame_tasks = []
         self.frame = 0                          # frames completed
+        self.steps = 0                          # tasks run by steps: a loop can come back to the same position, this still changes
         self.last = None                        # index of the task that ran last
         self.selected_task = -1                 # task whose sockets are copied: -1 is the one that ran last
         self.selected_socket = 0
@@ -65,6 +68,7 @@ class Stepper:
         """The sequence starts again from its first frame."""
         self.frame = 0
         self.last = None
+        self._pos = 0
         self.hit = None
         self.error = None
         self._prechecked = None
@@ -77,9 +81,9 @@ class Stepper:
     @property
     def next(self):
         """Index of the task that the next step runs."""
-        if self.last is None or self.last == self.order[-1]:
-            return self.order[0]
-        return self.order[self.order.index(self.last) + 1] if self.last in self.order else self.order[0]
+        if self.last is None or self._pos >= len(self._trace):
+            return self._trace[0]
+        return self._trace[self._pos]
 
     def hidden(self):
         """Indices of the tasks the pages do not show: the ones SPUlse inserted to observe sockets (taps and probes) and,
@@ -92,22 +96,35 @@ class Stepper:
 
     def visible(self, idx, direction):
         """The task to show for position ``idx``: itself, or, if it is a tap task, the nearest one before it (``direction``
-        -1: the task it observes) or after it (+1)."""
+        -1: the task it observes) or after it (+1, wrapping to the first task of the next frame)."""
         hid = self.hidden()
         if idx is None or idx not in hid or idx not in self.order:
             return idx
         k = self.order.index(idx)
         while 0 <= k < len(self.order) and self.order[k] in hid:
             k += direction
-        return self.order[k] if 0 <= k < len(self.order) else idx
+        if 0 <= k < len(self.order):
+            return self.order[k]
+        if direction > 0:   # only hidden tasks remain until the end of the frame: the next frame starts with the first one
+            return next((i for i in self.order if i not in hid), idx)
+        return idx
 
     @property
     def mid_frame(self):
-        return self.last is not None and self.last != self.order[-1]
+        return self.last is not None and 0 < self._pos < len(self._trace)
 
     def _note(self, task):
         idx = self.index(task)
         self.last = idx
+        self.steps += 1
+        if self._pos >= len(self._trace):   # after a batch of frames at full speed: this task starts a new frame
+            self._pos = 0
+        if self._pos < len(self._trace) and self._trace[self._pos] == idx:
+            self._pos += 1
+        elif idx in self._trace[self._pos:]:   # the frame took another path (a loop ran fewer times): resynchronise
+            self._pos = self._trace.index(idx, self._pos) + 1
+        else:
+            self._pos += 1
         self._frame_tasks.append(idx)
 
     def _stop_at(self, idx, bps):
@@ -136,9 +153,11 @@ class Stepper:
     def _end_frame(self):
         self.frame += 1
         if self._frame_tasks and None not in self._frame_tasks:
-            self.order = self._frame_tasks   # the order StreamPU really uses
+            self._trace = self._frame_tasks   # the sequence of tasks StreamPU really runs, loops unrolled
+            self.order = list(dict.fromkeys(self._trace))
             self.order_known = True
         self._frame_tasks = []
+        self._pos = 0
 
     # --- steps ------------------------------------------------------------------------------------
 
@@ -146,7 +165,7 @@ class Stepper:
         """Run one task (the tasks of the taps run on the way: they are not a step of their own)."""
         self.hit = None
         hid = self.hidden()
-        for _ in range(len(self.tasks) + 3):
+        for _ in range(len(self._trace) + 3):
             nxt = self.next
             if nxt not in hid and self._before(nxt):
                 return
@@ -161,7 +180,7 @@ class Stepper:
         """Run until the end of the frame; from a frame boundary, run the whole next frame."""
         started = False
         self.hit = None
-        for _ in range(10 * len(self.tasks) + 10):
+        for _ in range(2 * len(self._trace) + 10):
             if self._before(self.next):
                 return
             task = seq.exec_step()
@@ -190,7 +209,8 @@ class Stepper:
             return
         seq.exec_n_times(n)
         self.frame += n
-        self.last = self.order[-1]
+        self.last = self._trace[-1]
+        self._pos = len(self._trace)
         self._frame_tasks = []
 
     def run_batch(self, seq, n):
@@ -360,7 +380,7 @@ class Stepper:
     def state(self, paused):
         idx = self.inspected()
         return {
-            "paused": paused, "can_step": self.can_step, "frame": self.frame,
+            "paused": paused, "can_step": self.can_step, "frame": self.frame, "steps": self.steps,
             "last": self.visible(self.last, -1), "next": self.visible(self.next, 1), "mid_frame": self.mid_frame,
             "selected": {"task": self.selected_task, "socket": self.selected_socket, "inspected": idx},
             "sockets": self.sockets_of(idx) if idx is not None else [],

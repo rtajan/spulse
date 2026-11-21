@@ -106,6 +106,7 @@ class SequenceMonitor:
                         tsk.reset()
         self.period = period
         self.host = host
+        _session.claim()
         self.port = port
         self.window = period if window is None else window
         self._ws_shared = ws_port is None  # the WebSocket on the HTTP port (see _Server)

@@ -21,6 +21,7 @@ const byKey = Object.fromEntries(fields.map(f => [f.key, f]));
 check("one field per property, in order", eq(fields.map(f => f.key), ["nfft", "window", "fs", "rows", "showQ", "unit", "ideal", "ymin"]));
 check("kinds", eq(fields.map(f => f.kind), ["select", "select", "number", "integer", "boolean", "text", "json", "number"]));
 check("bounds, default and description are kept", byKey.rows.min === 1 && byKey.rows.max === 100 && byKey.rows.default === 32 && byKey.nfft.description === "FFT points");
+check("x-section is kept (display toggles)", fieldsFor({ properties: { a: { type: "boolean", "x-section": "display" }, b: { type: "boolean" } } }).map(f => f.section).join() === "display,");
 check("no schema, no field", fieldsFor(undefined).length === 0 && fieldsFor({}).length === 0);
 
 check("select: a number option is returned as a number", eq(readField(byKey.nfft, "256"), { value: 256 }));

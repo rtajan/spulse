@@ -94,3 +94,11 @@ def test_vscode_debug_adapter():
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "FAIL" not in r.stdout, r.stdout + r.stderr
     assert "all passed" in r.stdout
+
+
+@pytest.mark.skipif(not NODE, reason="node is not available")
+def test_vscode_host_with_node():
+    """vscode/lib/host.js (HTTP client, session file, launch and stop of a process) against a fake `spulse run`."""
+    r = subprocess.run([NODE, str(HERE / "js" / "host_test.js")], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0 and "FAIL" not in r.stdout, r.stdout + r.stderr
+    assert "all passed" in r.stdout

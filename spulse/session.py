@@ -17,6 +17,12 @@ from pathlib import Path
 from .layout import script_dir
 
 PROTOCOL = 1
+claimed = False   # a SPUlse or a SequenceMonitor exists in this process: ``spulse run --auto`` then leaves the script alone
+
+
+def claim():
+    global claimed
+    claimed = True
 
 
 def path():

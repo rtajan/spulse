@@ -1,10 +1,10 @@
 /*
  * Settings panel of a widget: a form generated from the manifest of the widget (properties from
- * the JSON Schema, title, one choice of source per role). A change is applied at once; "Save layout" writes
+ * the JSON Schema, one choice of source per role). A change is applied at once; "Save layout" writes
  * every change of the page to the layout file, otherwise reloading the page brings the layout back.
  */
 import { manifestRoles } from "./logic.js";
-import { fieldsFor, readField, showValue, withProp, withTitle, withSource, sourceChoices, declaredSource, toggleChoice,
+import { fieldsFor, readField, showValue, withProp, withSource, sourceChoices, declaredSource, toggleChoice,
   hasSlider, sliderPosition, sliderValue, SLIDER_STEPS } from "./inspector-logic.js";
 
 const CSS = `
@@ -40,6 +40,11 @@ const CSS = `
 .sp-inspector .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .sp-inspector button.primary{background:var(--sp-accent);border-color:var(--sp-accent);color:#fff}
 .sp-inspector button:disabled{opacity:.5;cursor:default}
+.sp-inspector .toggles{display:flex;flex-wrap:wrap;gap:6px}
+.sp-inspector .actions:has(.bulk){margin:0 0 8px}
+.sp-inspector button.toggle{padding:3px 10px;border-radius:999px;font-size:12px;color:var(--sp-muted)}
+.sp-inspector button.toggle[aria-pressed=true]{background:var(--sp-accent);border-color:var(--sp-accent);color:#fff}
+.sp-inspector button.bulk{padding:3px 10px;font-size:12px}
 .spulse-widget.sp-selected{outline:2px solid var(--sp-accent);outline-offset:-1px}
 `;
 
@@ -158,6 +163,41 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
     return row;
   }
 
+  /** What the widget draws: a toggle button per boolean of the section, and "All on" / "All off" for the whole section. */
+  function displaySection(list) {
+    const sec = h("section");
+    sec.appendChild(h("h3", {}, "Display"));
+    const bar = h("div", { class: "toggles" });
+    const buttons = new Map();
+    const isOn = f => { const v = (current.props || {})[f.key]; return v === undefined ? f.default === true : !!v; };
+    const refresh = () => {
+      for (const [f, btn] of buttons) btn.setAttribute("aria-pressed", String(isOn(f)));
+      all.disabled = list.every(isOn);
+      none.disabled = !list.some(isOn);
+    };
+    const value = (f, on) => (on === f.default ? undefined : on);
+    for (const f of list) {
+      const btn = h("button", { type: "button", class: "toggle", title: f.description }, f.label);
+      btn.addEventListener("click", () => { apply(withProp(current, f.key, value(f, !isOn(f)))); refresh(); });
+      buttons.set(f, btn);
+      bar.appendChild(btn);
+    }
+    const all = h("button", { type: "button", class: "bulk" }, "All on");
+    const none = h("button", { type: "button", class: "bulk" }, "All off");
+    const bulk = on => () => {
+      let next = current;
+      for (const f of list) next = withProp(next, f.key, value(f, on));
+      apply(next); refresh();
+    };
+    all.addEventListener("click", bulk(true));
+    none.addEventListener("click", bulk(false));
+    const tools = h("div", { class: "actions" });
+    tools.append(all, none);
+    sec.append(tools, bar);
+    refresh();
+    return sec;
+  }
+
   function build() {
     root.replaceChildren();
     const head = h("header");
@@ -168,16 +208,9 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
     head.append(titles, close);
     root.appendChild(head);
 
-    root.appendChild(h("h3", {}, "General"));
-    const tRow = h("div", { class: "field" });
-    tRow.appendChild(h("label", { for: "sp-f-title" }, "title"));
-    const title = h("input", { id: "sp-f-title", type: "text", placeholder: "no title" });
-    title.value = current.title || "";
-    const tSoon = debounced(() => apply(withTitle(current, title.value)));
-    title.addEventListener("input", () => tSoon());
-    title.addEventListener("change", () => tSoon.now());
-    tRow.appendChild(title);
-    root.appendChild(tRow);
+    const fields = fieldsFor(manifest.props);
+    const display = fields.filter(f => f.section === "display" && f.kind === "boolean");
+    if (display.length) root.appendChild(displaySection(display));
 
     const roles = Object.entries(manifestRoles(manifest));
     if (roles.length) {
@@ -195,10 +228,10 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
       }
     }
 
-    const fields = fieldsFor(manifest.props);
-    if (fields.length) {
+    const others = fields.filter(f => !display.includes(f));
+    if (others.length) {
       root.appendChild(h("h3", {}, "Properties"));
-      for (const f of fields) root.appendChild(fieldRow(f));
+      for (const f of others) root.appendChild(fieldRow(f));
     }
 
     problems = h("div", { class: "problems", role: "status" });

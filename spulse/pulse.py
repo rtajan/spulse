@@ -17,6 +17,7 @@ import traceback
 import webbrowser
 
 from .monitor import SequenceMonitor
+from . import session as _session
 from . import settings
 from .tap import Tap, created_taps, probe_all, script_firsts
 
@@ -62,6 +63,7 @@ class SPUlse:
             probes = "all"
         if probes not in (None, "all"):
             raise ValueError('probes must be None or "all"')
+        _session.claim()
         self._sequence = sequence
         self._paused = paused
         self._firsts = firsts

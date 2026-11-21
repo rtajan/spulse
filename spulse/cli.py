@@ -1,6 +1,6 @@
 """The ``spulse`` command (also ``python -m spulse``).
 
-    spulse run SCRIPT [--port 8050] [ARGS...]
+    spulse run [--port 8050] [--auto] SCRIPT [ARGS...]
     spulse demo [--port 8050] [--probes] [--layout FILE] [--no-browser]
     spulse check LAYOUT.json [...]
     spulse --version
@@ -59,9 +59,11 @@ def _version():
         return "dev"
 
 
-def run_script(script, argv=(), port=None):
+def run_script(script, argv=(), port=None, auto=False):
     """Run ``script`` as ``__main__`` in this process, as ``python script.py ARGV`` would, for an editor: no browser, the port
-    given by ``--port`` (through ``SPULSE_PORT``, which ``SPUlse`` reads), and the session file written (spulse/session.py)."""
+    given by ``--port`` (through ``SPULSE_PORT``, which ``SPUlse`` reads), and the session file written (spulse/session.py).
+    ``auto``: a script that ends without creating a ``SPUlse`` (or a ``SequenceMonitor``) has only described its sequence: it is
+    then debugged with ``spulse.debug()``, paused, so the script needs no line about SPUlse."""
     import os
     import runpy
     path = Path(script)
@@ -74,7 +76,18 @@ def run_script(script, argv=(), port=None):
     sys.argv = [str(path), *argv]
     sys.path.insert(0, str(path.resolve().parent))   # like python script.py: the script's folder first
     try:
-        runpy.run_path(str(path), run_name="__main__")
+        script_globals = runpy.run_path(str(path), run_name="__main__")
+        from . import session
+        if auto and not session.claimed:
+            print("spulse: the script created no SPUlse, debugging its sequence (spulse.debug())", flush=True)
+            import types
+            main = types.ModuleType("__main__")      # the layout, the settings and the session go next to the script, not next to spulse
+            main.__file__ = str(path.resolve())
+            sys.modules["__main__"] = main
+            from .pulse import debug
+            # a ``with spu.sequence() as seq:`` block has its own context: the main one has no first task, so debug the built sequence
+            built = [v for v in script_globals.values() if type(v).__name__ in ("Sequence", "SequenceBuilder")]
+            debug(built[-1] if built else None)
     except KeyboardInterrupt:
         return 130
     except SystemExit as e:
@@ -97,6 +110,8 @@ def main(argv=None):
     r = sub.add_parser("run", help="run a script that uses SPUlse, without opening a browser (what an editor launches)")
     r.add_argument("script")
     r.add_argument("--port", type=int, help="HTTP port (default: the one of the settings; 0: any free port)")
+    r.add_argument("--auto", action="store_true",
+                   help="if the script ends without creating a SPUlse, debug its sequence as spulse.debug() would (the script needs no spulse line)")
     r.add_argument("args", nargs=argparse.REMAINDER, help="arguments of the script")
 
     c = sub.add_parser("check", help="check layout files (structure, grid, ids, widget types)")
@@ -115,7 +130,7 @@ def main(argv=None):
             browser=False if args.no_browser else None)
         return 0
     if args.command == "run":
-        return run_script(args.script, args.args, args.port)
+        return run_script(args.script, args.args, args.port, args.auto)
     if args.command == "check":
         known, bad = builtin_widgets(), 0
         for path in args.layouts:

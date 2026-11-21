@@ -1,5 +1,5 @@
 // Run with JavaScriptCore (jsc -m) by tests/test_js.py.
-import { layoutToSave, newEntry, pinnedEntry, shortcutFor, SHORTCUTS } from "../../spulse/static/sdk/usage-logic.js";
+import { carryGraphProps, layoutToSave, newEntry, pinnedEntry, shortcutFor, SHORTCUTS } from "../../spulse/static/sdk/usage-logic.js";
 
 let failed = 0;
 function check(name, cond) { print((cond ? "ok   " : "FAIL ") + name); if (!cond) failed++; }
@@ -69,5 +69,15 @@ const man = { type: "kpi", size: { w: 3, h: 2 } };
 check("a new widget goes under everything at its usual size", eq(newEntry([{ id: "a", x: 0, y: 0, w: 6, h: 4 }, { id: "b", x: 6, y: 1, w: 6, h: 9 }], 12, man), { id: "kpi", type: "kpi", x: 0, y: 10, w: 3, h: 2 }));
 check("its id is numbered when taken", newEntry([{ id: "kpi", x: 0, y: 0, w: 3, h: 2 }, { id: "kpi_2", x: 3, y: 0, w: 3, h: 2 }], 12, man).id === "kpi_3");
 check("without a size: 6 x 8, within the columns", eq(newEntry([], 4, { type: "t" }), { id: "t", type: "t", x: 0, y: 0, w: 4, h: 8 }));
+
+// the graph keeps its display properties when the tab changes
+const tabbed = { tabs: [
+  { id: "a", widgets: [{ id: "g", type: "graph", props: { direction: "TB", sockets: false } }] },
+  { id: "b", widgets: [{ id: "g2", type: "graph" }, { id: "t", type: "top" }] },
+] };
+const carried = carryGraphProps(tabbed, 0, 1);
+check("graph props follow to the other tab", eq(carried.tabs[1].widgets[0].props, { direction: "TB", sockets: false }));
+check("other widgets are untouched", eq(carried.tabs[1].widgets[1], { id: "t", type: "top" }));
+check("no graph in the source: unchanged", carryGraphProps(tabbed, 1, 0).tabs[0] === tabbed.tabs[0] || eq(carryGraphProps(tabbed, 1, 0).tabs[0].widgets[0].props, {}));
 
 print(failed ? `${failed} FAILED` : "all passed");
