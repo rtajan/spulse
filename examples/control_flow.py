@@ -18,7 +18,7 @@ import streampu as spu
 import spulse
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--kind", choices=["for", "while", "if", "switch", "nested"], default="for")
+parser.add_argument("--kind", choices=["for", "while", "if", "switch", "nested"], default="nested")
 parser.add_argument("--port", type=int, default=8050)
 parser.add_argument("--layout", default=None, help="a layout file (default: the automatic page)")
 parser.add_argument("--debug", action="store_true", help="start paused, to step through the blocks")
