@@ -33,7 +33,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `server.period` | number | `1.0` | Seconds between two samples of the statistics of the tasks. |
 | `server.window` | number or null | `null` | Seconds over which durations, shares of time and rates are measured; null: one period. |
 | `server.history` | integer | `120` | Samples of statistics kept for the curves. |
-| `server.isolate` | array | `[]` | Names of the modules whose share of time is computed apart from the rest (a threaded radio is isolated by itself). |
+| `server.isolate` | array | `[]` | Names of the modules whose share of time is computed apart from the rest (a module that runs in its own thread is isolated by itself). |
 | `server.stats` | boolean | `true` | Turn the statistics of the tasks on when the monitor starts, so that durations are measured without a line in the script. |
 
 ## Launch
@@ -126,6 +126,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `graph.constants` | boolean | `true` | Draw a constant (an array built with streampu.array) as a pill holding its value. |
 | `graph.slicers` | boolean | `true` | Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index. |
 | `graph.incrementers` | boolean | `true` | Draw an Incrementer as a pill holding += 1 instead of a task card. |
+| `graph.tapProbes` | boolean | `true` | Draw each tap as a probe on the socket it observes, without its task. Off, the tasks that taps add to the sequence (the copy of a socket) are boxes of the graph. |
 | `graph.linkColors` | boolean | `true` | Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey. |
 | `graph.panels` | `tabs` / `stack` | `"tabs"` | Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column. |
 | `graph.probes` | `all` / `declared` / `none` | `"all"` | Probes drawn: all (those of probes="all" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup). |
@@ -284,6 +285,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `top.aggregate` | `sum` / `mean` | the widget's own | Group durations: sum or mean. |
 | `top.columns` | array | `["id", "module", "name", "n_calls", "calls_per_sec", "avg_duration", "min_duration", "max_duration", "share"]` | Columns of the table (a right click on a header also chooses them). Names that do not fit end with "…". |
 | `top.widths` | object | `{}` | Width in pixels of each column, { "name": 220 }; drag the edge of a header to set it. |
+| `top.hiddenTasks` | boolean | `false` | Also list the tasks the graph does not draw (the tasks of the taps, the Switcher and Iterator of loops and conditions). Off, the table only has the visible tasks, so the shares may not add up to 100 %. |
 | `top.summary` | boolean | `false` | Show the summary tiles above the table (otherwise, use the sequence-summary widget). |
 
 ## Widget `waterfall`

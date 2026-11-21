@@ -597,6 +597,13 @@
     { key: "share", label: "% of time", width: 190 },
   ];
 
+  /** Ids of the tasks the graph widget does not draw: the tasks of the taps (they are probes) and the Switcher / Iterator of the control flow blocks. */
+  function tasksNotDrawn(g) {
+    const ids = new Set((g.probes || []).map(p => p.tap_task));
+    for (const id of (g.structures && g.structures.hidden) || []) ids.add(id);
+    return ids;
+  }
+
   function mountTop(container, opts) {
     opts = Object.assign({ server: SCRIPT_ORIGIN, theme: "auto", title: "Sequence tasks", mode: null, aggregate: null }, opts);
     const feed = feedOf(opts);
@@ -872,8 +879,11 @@
 
     let stop = () => {}, reloading = false;
     const setGraph = g => {
-      graph = g;
-      graph.byId = Object.fromEntries(g.tasks.map(t => [t.id, t]));
+      // the table lists what the graph draws (opts.hideHidden, set by the widget), unless opts.hiddenTasks asks for the other tasks too
+      const gone = opts.hideHidden && !opts.hiddenTasks ? tasksNotDrawn(g) : new Set();
+      graph = gone.size ? Object.assign({}, g, { tasks: g.tasks.filter(t => !gone.has(t.id)),
+        edges: g.edges.filter(e => !gone.has(e.source) && !gone.has(e.target)) }) : g;
+      graph.byId = Object.fromEntries(graph.tasks.map(t => [t.id, t]));
       groups = findRepeatedGroups(graph);
       last = prev = null;
       open.clear();
@@ -1822,7 +1832,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       graph = g;
 /* probes: begin */      // Taps (g.probes, see SequenceMonitor.add_tap) are drawn as probes on the task they observe, not as boxes.
       // Only when the caller handles clicks on probes (opts.onProbe): the plain /graph page keeps its boxes.
-      if (opts.onProbe && g.probes && g.probes.length) {
+      if (opts.onProbe && g.probes && g.probes.length && opts.tapProbes !== false) {
         const hidden = new Set(g.probes.map(p => p.tap_task));
         graph = Object.assign({}, g, {
           tasks: g.tasks.filter(t => !hidden.has(t.id)),

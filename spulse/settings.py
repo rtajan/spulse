@@ -31,7 +31,7 @@ OPTIONS = [
     ("server.period", {"type": "number", "exclusiveMinimum": 0, "default": 1.0, "description": "Seconds between two samples of the statistics of the tasks."}),
     ("server.window", {"type": ["number", "null"], "exclusiveMinimum": 0, "default": None, "description": "Seconds over which durations, shares of time and rates are measured; null: one period."}),
     ("server.history", {"type": "integer", "minimum": 1, "default": 120, "description": "Samples of statistics kept for the curves."}),
-    ("server.isolate", {"type": "array", "items": {"type": "string"}, "default": [], "description": "Names of the modules whose share of time is computed apart from the rest (a threaded radio is isolated by itself)."}),
+    ("server.isolate", {"type": "array", "items": {"type": "string"}, "default": [], "description": "Names of the modules whose share of time is computed apart from the rest (a module that runs in its own thread is isolated by itself)."}),
     ("server.stats", {"type": "boolean", "default": True, "description": "Turn the statistics of the tasks on when the monitor starts, so that durations are measured without a line in the script."}),
     ("launch.browser", {"type": ["boolean", "null"], "default": None, "description": "Open the page when SPUlse starts; null: only when the script runs in a terminal of this machine."}),
     ("launch.paused", {"type": ["boolean", "null"], "default": None, "description": "Start the sequence paused, so that no frame runs before a page is open; null: paused when the page opens by itself, running otherwise (a test, a service, SSH)."}),

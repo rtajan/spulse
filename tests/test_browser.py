@@ -87,7 +87,8 @@ def test_graph_and_top_widgets_match_the_legacy_pages(monitor_url):
     probes = count("/dashboard", settled(".spulse.graph .probe"))
     assert probes == 2
     assert count("/dashboard", graph_nodes) + probes == legacy_nodes
-    assert count("/dashboard#profiler", top_rows) == legacy_rows      # the top is on the Profiler tab
+    # the top is on the Profiler tab and lists the tasks the graph draws: the tasks of the taps are not rows (the legacy page has them)
+    assert count("/dashboard#profiler", top_rows) == legacy_rows - probes
 
 
 INTERACT = """

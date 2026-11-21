@@ -20,7 +20,8 @@ export class GraphWidget extends SequenceView {
       constants: { type: "boolean", default: true, "x-section": "display", description: "Draw a constant (an array built with streampu.array) as a pill holding its value." },
       slicers: { type: "boolean", default: true, "x-section": "display", description: "Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index." },
       incrementers: { type: "boolean", default: true, "x-section": "display", description: "Draw an Incrementer as a pill holding += 1 instead of a task card." },
-      linkColors: { type: "boolean", default: true, "x-section": "display", description: "Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey." },
+      tapProbes: { type: "boolean", default: true, "x-section": "display", "x-label": "Taps as probes", description: "Draw each tap as a probe on the socket it observes, without its task. Off, the tasks that taps add to the sequence (the copy of a socket) are boxes of the graph." },
+      linkColors: { type: "boolean", default: true, "x-section": "display", "x-label": "Link colors by type", "x-bulk": false, description: "Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey." },
       panels: { type: "string", enum: ["tabs", "stack"], default: "tabs", description: "Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column." },
       probes: { type: "string", enum: ["all", "declared", "none"], default: "all",
         description: "Probes drawn: all (those of probes=\"all\" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup)." } } },
@@ -36,7 +37,7 @@ export class GraphWidget extends SequenceView {
   extraOptions() {
     this.panels = new Map();  // probe id -> its open panel
     return {
-      controls: false, toolbar: false, sockets: this.props.sockets, rankdir: this.props.direction, structures: this.props.structures,
+      controls: false, toolbar: false, sockets: this.props.sockets, rankdir: this.props.direction, structures: this.props.structures, tapProbes: this.props.tapProbes,
       operators: this.props.operators, constants: this.props.constants, incrementers: this.props.incrementers, slicers: this.props.slicers, linkColors: this.props.linkColors,
       // taps are drawn as probes: a click opens (or closes) a panel observing the tap
       onProbe: probe => this.toggleProbe(probe),
