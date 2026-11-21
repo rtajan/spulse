@@ -35,10 +35,7 @@ class InlineAdapter {
     this._emitter = new vscode.EventEmitter();
     this.onDidSendMessage = this._emitter.event;
     const log = (text, category) => this._emitter.fire({ type: "event", seq: 0, event: "output", body: { category, output: text } });
-    const start = makeStart(log, (code) => {
-      log(`the script ended${code === null ? "" : ` (code ${code})`}\n`, "console");
-      this.adapter.finish();
-    });
+    const start = makeStart(log, () => this.adapter.finish());   // the end of the script is the end of the session: nothing to print
     this.adapter = new SpulseAdapter({
       send: (m) => this._emitter.fire(m),
       log,
