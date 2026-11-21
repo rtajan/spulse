@@ -45,7 +45,7 @@ A socket's buffer is only safe to read from the thread that runs the sequence. A
 
 The loop calls `gate()` between two batches of frames. Paused, the loop waits there; stepping runs the sequence **one task at a time** (StreamPU's `exec_step`), so a step is always a whole task and all the sockets are consistent. Breakpoints are checked after (or before) a task. Because everything is on the loop thread, the debug state, the socket copies and the Python console never race with the sequence. See [debug](debug.md).
 
-What it cannot do: a **single-thread** sequence only (a pipelined multi-stage sequence is not steppable), a real-time source (a radio) loses samples while paused, and the probes and breakpoints slow the sequence, which is why the debug session is not meant for measuring throughput. Use `SPUlse(...).run()` without probes for that.
+What it cannot do: a **single-thread** sequence only (a pipelined multi-stage sequence is not steppable), a real-time source (a device that streams samples) loses samples while paused, and the probes and breakpoints slow the sequence, which is why the debug session is not meant for measuring throughput. Use `SPUlse(...).run()` without probes for that.
 
 ## Settings
 

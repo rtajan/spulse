@@ -21,7 +21,6 @@ Run them from the repository root with the environment where `spulse` and `strea
 | --- | --- |
 | [signals.py](signals.py) | two signal sources (tone, noisy QPSK) with taps; options for probes, double tap, full speed |
 | [control_flow.py](control_flow.py) | `for`, `while`, `if`, `switch` and nesting (`--kind`) |
-| [turbo.py](turbo.py) | a turbo demodulation chain with a loop (needs pyaff3ct) |
 | [monitor_streampu.py](monitor_streampu.py) | a sequence and a loop of your own, watched by `SequenceMonitor` |
 
 `spulse demo` runs the same two signals as `signals.py` without any script.

@@ -75,7 +75,7 @@ The sequence starts **paused**. Click a task to read its sockets, right-click it
 | | |
 | --- | --- |
 | **Get started** | [Installation](installation.md) · [Your editor](ides.md) · [Tutorial](tutorial.md) · [Concepts](concepts.md) |
-| **Use it** | [Getting started](getting-started.md) · [`spulse` command](command.md) · [Debug mode](debug.md) · [VS Code](vscode.md) · [Taps](taps.md) · [Turbo demodulation](turbo.md) · [Remote access](remote-access.md) |
+| **Use it** | [Getting started](getting-started.md) · [`spulse` command](command.md) · [Debug mode](debug.md) · [VS Code](vscode.md) · [Taps](taps.md) · [Control flow blocks](control-flow.md) · [Remote access](remote-access.md) |
 | **Customize** | [Settings](settings.md) · [Layout](layout.md) · [Widgets](widgets.md) · [Embed the views](integration.md) |
 | **Reference** | [Typed sources](sources.md) · [WebSocket protocol](protocol.md) · [HTTP API](api-http.md) |
 

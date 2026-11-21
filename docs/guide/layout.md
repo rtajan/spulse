@@ -15,6 +15,14 @@ A layout is a JSON file that describes a page: a grid and the widgets placed on 
 }
 ```
 
+Here is a page made of six signal widgets and a row of figures, written as [examples/layouts/signal.json](https://github.com/rtajan/spulse/blob/main/examples/layouts/signal.json) and shown by `examples/signals.py`:
+
+```
+.venv/bin/python examples/signals.py --layout signal
+```
+
+![A layout of signal widgets: sequence summary, spectrum, waterfall, constellation, samples and histogram](img/layout-signals.png)
+
 ## Page
 
 | Field | Required | Role |
@@ -52,6 +60,12 @@ A layout is a JSON file that describes a page: a grid and the widgets placed on 
 | `props` | no | widget properties, validated by its manifest schema |
 
 Source identifiers are those of [sources.md](sources.md): `task_stats`, `control:gain`, `scalar:frames_ok`...
+
+### Placing a widget
+
+`x` and `y` count grid cells from the top left, `w` and `h` are the width and the height in cells. The drawing shows four widgets on the 12 columns: a widget that spans the whole width (`w: 12`), and three that share the rows below it. Widgets may touch but not overlap.
+
+![Four widgets on the grid, with their x, y, w and h](img/layout-grid.svg)
 
 ## Rules
 
@@ -123,6 +137,8 @@ Like the side bars of VS Code, a page (or a tab) can have a column on the **left
 | `side.width`, `right.width` | 380 | width in pixels, from 160 to 900 |
 | `side.collapsed`, `right.collapsed` | false | starts folded |
 | `region` (a widget) | `main` | `side` or `right`: in that column, a grid of **one column** (`x = 0`, `w = 1`, rows and gaps like the grid of the page); `main`: in the grid |
+
+![The Debugger tab: Breakpoints in the left column, Sockets and Variables in the right column, the graph in the middle](img/debugger-step.png)
 
 The widgets of a column are stacked: the border between two of them moves like in the grid, the corner changes the height. They do not count for the overlaps of the grid (each column has its own). The package page's Debugger tab has Breakpoints on the left and the socket list and the variables on the right; the graph takes the rest.
 

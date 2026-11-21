@@ -67,7 +67,7 @@ nav:
       - Debug mode: debug.md
       - VS Code: vscode.md
       - Taps and probes: taps.md
-      - Turbo demodulation: turbo.md
+      - Control flow blocks: control-flow.md
       - Remote access: remote-access.md
   - Customize:
       - Settings: settings.md
@@ -78,3 +78,4 @@ nav:
       - Typed sources: sources.md
       - WebSocket protocol: protocol.md
       - HTTP API: api-http.md
+      - Editor integration: editor-contract.md

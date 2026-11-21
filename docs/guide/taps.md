@@ -7,7 +7,7 @@ A tap copies a socket of the sequence so that widgets can display it. It appears
 ```python
 import spulse
 
-y = radio.receive()[4]                      # an output socket
+y = receiver.receive()[4]                   # an output socket
 tap = spulse.tap(y, "iq_raw", every=10, max_elmts=4096, complex=True, fps=20)   # BEFORE the sequence is built
 seq = spu.Sequence(...)                     # then the sequence
 monitor = spulse.SequenceMonitor(seq)       # publishes the sequence's taps: nothing else to do
@@ -60,7 +60,7 @@ SPUlse places an **inactive probe on every output socket** reachable from the st
 - **No probe** on: sockets already observed by a declared tap (the tap is enough, with its possible I/Q reading), modules with `n_frames != 1`, the taps themselves, and tasks linked only by a control link (`Task.bind`), which the data traversal does not see.
 - **Names**: `<module>.<task>.<socket>` (characters outside `[A-Za-z0-9_.-]` replaced by `_`), hence sources `tap:<module>.<task>.<socket>`.
 - **Reading**: an automatic probe is a `vector` (real values). To read a socket as I/Q (constellation), declare a tap with `complex=True`, or use the debug-mode inspector, which can read I/Q pairs.
-- `probes="all"` requires SPUlse to build the sequence (no `SPUlse(sequence)`: a built sequence cannot take tasks any more). When you define the sequence yourself, ask for the probes first: `spulse.probe_all()` (the graph bound so far, or `spulse.probe_all(firsts)`), then `sequence = spu.Sequence(...)`, then `SPUlse(sequence)`: SPUlse finds the probes and counts them. [examples/turbo.py](https://github.com/rtajan/spulse/blob/main/examples/turbo.py) does it this way.
+- `probes="all"` requires SPUlse to build the sequence (no `SPUlse(sequence)`: a built sequence cannot take tasks any more). When you define the sequence yourself, ask for the probes first: `spulse.probe_all()` (the graph bound so far, or `spulse.probe_all(firsts)`), then `sequence = spu.Sequence(...)`, then `SPUlse(sequence)`: SPUlse finds the probes and counts them.
 
 ## Pinning a probe in the page
 

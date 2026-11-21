@@ -93,7 +93,7 @@ The body runs ten times per frame, and the wire after the block carries `10, 10,
 
 ![an if block](img/if-block.png)
 
-The test `x[0] > 5` is computed by small tasks (slice, constant, comparison, cast) that feed the two-way switch; only one of the two branches runs. A more complete set (`while`, `switch`, nesting) is in [control_flow.py](https://github.com/rtajan/spulse/blob/main/examples/control_flow.py); see also [the structures](turbo.md#control-flow-blocks).
+The test `x[0] > 5` is computed by small tasks (slice, constant, comparison, cast) that feed the two-way switch; only one of the two branches runs. A more complete set (`while`, `switch`, nesting) is in [control_flow.py](https://github.com/rtajan/spulse/blob/main/examples/control_flow.py); see also [the structures](control-flow.md).
 
 ## 5. A slider on the page
 
