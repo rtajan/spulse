@@ -42,6 +42,7 @@ class RunControl:
         self._state = PAUSED if paused else RUNNING   # paused: the loop waits in gate() until a page (or the script) resumes it
         self._reset_pending = False
         self.gate_calls = 0
+        self.loop_thread = None    # the thread that runs the sequence (the one a Python debugger stops at a breakpoint), set by exec
 
     @property
     def state(self):
@@ -168,6 +169,7 @@ class RunControl:
         the rest of the frame, or a number of frames (see ``request_step``).
         """
         self._exec_used = True
+        self.loop_thread = threading.current_thread()
         if self._stepper is None:
             seq.exec_n_times(n)
             return

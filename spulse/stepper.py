@@ -45,6 +45,7 @@ class Stepper:
         self._trace = list(self.order)          # every task run by a frame, in order: a loop makes a task appear several times
         self._pos = 0                           # position in ``_trace`` of the task that runs next
         self._frame_tasks = []
+        self.in_debugger = False                # the loop waits in a Python debugger (a breakpoint in the code of a task), see debugger.py
         self.frame = 0                          # frames completed
         self.steps = 0                          # tasks run by steps: a loop can come back to the same position, this still changes
         self.last = None                        # index of the task that ran last
@@ -386,7 +387,7 @@ class Stepper:
             "sockets": self.sockets_of(idx) if idx is not None else [],
             "workspace": self.workspace(),
             "breakpoints": [b.to_dict() for b in self.breakpoints], "hit": self.hit,
-            "error": self.error,
+            "error": self.error, "debugger": self.in_debugger,
         }
 
     def publish_state(self, paused):

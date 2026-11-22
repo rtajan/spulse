@@ -16,6 +16,7 @@ import time
 import traceback
 import webbrowser
 
+from .debugger import mark
 from .monitor import SequenceMonitor, _chatty, _quiet, _under_editor
 from . import session as _session
 from . import settings
@@ -188,7 +189,7 @@ class SPUlse:
             self._worker = threading.Thread(target=self._loop, args=(n, sleep, each), name="SPUlse-loop", daemon=True)
             self._worker.start()
         if opens:
-            threading.Thread(target=webbrowser.open, args=(self.monitor.url + "/",), daemon=True).start()
+            mark(threading.Thread(target=webbrowser.open, args=(self.monitor.url + "/",), daemon=True)).start()
         return self
 
     def _loop(self, n, sleep, each):

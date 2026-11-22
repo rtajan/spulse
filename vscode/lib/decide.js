@@ -48,6 +48,10 @@ function statusFor(url, dbg, seq) {
   if (!dbg) return { text: "$(warning) SPUlse", tooltip: `${url} does not answer`, command: "spulse.openPanel" };
   const st = dbg.data || {};
   const run = seq && seq.data != null ? seq.data : st.paused ? 2 : 1;
+  if (run === 1 && st.debugger) {
+    return { text: `$(debug-alt) SPUlse in the Python debugger${st.frame != null ? ` · frame ${st.frame}` : ""}`,
+             tooltip: `${url}\nStopped at a breakpoint of the Python debugger, in the code of a task\nClick to open the panel`, command: "spulse.openPanel" };
+  }
   const icon = run === 0 ? "$(debug-stop)" : run === 2 ? "$(debug-pause)" : "$(play)";
   const words = run === 0 ? "stopped" : run === 2 ? "paused" : "running";
   return {

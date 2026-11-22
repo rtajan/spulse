@@ -17,6 +17,7 @@ from . import session as _session
 from . import settings as _settings
 from .dot_parser import align_to_tasks, parse_sequence_dot
 from .annotations import annotate_tasks
+from .debugger import mark, mark_current, stopped_in_debugger
 from .codelets import locate
 from .structures import find_structures
 from .layout import check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
@@ -177,7 +178,7 @@ class SequenceMonitor:
         self._raw = deque()  # (time, n_calls, total_duration) of the samples of the window
         self._last_avg = {}  # latest windowed average of each task
         self._t0 = None
-        self._sampler = threading.Thread(target=self._sample_loop, name="SequenceMonitor-sampler", daemon=True)
+        self._sampler = mark(threading.Thread(target=self._sample_loop, name="SequenceMonitor-sampler", daemon=True))
         self._server = None
         self._server_thread = None
 
@@ -729,6 +730,7 @@ class SequenceMonitor:
                                       "rates": [r["per_sec"] for r in snap["rates"]],
                                       "avg_duration": [t["avg_duration"] for t in snap["tasks"]],
                                       "calls_per_sec": [t["calls_per_sec"] for t in snap["tasks"]]})
+            self._follow_debugger()
             self.sources.publish("task_stats", {**snap, "controls": self.controls()})
             self._publish_log()
             for r in snap["rates"]:
@@ -746,6 +748,18 @@ class SequenceMonitor:
             except Exception as e:  # never stop the sampler
                 print(f"spulse: layout reload failed: {e}")
             self._stop_event.wait(self.period)
+
+    def _follow_debugger(self):
+        """Say in the debug state when the thread of the loop waits in a Python debugger (a breakpoint in the code of a task): the
+        sequence is not running although nobody paused it, and the durations measured meanwhile include the wait."""
+        run = getattr(self, "run_control", None)
+        stepper = getattr(run, "_stepper", None)
+        if stepper is None:
+            return
+        waiting = stopped_in_debugger(getattr(run, "loop_thread", None))
+        if waiting != stepper.in_debugger:
+            stepper.in_debugger = waiting
+            stepper.publish_state(run.state == PAUSED)
 
     def snapshot(self):
         with self._lock:
@@ -771,8 +785,8 @@ class SequenceMonitor:
             self.ws_port = self.port
         self._server.monitor = self
         self._server.daemon_threads = True
-        self._server_thread = threading.Thread(target=self._server.serve_forever,
-                                               name="SequenceMonitor-http", daemon=True)
+        self._server_thread = mark(threading.Thread(target=self._server.serve_forever,
+                                                    name="SequenceMonitor-http", daemon=True))
         self._server_thread.start()
         self._start_ws()
         self._session_file = _session.write(self)
@@ -890,6 +904,7 @@ class _Server(ThreadingHTTPServer):
     monitor = None
 
     def process_request_thread(self, request, client_address):
+        mark_current()   # a request is answered even while a Python debugger holds the loop at a breakpoint
         m = self.monitor
         hub = m._hub if m is not None and m._ws_shared else None
         if hub is not None and hub.can_adopt and _websocket_request(request):

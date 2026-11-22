@@ -22,6 +22,7 @@ import time
 import numpy as np
 
 from . import frames
+from .debugger import mark
 
 _NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
 
@@ -163,6 +164,7 @@ class TapPump(threading.Thread):
 
     def __init__(self, registry, taps, refresh=None, tick=0.02):
         super().__init__(name="SPUlse-taps", daemon=True)
+        mark(self)   # a Python debugger at a breakpoint in a task leaves the pump alone
         self.registry = registry
         self.taps = taps
         self._tick = tick

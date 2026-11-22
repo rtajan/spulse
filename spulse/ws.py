@@ -11,6 +11,9 @@ connections that ask for a WebSocket (``adopt``), so pages, API and WebSocket sh
 import asyncio
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
+
+from .debugger import mark, mark_current
 
 PROTOCOL = 1
 
@@ -38,7 +41,7 @@ class WebSocketHub:
         self._factory = None  # protocol factory of the websockets server, to adopt connections
 
     def start(self):
-        self._thread = threading.Thread(target=self._run, name="SPUlse-ws", daemon=True)
+        self._thread = mark(threading.Thread(target=self._run, name="SPUlse-ws", daemon=True))
         self._thread.start()
         self._ready.wait()
         if self._error is not None:
@@ -65,6 +68,7 @@ class WebSocketHub:
         from websockets.asyncio.server import serve
         loop = self._loop = asyncio.get_running_loop()
         self._stop = asyncio.Event()
+        loop.set_default_executor(ThreadPoolExecutor(thread_name_prefix="SPUlse-ws-set", initializer=mark_current))   # a debugger leaves them alone
         # Shared port: listen on an unused loopback port only to get a websockets server, whose protocol factory
         # then serves the sockets the HTTP server hands over. websockets passes that factory to
         # loop.create_server, which is the only place to see it without private APIs.

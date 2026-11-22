@@ -362,8 +362,10 @@ export class SequenceControl extends Widget {
   render() {
     const s = this.state;
     const ended = !!this.ended;
-    this.pill.className = "state " + (ended ? "stopped" : (LABELS[s] || "").toLowerCase());
-    this.pill.lastChild.textContent = ended ? "Ended" : LABELS[s] || "–";
+    const held = !ended && s === RUNNING && !!(this.dbg && this.dbg.debugger);   // a breakpoint of a Python debugger holds the loop
+    this.pill.className = "state " + (ended ? "stopped" : held ? "paused" : (LABELS[s] || "").toLowerCase());
+    this.pill.lastChild.textContent = ended ? "Ended" : held ? "In the debugger" : LABELS[s] || "–";
+    this.pill.title = held ? "The sequence is stopped at a breakpoint of the Python debugger (in the code of a task)." : "";
     const again = s === STOPPED && !!this.meta("state").restartable;   // a stopped sequence that can be started again
     const off = (s === STOPPED && !again) || s === undefined;
     this._face(this.toggle, s === PAUSED || again ? "play" : "pause", again ? "Start again" : s === PAUSED ? "Resume" : "Pause", "Space");
