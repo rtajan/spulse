@@ -18,11 +18,29 @@
       { "command": "spulse.attach", "title": "Attach to a running session", "category": "SPUlse" },
       { "command": "spulse.stop", "title": "Stop the debug session", "category": "SPUlse" },
       { "command": "spulse.openPanel", "title": "Open the debugger page", "category": "SPUlse" },
-      { "command": "spulse.openProfiler", "title": "Open the profiler page", "category": "SPUlse" }
+      { "command": "spulse.openProfiler", "title": "Open the profiler page", "category": "SPUlse" },
+      { "command": "spulse.breakBefore", "title": "Toggle a breakpoint before this task", "category": "SPUlse", "icon": "$(debug-breakpoint)" },
+      { "command": "spulse.breakAfter", "title": "Toggle a breakpoint after this task", "category": "SPUlse" },
+      { "command": "spulse.removeBreakpoint", "title": "Remove the breakpoint", "category": "SPUlse", "icon": "$(trash)" },
+      { "command": "spulse.toggleBreakpoint", "title": "Enable or disable the breakpoint", "category": "SPUlse" }
     ],
     "views": {
       "debug": [
         { "id": "spulse.tasks", "name": "SPUlse" }
+      ]
+    },
+    "menus": {
+      "view/item/context": [
+        { "command": "spulse.breakBefore", "when": "view == spulse.tasks && viewItem == task", "group": "inline" },
+        { "command": "spulse.breakAfter", "when": "view == spulse.tasks && viewItem == task", "group": "1_breakpoints" },
+        { "command": "spulse.removeBreakpoint", "when": "view == spulse.tasks && viewItem == breakpoint", "group": "inline" },
+        { "command": "spulse.toggleBreakpoint", "when": "view == spulse.tasks && viewItem == breakpoint", "group": "1_breakpoints" }
+      ],
+      "commandPalette": [
+        { "command": "spulse.breakBefore", "when": "false" },
+        { "command": "spulse.breakAfter", "when": "false" },
+        { "command": "spulse.removeBreakpoint", "when": "false" },
+        { "command": "spulse.toggleBreakpoint", "when": "false" }
       ]
     },
     "viewsWelcome": [
@@ -50,6 +68,11 @@
           "type": "boolean",
           "default": true,
           "description": "Close the primary and secondary side bars when the SPUlse page opens, to give it the whole window."
+        },
+        "spulse.clearBreakpointsOnStop": {
+          "type": "boolean",
+          "default": false,
+          "description": "Remove the function breakpoints that name a task of the sequence when the debug session ends. Off by default: the editor keeps them and applies them again at the next session of the same script."
         },
         "spulse.python": {
           "type": "string",

@@ -34,7 +34,7 @@ Open a script that builds its StreamPU modules (it may have no line about SPUlse
 | `probes` | a probe on every socket, so any socket can be inspected (default `true`) |
 | `stopOnEntry` | stop before the first task (default `true` on launch: the sequence starts paused and does not run until you press continue; `false`: run until a breakpoint) |
 
-The page opens in a tab of the active editor group (no split; `spulse.splitEditor` to put it beside the code) and the two side bars are closed (`spulse.collapseSideBars`). Setting `spulse.openPanelOnLaunch` turns the automatic opening off. The tab closes when the session ends (stop button or end of the script); `spulse.closePanelOnStop` set to `false` keeps it open. The script starts **paused** (`SPULSE_PAUSED=1`, no frame is lost), the editor sets the breakpoints, then lets it run. `request: "attach"` joins a session that is already running (the one in `.spulse/session.json`, or `url`).
+The page opens in a tab of the active editor group (no split; `spulse.splitEditor` to put it beside the code) and the two side bars are closed (`spulse.collapseSideBars`). Setting `spulse.openPanelOnLaunch` turns the automatic opening off. The tab closes when the session ends (stop button or end of the script); `spulse.closePanelOnStop` set to `false` keeps it open. The function breakpoints stay in the Breakpoints view after the session, as in any VS Code debugger, and apply again at the next session of the same script. `spulse.clearBreakpointsOnStop` set to `true` removes the ones that name a task of the sequence when the session ends (another debugger's breakpoints are never touched). The script starts **paused** (`SPULSE_PAUSED=1`, no frame is lost), the editor sets the breakpoints, then lets it run. `request: "attach"` joins a session that is already running (the one in `.spulse/session.json`, or `url`).
 
 | Editor | SPUlse |
 | --- | --- |
@@ -42,7 +42,7 @@ The page opens in a tab of the active editor group (no split; `spulse.splitEdito
 | Step Over | one task (the same step as the page) |
 | Step Into | the rest of the frame |
 | Step Out | N frames (*Frames per run* of the page) |
-| Breakpoints view, *+ Function breakpoint* | `Module.task` stops after the task, `before Module.task` before it; the *expression* of the breakpoint is a [condition](debug.md#breakpoints) such as `max(abs(x)) > 0.8` |
+| Breakpoints view, *+ Function breakpoint* | `Module.task` stops after the task, `before Module.task` before it, `#5` or `before #5` for a task by its number (the number is in the SPUlse view and in `spulse ctl graph`); the *expression* of the breakpoint is a [condition](debug.md#breakpoints) such as `max(abs(x)) > 0.8` |
 | Call stack | the task that ran last and the next one |
 | Variables | the sockets of the inspected task: type, size, first values, min and max; expand a socket for its values |
 
@@ -59,6 +59,8 @@ While a session runs, the **SPUlse** view of *Run and Debug* (under Variables an
 | *Probes* | the [taps](taps.md): the task and socket they observe, *live* while a page reads them |
 
 Tasks that a probe inserts to observe a socket are not listed, as in the graph. The view reads the monitor only while it is visible.
+
+**Breakpoints from the view.** On a task, the dot at the right of the row toggles a breakpoint *before* it, and the right-click menu *Toggle a breakpoint after this task* does the same *after* it; a task that has breakpoints shows `● before` or `● after` (`○` when disabled). On a breakpoint, the bin removes it and the right-click menu enables or disables it. During a debug session of the editor these are the editor's own function breakpoints, so they also appear in the Breakpoints view, where you can give them a condition (and a condition you gave is kept when you disable one here). Without a session of the editor (a script run in a terminal) the view writes straight to the running script. A breakpoint changed elsewhere during a session (the bar of the page, `spulse ctl`) is copied to the editor's Breakpoints view within a couple of seconds, so the next edit there does not undo it; the editor does not give a disabled function breakpoint to the debugger, so one disabled in the editor, or on the page, is dropped from the list of the running script. When two tasks share a name (two `Sink_NO.send`), their breakpoints are named by number, `#5` or `before #5`, which you can type in the Breakpoints view too.
 
 ## The Debug Console
 

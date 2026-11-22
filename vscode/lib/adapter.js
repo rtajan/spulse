@@ -188,7 +188,9 @@ class SpulseAdapter {
       const m = /^\s*(before|after)?[\s:]*(.+?)\s*$/.exec(b.name || "");
       const when = m && m[1] ? m[1] : "after";
       const full = m ? m[2] : "";
-      const found = this.tasks.filter((t) => `${t.module}.${t.name}` === full || t.name === full);
+      const byId = /^#(\d+)$/.exec(full);   // "#5": the task by its number, for two tasks that share a name (the view of SPUlse writes it)
+      const found = byId ? this.tasks.filter((t) => t.id === Number(byId[1]))
+        : this.tasks.filter((t) => `${t.module}.${t.name}` === full || t.name === full);
       if (found.length !== 1) {
         out.push({ verified: false, message: found.length ? `${full}: several tasks have this name, write Module.task` : `no task named ${full}` });
         continue;
