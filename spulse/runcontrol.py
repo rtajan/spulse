@@ -30,6 +30,7 @@ class RunControl:
         self._reset = reset
         self._restart = restart
         self._closed = False
+        self._quit = False         # the process is asked to end (``request_quit``), see ``SPUlse.wait``
         self._sync = sync or (lambda state: None)
         self._stepper = stepper
         self._step = None          # (kind, count) asked by a page, waiting for the loop
@@ -109,7 +110,23 @@ class RunControl:
 
     @property
     def restartable(self):
-        return self._restart is not None and not self._closed
+        return self._restart is not None and not self._closed and not self._quit
+
+    @property
+    def quit_requested(self):
+        return self._quit
+
+    def request_quit(self):
+        """Ask the whole program to end (the second press of the square on the page): the sequence stops for good, a loop that
+        waits in ``wait_restart`` is released, and ``SPUlse.wait`` returns. A script that runs its own loop sees ``gate()``
+        return ``False`` and ``quit_requested`` become true."""
+        with self._cond:
+            self._quit = True
+            changed = self._state != STOPPED
+            self._state = STOPPED
+            self._cond.notify_all()
+        if changed:
+            self._sync(STOPPED)
 
     def set_state(self, state):
         """Change the state (``RUNNING``, ``PAUSED`` or ``STOPPED``). Stopping is final unless the run control is

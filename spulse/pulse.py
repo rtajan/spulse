@@ -56,6 +56,7 @@ class SPUlse:
         values = settings.effective()["values"]
         n_threads = values["launch.threads"] if n_threads is None else n_threads
         browser = values["launch.browser"] if browser is None else browser
+        self.exit_when_stopped = float(values["launch.exitWhenStopped"])
         if paused is None:   # what an editor launch asks for (the VS Code debugger) is above the settings, below the code
             env = os.environ.get("SPULSE_PAUSED")
             paused = (env == "1") if env in ("0", "1") else values["launch.paused"]
@@ -219,13 +220,29 @@ class SPUlse:
             self._finished.set()
 
     def wait(self, keep_serving=True):
-        """Block until Ctrl-C. With ``keep_serving=False``, return as soon as the loop ends (stopped from the
-        page, sequence done or an error); a sequence stopped from the page can be started again until then."""
+        """Block until Ctrl-C, until a page presses the square of a stopped sequence (quit), or, with ``launch.exitWhenStopped``
+        set, until the sequence has been stopped for that many seconds with no page connected. With ``keep_serving=False``,
+        return as soon as the loop ends (stopped from the page, sequence done or an error); a sequence stopped from the page
+        can be started again until then."""
+        stopped_since = None
         try:
             while True:
-                if not keep_serving and (self._worker is None or self._finished.is_set()
-                                         or (self.run_control is not None and self.run_control.state_name == "stopped")):
+                run = self.run_control
+                if run is not None and run.quit_requested:
+                    say = print if _chatty() else _quiet
+                    say("spulse: ended from the page", flush=True)
                     return
+                if not keep_serving and (self._worker is None or self._finished.is_set()
+                                         or (run is not None and run.state_name == "stopped")):
+                    return
+                if self.exit_when_stopped > 0 and run is not None and run.state_name == "stopped" and not self.monitor.has_pages():
+                    stopped_since = time.monotonic() if stopped_since is None else stopped_since
+                    if time.monotonic() - stopped_since >= self.exit_when_stopped:
+                        say = print if _chatty() else _quiet
+                        say(f"spulse: stopped and no page for {self.exit_when_stopped:g} s, ending", flush=True)
+                        return
+                else:
+                    stopped_since = None
                 time.sleep(0.2)
         except KeyboardInterrupt:
             if not _under_editor():

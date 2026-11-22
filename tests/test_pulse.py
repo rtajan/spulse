@@ -3,6 +3,7 @@ import json
 import random
 import threading
 import time
+import urllib.error
 import urllib.request
 
 import pytest
@@ -210,3 +211,91 @@ def test_the_environment_of_an_editor_launch_sets_paused_and_probes(monkeypatch)
     assert spulse.SPUlse(FakeSequence(), port=0, paused=False)._paused is False       # the code wins
     monkeypatch.setenv("SPULSE_PAUSED", "0")
     assert spulse.SPUlse(FakeSequence(), port=0)._paused is False
+
+
+def _post(url, path):
+    req = urllib.request.Request(url + path, data=b"{}", method="POST", headers={"Content-Type": "application/json"})
+    try:
+        return urllib.request.urlopen(req, timeout=3).status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def test_the_second_press_of_the_square_ends_wait_and_frees_the_port():
+    seq = FakeSequence()
+    pulse = spulse.SPUlse(seq, port=_port(), ws_port=False, browser=False).start(n=1, sleep=0.001)
+    ended = threading.Event()
+    waiter = threading.Thread(target=lambda: (pulse.wait(), ended.set()), daemon=True)
+    waiter.start()
+    try:
+        assert _wait(lambda: seq.frames > 0)
+        pulse.set_control("sequence", 0)               # the first press: stopped, can start again
+        time.sleep(0.5)
+        assert not ended.is_set()                      # the program stays up, as before
+        assert _post(pulse.url, "/api/quit") == 200    # the second press
+        assert ended.wait(3)
+    finally:
+        pulse.stop()
+    with pytest.raises(OSError):                       # nobody listens any more: the port is free
+        urllib.request.urlopen(pulse.url + "/api/stats", timeout=1)
+
+
+def test_quit_is_refused_from_another_machine(monkeypatch):
+    seq = FakeSequence()
+    pulse = spulse.SPUlse(seq, port=_port(), ws_port=False, browser=False).start(n=1, sleep=0.001)
+    try:
+        handler = pulse.monitor._server.RequestHandlerClass
+        monkeypatch.setattr(handler, "_local", lambda self: False)   # the request does not come from this machine
+        assert _post(pulse.url, "/api/quit") == 403
+        assert not pulse.run_control.quit_requested
+        monkeypatch.undo()
+        assert _post(pulse.url, "/api/quit") == 200
+        assert pulse.run_control.quit_requested
+    finally:
+        pulse.stop()
+
+
+def test_quit_without_a_run_control_is_a_conflict():
+    from spulse import SequenceMonitor
+    monitor = SequenceMonitor(FakeSequence(), port=_port(), ws_port=False, layout={"version": 1, "widgets": []}).start()
+    try:
+        assert _post(monitor.url, "/api/quit") == 409
+    finally:
+        monitor.stop()
+
+
+def test_a_stopped_script_with_no_page_ends_by_itself_after_the_delay_in_the_settings(monkeypatch, tmp_path):
+    monkeypatch.setenv("SPULSE_PROJECT_SETTINGS", str(tmp_path / "settings.json"))
+    (tmp_path / "settings.json").write_text(json.dumps({"launch.exitWhenStopped": 0.6}))
+    seq = FakeSequence()
+    pulse = spulse.SPUlse(seq, port=_port(), ws_port=False, browser=False)
+    assert pulse.exit_when_stopped == 0.6
+    pulse.start(n=1, sleep=0.001)
+    ended = threading.Event()
+    threading.Thread(target=lambda: (pulse.wait(), ended.set()), daemon=True).start()
+    try:
+        assert _wait(lambda: seq.frames > 0)
+        time.sleep(1.0)
+        assert not ended.is_set()                      # running: never ends by itself
+        pulse.set_control("sequence", 0)
+        assert not ended.wait(0.3)                     # stopped, but not for long enough yet
+        assert ended.wait(3)                           # nobody polls the API: the delay passes and the script ends
+    finally:
+        pulse.stop()
+
+
+def test_a_page_that_keeps_polling_keeps_a_stopped_script_alive(monkeypatch, tmp_path):
+    monkeypatch.setenv("SPULSE_PROJECT_SETTINGS", str(tmp_path / "settings.json"))
+    (tmp_path / "settings.json").write_text(json.dumps({"launch.exitWhenStopped": 0.5}))
+    seq = FakeSequence()
+    pulse = spulse.SPUlse(seq, port=_port(), ws_port=False, browser=False).start(n=1, sleep=0.001)
+    ended = threading.Event()
+    threading.Thread(target=lambda: (pulse.wait(), ended.set()), daemon=True).start()
+    try:
+        pulse.set_control("sequence", 0)
+        for _ in range(15):                            # about 3 s: well past the delay
+            urllib.request.urlopen(pulse.url + "/api/stats", timeout=2).read()
+            time.sleep(0.2)
+        assert not ended.is_set()
+    finally:
+        pulse.stop()

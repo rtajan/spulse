@@ -35,6 +35,7 @@ OPTIONS = [
     ("server.stats", {"type": "boolean", "default": True, "description": "Turn the statistics of the tasks on when the monitor starts, so that durations are measured without a line in the script."}),
     ("launch.browser", {"type": ["boolean", "null"], "default": None, "description": "Open the page when SPUlse starts; null: only when the script runs in a terminal of this machine."}),
     ("launch.paused", {"type": ["boolean", "null"], "default": None, "description": "Start the sequence paused, so that no frame runs before a page is open; null: paused when the page opens by itself, running otherwise (a test, a service, SSH)."}),
+    ("launch.exitWhenStopped", {"type": "number", "minimum": 0, "default": 0, "description": "Seconds after which a script that was stopped from the page and has no page open ends by itself, freeing its port; 0: it stays until Ctrl-C or until the square is pressed again on the page."}),
     ("launch.probes", {"type": "string", "enum": ["off", "all"], "default": "off", "description": "all: an idle probe on every output socket, observable with a click in the graph (about 0.2 us per probe and per frame)."}),
     ("launch.threads", {"type": "integer", "minimum": 1, "default": 1, "description": "Threads of the sequence SPUlse builds. The step by step needs one."}),
     ("page.theme", {"type": "string", "enum": ["auto", "light", "dark"], "default": "auto", "description": "Colors of the pages: follow the system, or force light or dark."}),

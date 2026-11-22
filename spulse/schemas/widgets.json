@@ -912,7 +912,7 @@
         "confirmStop": {
           "type": "boolean",
           "default": false,
-          "description": "Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop)."
+          "description": "Ask for confirmation before stopping, and before quitting (the square, pressed again on a stopped sequence, ends the program). A stopped sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop."
         },
         "floating": {
           "type": "boolean",

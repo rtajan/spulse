@@ -42,6 +42,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | --- | --- | --- | --- |
 | `launch.browser` | boolean or null | `null` | Open the page when SPUlse starts; null: only when the script runs in a terminal of this machine. |
 | `launch.paused` | boolean or null | `null` | Start the sequence paused, so that no frame runs before a page is open; null: paused when the page opens by itself, running otherwise (a test, a service, SSH). |
+| `launch.exitWhenStopped` | number | `0` | Seconds after which a script that was stopped from the page and has no page open ends by itself, freeing its port; 0: it stays until Ctrl-C or until the square is pressed again on the page. |
 | `launch.probes` | `off` / `all` | `"off"` | all: an idle probe on every output socket, observable with a click in the graph (about 0.2 us per probe and per frame). |
 | `launch.threads` | integer | `1` | Threads of the sequence SPUlse builds. The step by step needs one. |
 
@@ -245,7 +246,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `sequence-control.confirmStop` | boolean | `false` | Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop). |
+| `sequence-control.confirmStop` | boolean | `false` | Ask for confirmation before stopping, and before quitting (the square, pressed again on a stopped sequence, ends the program). A stopped sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop. |
 | `sequence-control.floating` | boolean | `false` | Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others. |
 
 ## Widget `sequence-summary`

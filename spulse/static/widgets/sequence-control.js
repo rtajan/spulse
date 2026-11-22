@@ -3,6 +3,7 @@ import { SHORTCUTS, shortcutFor } from "../sdk/usage-logic.js";
 
 const STOPPED = 0, RUNNING = 1, PAUSED = 2;
 const LABELS = { [STOPPED]: "Stopped", [RUNNING]: "Running", [PAUSED]: "Paused" };
+const QUIT_TITLE = "Quit SPUlse: ends the program and frees its port";
 
 // Flat icons in the manner of the VS Code debug toolbar (continue, pause, step over, step out, restart, stop).
 const svg = body => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -12,6 +13,7 @@ const ICONS = {
   pause: svg('<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'),
   stop: svg('<path d="M5.5 5.5h13v13h-13z"/>'),
   reset: svg(`<path ${STROKE} d="M19 12a7 7 0 1 1-2.1-5"/><path d="M20.5 3v6.5H14z"/>`),
+  quit: svg(`<path ${STROKE} d="M12 3.5v8"/><path ${STROKE} d="M7.2 6.6a7.5 7.5 0 1 0 9.6 0"/>`),   // the power symbol: the second press of the square
   confirm: svg('<path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/>') + "<span>Confirm</span>",
 };
 
@@ -90,7 +92,7 @@ export class SequenceControl extends Widget {
       count: { accepts: ["control"], default: "control:debug_count", required: false, label: "Frames per run" },
     },
     props: { type: "object", properties: {
-      confirmStop: { type: "boolean", default: false, description: "Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop)." },
+      confirmStop: { type: "boolean", default: false, description: "Ask for confirmation before stopping, and before quitting (the square, pressed again on a stopped sequence, ends the program). A stopped sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop." },
       floating: { type: "boolean", default: false, description: "Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others." } } },
     size: { w: 5, h: 2, minW: 3, minH: 1 },
   };
@@ -305,6 +307,7 @@ export class SequenceControl extends Widget {
     catch (e) { this.showError(e.message); }
   }
 
+  /** The square: stops the sequence; pressed again once it is stopped, it quits the program (the process ends, its port is freed). */
   _stop() {
     if (this.props.confirmStop && !this._confirming) {
       this._confirming = true;
@@ -313,7 +316,19 @@ export class SequenceControl extends Widget {
       return;
     }
     this._endConfirm();
-    this._set("state", STOPPED);
+    if (this.state === STOPPED) this._quit();
+    else this._set("state", STOPPED);
+  }
+
+  async _quit() {
+    try {
+      const r = await fetch(this.conn.server + "/api/quit", { method: "POST" });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+      this.ended = true;
+      this.clearErrors();
+      this.requestRender();
+      setTimeout(() => { try { window.close(); } catch { /* a tab the user opened stays: the pill says "Ended" */ } }, 300);
+    } catch (e) { this.showError(e.message); }
   }
 
   _endConfirm() {
@@ -346,18 +361,22 @@ export class SequenceControl extends Widget {
 
   render() {
     const s = this.state;
-    this.pill.className = "state " + (LABELS[s] || "").toLowerCase();
-    this.pill.lastChild.textContent = LABELS[s] || "–";
+    const ended = !!this.ended;
+    this.pill.className = "state " + (ended ? "stopped" : (LABELS[s] || "").toLowerCase());
+    this.pill.lastChild.textContent = ended ? "Ended" : LABELS[s] || "–";
     const again = s === STOPPED && !!this.meta("state").restartable;   // a stopped sequence that can be started again
     const off = (s === STOPPED && !again) || s === undefined;
     this._face(this.toggle, s === PAUSED || again ? "play" : "pause", again ? "Start again" : s === PAUSED ? "Resume" : "Pause", "Space");
-    this._face(this.stopBtn, this._confirming ? "confirm" : "stop", this._confirming ? (this.meta("state").restartable ? "Confirm stop" : "Confirm stop (final)") : "Stop");
+    const quitting = s === STOPPED;   // the square of a stopped sequence is the power button
+    this._face(this.stopBtn, this._confirming ? "confirm" : quitting ? "quit" : "stop",
+      this._confirming ? (quitting ? "Confirm quit" : this.meta("state").restartable ? "Confirm stop" : "Confirm stop (final)") : quitting ? QUIT_TITLE : "Stop");
     this.stopBtn.classList.toggle("confirm", !!this._confirming);
     this._face(this.resetBtn, "reset", "Reset statistics");
-    this.toggle.disabled = off;
-    this.stopBtn.disabled = this.resetBtn.disabled = s === STOPPED || s === undefined;
+    this.toggle.disabled = off || ended;
+    this.stopBtn.disabled = ended || s === undefined;
+    this.resetBtn.disabled = ended || s === STOPPED || s === undefined;
     if (this.stepTask) this._renderDebug(s);
-    if (off) this._confirming = false;
+    if (s === undefined || ended) this._confirming = false;
   }
 }
 registerWidget(SequenceControl);

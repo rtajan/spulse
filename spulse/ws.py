@@ -131,6 +131,10 @@ class WebSocketHub:
             self._clients.pop(ws, None)
             self._demand(client.subs)
 
+    def n_clients(self):
+        """Pages connected right now."""
+        return len(self._clients)
+
     def _demand(self, ids):
         """Tell the registry how many clients watch each of ``ids`` (producers may sleep at zero)."""
         for i in ids:

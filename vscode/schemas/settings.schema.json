@@ -90,6 +90,13 @@
       "description": "Start the sequence paused, so that no frame runs before a page is open; null: paused when the page opens by itself, running otherwise (a test, a service, SSH).",
       "scope": "launch"
     },
+    "launch.exitWhenStopped": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "Seconds after which a script that was stopped from the page and has no page open ends by itself, freeing its port; 0: it stays until Ctrl-C or until the square is pressed again on the page.",
+      "scope": "launch"
+    },
     "launch.probes": {
       "type": "string",
       "enum": [
@@ -725,7 +732,7 @@
     "sequence-control.confirmStop": {
       "type": "boolean",
       "default": false,
-      "description": "Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop).",
+      "description": "Ask for confirmation before stopping, and before quitting (the square, pressed again on a stopped sequence, ends the program). A stopped sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop.",
       "scope": "widget sequence-control"
     },
     "sequence-control.floating": {

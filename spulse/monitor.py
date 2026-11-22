@@ -159,6 +159,7 @@ class SequenceMonitor:
         self._tap_pump = None
         self._http_demand = {}  # source id -> time of the last HTTP poll
         self._ws_demand = {}    # source id -> number of WebSocket subscribers
+        self._last_request = -1e9   # time of the last request to the API: a page that polls, or an editor
         self.sources.on_demand(self._on_demand)
         self._declare_fifo_scalars()
         self._declare_structures()
@@ -364,6 +365,13 @@ class SequenceMonitor:
         """State of the taps: name, whether they copy, frames seen and copied, frames published."""
         return [{"name": t.name, "enabled": t.enabled, "calls": t.calls, "captured": t.captured, "published": t.seq,
                  **t.describe()} for t in self._taps.values()]
+
+    def has_pages(self, within=5.0):
+        """A page (or an editor) is watching: a WebSocket is open, or the API was asked in the last ``within`` seconds."""
+        hub = self._hub
+        if hub is not None and hub.n_clients() > 0:
+            return True
+        return time.monotonic() - self._last_request < within
 
     def _on_demand(self, source_id, n):
         self._ws_demand[source_id] = n
@@ -929,6 +937,7 @@ def _make_handler(monitor):
             return super().translate_path("/" + page if page else path)
 
         def do_GET(self):
+            monitor._last_request = time.monotonic()
             path = urlparse(self.path).path
             if path == "/api/graph":
                 return self._json(monitor._graph_value())
@@ -986,6 +995,16 @@ def _make_handler(monitor):
 
         def _local(self):
             return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+        def _quit(self):
+            """The second press of the square: end the program. It kills the process of the script, so only this machine may ask."""
+            if not self._local():
+                return self._json({"error": "only a page on the same machine can end the program"}, 403)
+            if monitor.run_control is None:
+                return self._json({"error": "no run control: nothing to end"}, 409)
+            monitor.run_control.request_quit()
+            monitor.log("quit requested from a page")
+            return self._json({"ok": True})
 
         def _save_layout(self):
             if not self._local():
@@ -1049,6 +1068,7 @@ def _make_handler(monitor):
                 return self._json({"error": str(e)}, 409 if "loop" in str(e) or "stopped" in str(e) or "debug mode" in str(e) else 400)
 
         def do_POST(self):
+            monitor._last_request = time.monotonic()
             if urlparse(self.path).path == "/api/eval":
                 return self._eval()
             if urlparse(self.path).path == "/api/layout":
@@ -1057,6 +1077,8 @@ def _make_handler(monitor):
                 return self._set_breakpoints()
             if urlparse(self.path).path == "/api/settings":
                 return self._save_settings()
+            if urlparse(self.path).path == "/api/quit":
+                return self._quit()
             if urlparse(self.path).path != "/api/controls":
                 return self._json({"error": "not found"}, 404)
             try:
