@@ -19,6 +19,7 @@
       { "command": "spulse.stop", "title": "Stop the debug session", "category": "SPUlse" },
       { "command": "spulse.openPanel", "title": "Open the debugger page", "category": "SPUlse" },
       { "command": "spulse.openProfiler", "title": "Open the profiler page", "category": "SPUlse" },
+      { "command": "spulse.openTaskCode", "title": "Open the code of this task", "category": "SPUlse" },
       { "command": "spulse.breakBefore", "title": "Toggle a breakpoint before this task", "category": "SPUlse", "icon": "$(debug-breakpoint)" },
       { "command": "spulse.breakAfter", "title": "Toggle a breakpoint after this task", "category": "SPUlse" },
       { "command": "spulse.removeBreakpoint", "title": "Remove the breakpoint", "category": "SPUlse", "icon": "$(trash)" },
@@ -31,18 +32,23 @@
     },
     "menus": {
       "view/item/context": [
+        { "command": "spulse.openTaskCode", "when": "view == spulse.tasks && viewItem == task", "group": "0_code" },
         { "command": "spulse.breakBefore", "when": "view == spulse.tasks && viewItem == task", "group": "inline" },
         { "command": "spulse.breakAfter", "when": "view == spulse.tasks && viewItem == task", "group": "1_breakpoints" },
         { "command": "spulse.removeBreakpoint", "when": "view == spulse.tasks && viewItem == breakpoint", "group": "inline" },
         { "command": "spulse.toggleBreakpoint", "when": "view == spulse.tasks && viewItem == breakpoint", "group": "1_breakpoints" }
       ],
       "commandPalette": [
+        { "command": "spulse.openTaskCode", "when": "false" },
         { "command": "spulse.breakBefore", "when": "false" },
         { "command": "spulse.breakAfter", "when": "false" },
         { "command": "spulse.removeBreakpoint", "when": "false" },
         { "command": "spulse.toggleBreakpoint", "when": "false" }
       ]
     },
+    "keybindings": [
+      { "command": "spulse.openTaskCode", "key": "f12", "when": "focusedView == spulse.tasks" }
+    ],
     "viewsWelcome": [
       { "view": "spulse.tasks", "contents": "No SPUlse session.\nStart one with [Debug the current script](command:spulse.debug)." }
     ],

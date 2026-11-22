@@ -1,7 +1,7 @@
 // Pure logic of the SPUlse view of the editor (vscode/lib/tree.js): no editor.
 // Run: node tests/js/tree_test.js   (see tests/test_js.py)
 "use strict";
-const { buildTree, formatDuration, formatShare, taskLabel, breakpointName, resolveBreakpointName, matchingBreakpoints, nextBreakpoints, planBreakpointSync, sessionBreakpoints } = require("../../vscode/lib/tree.js");
+const { buildTree, formatDuration, formatShare, taskLabel, breakpointName, resolveBreakpointName, matchingBreakpoints, nextBreakpoints, planBreakpointSync, sessionBreakpoints, taskSourceTarget } = require("../../vscode/lib/tree.js");
 
 let failures = 0;
 function check(name, cond, extra) {
@@ -141,6 +141,18 @@ check("empty group is not expanded", early[1].children.length === 0 && early[1].
 check("probes without taps answer", early[2].children.every((n) => n.icon === "eye-closed"));
 check("no graph: nothing", buildTree({ graph: null }).length === 0);
 check("breakpoint on an unknown task", buildTree({ graph, breakpoints: [{ id: 9, task: 42, when: "after", enabled: true, hits: 0 }] })[1].children[0].label === "#42");
+
+// the code of a task
+const isFile = (p) => p === "/w/a.py" || p === "/w/src/gen.py";
+const join = (a, b) => a + "/" + b;
+const py = { kind: "python", file: "/w/a.py", line: 12, name: "generate" };
+check("source: absolute file", JSON.stringify(taskSourceTarget(py, ["/w"], isFile, join)) === '{"file":"/w/a.py","line":12,"name":"generate"}', taskSourceTarget(py, ["/w"], isFile, join));
+check("source: relative to a folder", taskSourceTarget({ ...py, file: "src/gen.py" }, ["/x", "/w"], isFile, join).file === "/w/src/gen.py");
+check("source: windows path is absolute", taskSourceTarget({ ...py, file: "C:\\w\\a.py" }, ["/w"], () => true, join).file === "C:\\w\\a.py");
+check("source: a file that is not there", /cannot be opened/.test(taskSourceTarget({ ...py, file: "<stdin>" }, ["/w"], isFile, join).error));
+check("source: native task says why", taskSourceTarget({ error: "Sink_NO.send: native code" }, ["/w"], isFile, join).error === "Sink_NO.send: native code");
+check("source: no answer", taskSourceTarget(null, [], isFile, join).error === "no answer from SPUlse");
+check("source: a line is at least 1", taskSourceTarget({ ...py, line: 0 }, ["/w"], isFile, join).line === 1);
 
 console.log(failures ? failures + " FAILED" : "all passed");
 process.exit(failures ? 1 : 0);

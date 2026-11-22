@@ -232,4 +232,18 @@ function planBreakpointSync(graph, server, editor) {
   return { remove, add };
 }
 
-module.exports = { sessionBreakpoints, planBreakpointSync, buildTree, formatDuration, formatShare, taskLabel, breakpointName, resolveBreakpointName, matchingBreakpoints, nextBreakpoints };
+// --- the code of a task ---------------------------------------------------------------------------------------
+// /api/task_source answers {kind: "python", file, line, name}, or {error} (404) for a native task. The file may be relative to the folder the
+// script was started from (the first folder of the workspace is the best guess); `exists` tells whether a path is a file.
+
+function taskSourceTarget(answer, folders, exists, join) {
+  if (!answer || answer.error || answer.kind !== "python") return { error: (answer && answer.error) || "no answer from SPUlse" };
+  const file = String(answer.file || "");
+  const absolute = /^([A-Za-z]:[\\/]|\/)/.test(file);
+  const candidates = absolute ? [file] : (folders || []).map((f) => join(f, file));
+  const found = candidates.find((c) => exists(c));
+  if (!found) return { error: `${answer.name || "the task"}: the file ${file || "?"} cannot be opened (not a file of the workspace)` };
+  return { file: found, line: Math.max(1, Number(answer.line) || 1), name: answer.name };
+}
+
+module.exports = { taskSourceTarget, sessionBreakpoints, planBreakpointSync, buildTree, formatDuration, formatShare, taskLabel, breakpointName, resolveBreakpointName, matchingBreakpoints, nextBreakpoints };

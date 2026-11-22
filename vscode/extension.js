@@ -6,7 +6,7 @@ const path = require("path");
 const { SpulseAdapter } = require("./lib/adapter");
 const { makeApi, makeStart, readSession, killAll } = require("./lib/host");
 const { pickInterpreter, pagePath, panelHtml, statusFor } = require("./lib/decide");
-const { buildTree, breakpointName, matchingBreakpoints, nextBreakpoints, planBreakpointSync, sessionBreakpoints } = require("./lib/tree");
+const { buildTree, breakpointName, matchingBreakpoints, nextBreakpoints, planBreakpointSync, sessionBreakpoints, taskSourceTarget } = require("./lib/tree");
 
 let statusItem, panel, panelUrl = null, pollTimer = null, discovered = null;
 const live = { url: null };   // the session this editor follows: a debug session of ours, else a session file of the workspace
@@ -118,6 +118,10 @@ async function openPanel(hash) {
       vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar");
     }
     panel.onDidDispose(() => { panel = null; panelUrl = null; });
+    // the page asks for the code of a task (see panelHtml): the same command as the view
+    panel.webview.onDidReceiveMessage((m) => {
+      if (m && m.type === "openTaskCode" && Number.isInteger(m.task)) openTaskCode({ kind: "task", taskId: m.task });
+    });
   }
   panelUrl = target;
   panel.webview.html = panelHtml(target);
@@ -257,6 +261,32 @@ async function editorBreakpoints(graph, action) {
   }
 }
 
+// --- the code of a task ----------------------------------------------------------------------------------------
+// The monitor knows the Python function of a task (spulse/codelets.py); a native task (C++) has none and the message says so.
+
+async function openTaskCode(node) {
+  if (!node && spulseView) node = spulseView.selection[0];   // the keyboard shortcut gives no node: the selected row
+  const url = currentUrl();
+  if (!node || node.kind !== "task" || !url) {
+    vscode.window.showInformationMessage("SPUlse: select a task of a running session.");
+    return;
+  }
+  try {
+    const answer = await makeApi(url).get(`/api/task_source?id=${node.taskId}`);
+    const folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+    const target = taskSourceTarget(answer, folders, (p) => fs.existsSync(p) && fs.statSync(p).isFile(), path.join);
+    if (target.error) {
+      vscode.window.showInformationMessage(`SPUlse: ${target.error}`);
+      return;
+    }
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(target.file));
+    const at = new vscode.Position(target.line - 1, 0);
+    await vscode.window.showTextDocument(doc, { selection: new vscode.Range(at, at), preview: false });
+  } catch (e) {
+    vscode.window.showErrorMessage(`SPUlse: ${e.message}`);
+  }
+}
+
 async function refresh() {
   discovered = discover();
   const url = currentUrl();
@@ -307,6 +337,7 @@ function activate(context) {
     vscode.commands.registerCommand("spulse.stop", () => vscode.debug.stopDebugging()),
     vscode.commands.registerCommand("spulse.openPanel", () => openPanel("")),
     vscode.commands.registerCommand("spulse.openProfiler", () => openPanel("profiler")),
+    vscode.commands.registerCommand("spulse.openTaskCode", openTaskCode),
     vscode.commands.registerCommand("spulse.breakBefore", (node) => node && breakpointAction({ type: "toggle", task: node.taskId, when: "before" })),
     vscode.commands.registerCommand("spulse.breakAfter", (node) => node && breakpointAction({ type: "toggle", task: node.taskId, when: "after" })),
     vscode.commands.registerCommand("spulse.removeBreakpoint", (node) => node && breakpointAction({ type: "remove", id: node.breakpointId, node })),

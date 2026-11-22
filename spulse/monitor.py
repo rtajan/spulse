@@ -17,6 +17,7 @@ from . import session as _session
 from . import settings as _settings
 from .dot_parser import align_to_tasks, parse_sequence_dot
 from .annotations import annotate_tasks
+from .codelets import locate
 from .structures import find_structures
 from .layout import check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
 from .stepper import Stepper
@@ -51,6 +52,7 @@ class SequenceMonitor:
     - ``/api/layout``     the layout,
     - ``/api/eval``       POST ``{"expr": "max(abs(x))"}``: a line of Python run on the loop thread (debug console, local only),
     - ``/api/breakpoints`` the breakpoints of the debug mode (GET) and their replacement (POST),
+    - ``/api/task_source`` where the Python code of a task is (``?id=`` the task number, local only),
     - ``/api/source``     the latest value of a source (``?id=``),
     - ``/api/info``       protocol version and WebSocket port,
     - ``/api/sources``    the typed sources (see ``docs/guide/sources.md``),
@@ -936,11 +938,24 @@ def _make_handler(monitor):
                 path = path[len("/spulse"):]
             return super().translate_path("/" + page if page else path)
 
+        def _task_source(self, raw):
+            """Where the Python code of a task is (``{kind, file, line, name}``); 404 with the reason when there is none."""
+            if not self._local():   # a path of the machine, like the settings: only a page on the same machine reads it
+                return self._json({"error": "only a page on the same machine can read the source of a task"}, 403)
+            try:
+                task = monitor.tasks[int(raw)]
+            except (ValueError, IndexError):
+                return self._json({"error": f"unknown task: {raw}"}, 404)
+            found = locate(task)
+            return self._json(found, 200 if found["kind"] == "python" else 404)
+
         def do_GET(self):
             monitor._last_request = time.monotonic()
             path = urlparse(self.path).path
             if path == "/api/graph":
                 return self._json(monitor._graph_value())
+            if path == "/api/task_source":
+                return self._task_source(parse_qs(urlparse(self.path).query).get("id", [""])[0])
             if path == "/api/layout":
                 return self._json(monitor.layout)
             if path == "/api/settings":
