@@ -71,6 +71,13 @@ def test_check_types_enums_and_bounds():
     assert settings.check({"graph.direction": "TB", "graph.structures": False}) == []
 
 
+def test_page_refresh_is_a_period_in_ms_from_0_to_5_seconds():
+    assert settings.check({"page.refresh": 250}) == []
+    assert settings.check({"page.refresh": 0}) == []
+    assert settings.check({"page.refresh": -1}) and settings.check({"page.refresh": 5001}) and settings.check({"page.refresh": "fast"})
+    assert settings.effective()["values"]["page.refresh"] == 0       # by default every frame, as before
+
+
 def test_save_project_merges_validates_and_points_at_the_schema(files):
     user, project = files
     settings.save_project({"graph.structures": False})

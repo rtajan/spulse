@@ -25,7 +25,7 @@ export function fieldsFor(schema) {
     else kind = "json";
     out.push({ key, kind, label: def["x-label"] || key, bulk: def["x-bulk"] !== false, description: def.description || "", default: def.default,
       min: def.minimum, max: def.maximum, step: def.type === "integer" ? 1 : "any", options: def.enum || choices || null,
-      section: def["x-section"] || "", scale: def["x-scale"] || "linear", logMin: def["x-logMin"] });
+      section: def["x-section"] || "", scale: def["x-scale"] || "linear", logMin: def["x-logMin"], auto: def["x-auto"] || "auto" });
   }
   return out;
 }

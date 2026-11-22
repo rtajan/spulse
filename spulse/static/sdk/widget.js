@@ -11,7 +11,7 @@
  *   }
  *   registerWidget(MyWidget);
  */
-import { checkManifest } from "./logic.js";
+import { checkManifest, effectiveRefresh } from "./logic.js";
 
 const CSS = `
 spulse-dashboard{display:grid;position:relative;box-sizing:border-box;padding:8px}
@@ -138,7 +138,7 @@ export class Widget extends HTMLElement {
       this._unsubs.push(this.conn.subscribe(id, value => {
         this.values[role] = value;
         this._guard(() => this.onData(value, role, id));
-      }, { period: (this.props.refresh || 0) / 1000 }));  // `refresh` (ms): a widget that has it asks for fewer values
+      }, { period: this.refreshMs / 1000 }));  // `refresh` (ms): a widget that has it asks for fewer values
     }
     this.requestRender();
   }
@@ -155,12 +155,18 @@ export class Widget extends HTMLElement {
     this.appendChild(b);
   }
 
+  /** The refresh period in ms: the widget's own `refresh` (0: every frame), else `page.refresh` of the settings, else 0. */
+  get refreshMs() {
+    const values = (this.conn && this.conn.settings && this.conn.settings.values) || {};
+    return effectiveRefresh(this.props.refresh, values["page.refresh"]);
+  }
+
   /**
-   * Run `fn(frame)` now, or when `props.refresh` milliseconds have passed since the last run: of the frames received in
+   * Run `fn(frame)` now, or when `refreshMs` milliseconds have passed since the last run: of the frames received in
    * between, only the latest is used. With no `refresh` every frame runs at once.
    */
   throttled(frame, fn) {
-    const ms = this.props.refresh || 0, now = performance.now();
+    const ms = this.refreshMs, now = performance.now();
     if (!ms || now - (this._lastRun ?? -Infinity) >= ms) {
       clearTimeout(this._timer); this._timer = null; this._pending = null;
       this._lastRun = now;

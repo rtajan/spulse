@@ -123,6 +123,16 @@ export function applyProps(schema, props) {
   return { props: out, errors };
 }
 
+/**
+ * The refresh period of a widget, in ms: its own `refresh` when it has one (0 included: every frame), else the page's
+ * (`page.refresh` of the settings), else 0. A value that is not a number (null, undefined, a string) counts as not given.
+ */
+export function effectiveRefresh(own, page) {
+  const ok = v => typeof v === "number" && Number.isFinite(v) && v >= 0;
+  if (ok(own)) return own;
+  return ok(page) ? page : 0;
+}
+
 /** Placement of a widget on the grid, as CSS values. */
 export function gridPlacement(w) {
   return { gridColumn: `${w.x + 1} / span ${w.w}`, gridRow: `${w.y + 1} / span ${w.h}` };

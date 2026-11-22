@@ -38,6 +38,7 @@ OPTIONS = [
     ("launch.exitWhenStopped", {"type": "number", "minimum": 0, "default": 0, "description": "Seconds after which a script that was stopped from the page and has no page open ends by itself, freeing its port; 0: it stays until Ctrl-C or until the square is pressed again on the page."}),
     ("launch.probes", {"type": "string", "enum": ["off", "all"], "default": "off", "description": "all: an idle probe on every output socket, observable with a click in the graph (about 0.2 us per probe and per frame)."}),
     ("launch.threads", {"type": "integer", "minimum": 1, "default": 1, "description": "Threads of the sequence SPUlse builds. The step by step needs one."}),
+    ("page.refresh", {"type": "integer", "minimum": 0, "maximum": 5000, "default": 0, "description": "Refresh period in ms of the signal widgets that do not set their own `refresh`: at most one redraw per period, and the page asks the server not to send more often. 0: on every received frame."}),
     ("page.theme", {"type": "string", "enum": ["auto", "light", "dark"], "default": "auto", "description": "Colors of the pages: follow the system, or force light or dark."}),
 ]
 ALIASES = {"server.wsPort": "ws_port"}   # the keyword of SequenceMonitor when it is not the key without its prefix

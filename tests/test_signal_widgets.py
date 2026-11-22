@@ -524,3 +524,39 @@ def test_plots_zoom_and_pan_with_the_keyboard(signals_url):
     assert abs((zoom[0][1] - zoom[0][0]) - 0.64 * 1_000_000) < 1000      # two key presses in a row make 0.8 x 0.8: none is lost
     assert pan[0][0] > zoom[0][0]                                        # right arrow: the view moves right
     assert reset == [None, None]
+
+
+REFRESH_OF_EACH = """
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  return Object.fromEntries([...document.querySelectorAll('spulse-periodogram')].map(w => [w.widgetId, w.refreshMs]));
+})()
+"""
+
+
+def test_refresh_follows_the_page_unless_the_widget_says_otherwise(tmp_path, monkeypatch):
+    """page.refresh is the refresh period of every widget that does not set its own; an explicit 0 still means every frame."""
+    settings = tmp_path / "settings.json"
+    settings.write_text(json.dumps({"page.refresh": 500}))
+    monkeypatch.setenv("SPULSE_PROJECT_SETTINGS", str(settings))
+    port = random.randint(20000, 40000)
+    proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "signals.py"), "--port", str(port), "--layout",
+                             str(ROOT / "tests" / "layouts" / "refresh_page.json")], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    url = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(60):
+            try:
+                urllib.request.urlopen(url + "/api/info", timeout=1)
+                break
+            except OSError:
+                assert proc.poll() is None, proc.stderr.read().decode()
+                time.sleep(0.3)
+        assert json.loads(urllib.request.urlopen(url + "/api/settings", timeout=2).read())["values"]["page.refresh"] == 500
+        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "browser_check.py"), url + "/dashboard", "--wait", "3", "--eval", REFRESH_OF_EACH],
+                           capture_output=True, text=True, timeout=60)
+        line = next((l for l in r.stdout.splitlines() if l.startswith("eval:")), None)
+        assert line, r.stdout[-400:] + r.stderr[-400:]
+        assert json.loads(line[len("eval:"):]) == {"follows": 500, "every": 0, "own": 200}
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)

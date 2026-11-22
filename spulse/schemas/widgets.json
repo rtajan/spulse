@@ -214,10 +214,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "default": 0,
           "x-scale": "log",
           "x-logMin": 20,
-          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
         }
       }
     },
@@ -350,10 +350,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "default": 0,
           "x-scale": "log",
           "x-logMin": 20,
-          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
         }
       }
     },
@@ -606,10 +606,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "default": 0,
           "x-scale": "log",
           "x-logMin": 20,
-          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
         }
       }
     },
@@ -651,10 +651,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "default": 0,
           "x-scale": "log",
           "x-logMin": 20,
-          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
         }
       }
     },
@@ -805,10 +805,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "default": 0,
           "x-scale": "log",
           "x-logMin": 20,
-          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
         },
         "peaks": {
           "type": "integer",
@@ -1044,10 +1044,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "default": 0,
           "x-scale": "log",
           "x-logMin": 20,
-          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
         }
       }
     },
@@ -1157,10 +1157,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "default": 0,
           "x-scale": "log",
           "x-logMin": 20,
-          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
         }
       }
     },
@@ -1261,10 +1261,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "default": 0,
           "x-scale": "log",
           "x-logMin": 20,
-          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
         }
       }
     },
@@ -1619,10 +1619,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "default": 0,
           "x-scale": "log",
           "x-logMin": 20,
-          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often."
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
         },
         "history": {
           "type": "integer",
