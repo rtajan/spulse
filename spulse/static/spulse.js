@@ -1147,7 +1147,7 @@
       help.textContent = "Each box is a task (module · task · #id), arrows follow the data; dashed: control signal. " +
         (c ? "Stacked box ×N: N identical parallel branches (double-click to expand/collapse); thick line: bundled links. " : "") +
         "Color: share of compute time. Hover a link for its type and size. Scroll to zoom, drag to pan.";
-      if (graph) { selected = null; draw(); fit(); }
+      if (graph) { selected = null; /* debug: begin */if (opts.onSelect) opts.onSelect(null);/* debug: end */ draw(); fit(); }
     }
     btnFit.addEventListener("click", fit);
     btnSock.addEventListener("click", () => { root.classList.toggle("sockets"); if (graph) { draw(); fit(); } });   // the links need more room
@@ -1206,6 +1206,7 @@
       selected = key;
       if (key != null) nodes[key].g.classList.add("sel");
       highlight(key);
+      /* debug: begin */if (opts.onSelect) opts.onSelect(key != null ? nodes[key].data.members : null);/* debug: end */
     }
 
     // Stats of a drawn node; a collapsed group is reduced as chosen by the Σ / x̄ switch.
@@ -1596,6 +1597,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           if (!compact || n.gid == null) return;
           if (expanded.has(n.gid)) expanded.delete(n.gid); else expanded.add(n.gid);
           tip.style.display = "none"; selected = null;
+          /* debug: begin */if (opts.onSelect) opts.onSelect(null);/* debug: end */
           draw();
         });
         nodes[n.key] = { g: ng, dur, heatBar, barW, data: n };

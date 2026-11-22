@@ -34,7 +34,7 @@ Open a script that builds its StreamPU modules (it may have no line about SPUlse
 | `probes` | a probe on every socket, so any socket can be inspected (default `true`) |
 | `stopOnEntry` | stop before the first task (default `true` on launch: the sequence starts paused and does not run until you press continue; `false`: run until a breakpoint) |
 
-The page opens in a tab of the active editor group (no split; `spulse.splitEditor` to put it beside the code) and the two side bars are closed (`spulse.collapseSideBars`). Setting `spulse.openPanelOnLaunch` turns the automatic opening off. The tab closes when the session ends (stop button or end of the script); `spulse.closePanelOnStop` set to `false` keeps it open. The script starts **paused** (`SPULSE_PAUSED=1`, no frame is lost), the editor sets the breakpoints, then lets it run. `request: "attach"` joins a session that is already running (the one in `.spulse/session.json`, or `url`).
+The page opens in a tab of the active editor group (no split; `spulse.splitEditor` to put it beside the code) and the two side bars are closed (`spulse.collapseSideBars`). Setting `spulse.openPanelOnLaunch` turns the automatic opening off. The tab closes when the session ends (stop button or end of the script); `spulse.closePanelOnStop` set to `false` keeps it open. The function breakpoints stay in the Breakpoints view after the session, as in any VS Code debugger, and apply again at the next session of the same script. `spulse.clearBreakpointsOnStop` set to `true` removes the ones that name a task of the sequence when the session ends (another debugger's breakpoints are never touched). The script starts **paused** (`SPULSE_PAUSED=1`, no frame is lost), the editor sets the breakpoints, then lets it run. `request: "attach"` joins a session that is already running (the one in `.spulse/session.json`, or `url`).
 
 | Editor | SPUlse |
 | --- | --- |
@@ -42,11 +42,29 @@ The page opens in a tab of the active editor group (no split; `spulse.splitEdito
 | Step Over | one task (the same step as the page) |
 | Step Into | the rest of the frame |
 | Step Out | N frames (*Frames per run* of the page) |
-| Breakpoints view, *+ Function breakpoint* | `Module.task` stops after the task, `before Module.task` before it; the *expression* of the breakpoint is a [condition](debug.md#breakpoints) such as `max(abs(x)) > 0.8` |
+| Breakpoints view, *+ Function breakpoint* | `Module.task` stops after the task, `before Module.task` before it, `#5` or `before #5` for a task by its number (the number is in the SPUlse view and in `spulse ctl graph`); the *expression* of the breakpoint is a [condition](debug.md#breakpoints) such as `max(abs(x)) > 0.8` |
 | Call stack | the task that ran last and the next one |
 | Variables | the sockets of the inspected task: type, size, first values, min and max; expand a socket for its values |
 
 Tasks have no line of source, so there is no gutter breakpoint: a function breakpoint names the task.
+
+## The SPUlse view
+
+While a session runs, the **SPUlse** view of *Run and Debug* (under Variables and Breakpoints) lists what the page shows, read-only and refreshed every second:
+
+| Group | Content |
+| --- | --- |
+| *Tasks* | every task as `Module.task`, heaviest first: `#id`, share of the time and mean duration per call. The tooltip gives the calls per second. While the sequence is paused nothing ran in the last second, so the share is the one of the whole run |
+| *Breakpoints* | each breakpoint with its condition and how many times it stopped; a disabled one is greyed, one whose condition failed shows the error |
+| *Probes* | the [taps](taps.md): the task and socket they observe, *live* while a page reads them |
+
+Tasks that a probe inserts to observe a socket are not listed, as in the graph. The view reads the monitor only while it is visible.
+
+**Breakpoints from the view.** On a task, the dot at the right of the row toggles a breakpoint *before* it, and the right-click menu *Toggle a breakpoint after this task* does the same *after* it; a task that has breakpoints shows `● before` or `● after` (`○` when disabled). On a breakpoint, the bin removes it and the right-click menu enables or disables it. During a debug session of the editor these are the editor's own function breakpoints, so they also appear in the Breakpoints view, where you can give them a condition (and a condition you gave is kept when you disable one here). Without a session of the editor (a script run in a terminal) the view writes straight to the running script. A breakpoint changed elsewhere during a session (the bar of the page, `spulse ctl`) is copied to the editor's Breakpoints view within a couple of seconds, so the next edit there does not undo it; the editor does not give a disabled function breakpoint to the debugger, so one disabled in the editor, or on the page, is dropped from the list of the running script. When two tasks share a name (two `Sink_NO.send`), their breakpoints are named by number, `#5` or `before #5`, which you can type in the Breakpoints view too.
+
+**Open the code of a task.** Right-click a task and choose *Open the code of this task*, or select it and press **F12**: the editor opens the Python function that runs the task, at its `def` line. SPUlse knows it because `import spulse` wraps `create_codelet` of StreamPU, so the script must import `spulse` **before** it creates its modules. A task of a native module (`Binaryop`, `Source`… in C++) has no Python function: a message says so. To step through the code of a task, run the script under a Python debugger (a `debugpy` launch of the same script), put a breakpoint on the line the command opens, and use the SPUlse breakpoints to reach the task. The monitor answers [`/api/task_source`](api-http.md) only to a page on the same machine.
+
+The same is available **on the graph of the SPUlse page**: click a task to select it, then press **F12**, or right-click it and choose *Open the code of the task (F12)* in its menu. In the editor the page asks the editor to open the file; in a browser on the same machine the page opens a `vscode://file/` link. F12 needs the page to have the focus (click it first).
 
 ## The Debug Console
 

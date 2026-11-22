@@ -42,6 +42,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | --- | --- | --- | --- |
 | `launch.browser` | boolean or null | `null` | Open the page when SPUlse starts; null: only when the script runs in a terminal of this machine. |
 | `launch.paused` | boolean or null | `null` | Start the sequence paused, so that no frame runs before a page is open; null: paused when the page opens by itself, running otherwise (a test, a service, SSH). |
+| `launch.exitWhenStopped` | number | `0` | Seconds after which a script that was stopped from the page and has no page open ends by itself, freeing its port; 0: it stays until Ctrl-C or until the square is pressed again on the page. |
 | `launch.probes` | `off` / `all` | `"off"` | all: an idle probe on every output socket, observable with a click in the graph (about 0.2 us per probe and per frame). |
 | `launch.threads` | integer | `1` | Threads of the sequence SPUlse builds. The step by step needs one. |
 
@@ -49,6 +50,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
+| `page.refresh` | integer | `0` | Refresh period in ms of the signal widgets that do not set their own `refresh`: at most one redraw per period, and the page asks the server not to send more often. 0: on every received frame. |
 | `page.theme` | `auto` / `light` / `dark` | `"auto"` | Colors of the pages: follow the system, or force light or dark. |
 
 ## Widget `alerts`
@@ -100,7 +102,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `constellation.trail` | integer | `3` | Previous frames kept, fainter and fainter. |
 | `constellation.pointSize` | number | `2` | Point size, in pixels. |
 | `constellation.ideal` | array | the widget's own | Ideal points [[i, q], …], drawn as circles. |
-| `constellation.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `constellation.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 
 ## Widget `debug-inspector`
 
@@ -122,7 +124,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `eye-diagram.offset` | integer | `0` | Samples skipped at the start of the frame: moves the eye so that it is centred. |
 | `eye-diagram.of` | `re` / `im` / `abs` | `"re"` | For a complex_vector: the real part, the imaginary part or the magnitude. |
 | `eye-diagram.trail` | integer | `4` | Previous frames kept, fainter. |
-| `eye-diagram.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `eye-diagram.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 
 ## Widget `field`
 
@@ -177,7 +179,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `histogram.max` | number | the widget's own | Upper bound. |
 | `histogram.of` | `abs` / `re` / `im` / `phase` | `"abs"` | For a complex_vector: the magnitude, the real part, the imaginary part or the phase (rad). |
 | `histogram.log` | boolean | `false` | Logarithmic scale for the counts. |
-| `histogram.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `histogram.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 
 ## Widget `iq-time`
 
@@ -189,7 +191,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `iq-time.ymin` | number | the widget's own | Lower bound of the vertical axis (with ymax; otherwise automatic). |
 | `iq-time.ymax` | number | the widget's own | Upper bound of the vertical axis. |
 | `iq-time.showQ` | boolean | `true` | Show Q (complex_vector). |
-| `iq-time.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `iq-time.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 
 ## Widget `kpi`
 
@@ -225,7 +227,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `periodogram.unit` | string | `"Hz"` | Frequency unit. |
 | `periodogram.ymin` | number | `-100` | Minimum power displayed, in dB. |
 | `periodogram.ymax` | number | `10` | Maximum power displayed, in dB. |
-| `periodogram.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `periodogram.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 | `periodogram.peaks` | integer | `0` | Mark the strongest lines (frequency and level) of the spectrum: how many (0: none). |
 | `periodogram.readout` | boolean | `true` | Frequency and level under the pointer, with a cross on the curve. |
 | `periodogram.avg` | integer | `200` | Time constant of the exponential average, in ms (0: no averaging). Independent of the refresh period: a slower refresh does not change the smoothing. |
@@ -245,7 +247,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `sequence-control.confirmStop` | boolean | `false` | Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop). |
+| `sequence-control.confirmStop` | boolean | `false` | Ask for confirmation before stopping, and before quitting (the square, pressed again on a stopped sequence, ends the program). A stopped sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop. |
 | `sequence-control.floating` | boolean | `false` | Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others. |
 
 ## Widget `sequence-summary`
@@ -273,7 +275,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `socket-diff.tol` | number | `0` | An element differs when \|a − b\| is above this (0: any difference). |
-| `socket-diff.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `socket-diff.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 
 ## Widget `socket-explorer`
 
@@ -290,7 +292,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `socket-explorer.showTaps` | boolean | `false` | Also list the sockets of the tap and probe tasks added by SPUlse. |
 | `socket-explorer.copyAs` | `python` / `numpy` / `matlab` / `tsv` | `"python"` | Format of the copy of a selection (the Copy button, Ctrl+C): Python list, NumPy array, MATLAB or tab-separated text (spreadsheet). |
 | `socket-explorer.plot` | `iq-time` / `periodogram` / `waterfall` / `constellation` / `histogram` | the widget's own | Plot under the table (the values, or the I/Q pairs if the socket is complex). |
-| `socket-explorer.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `socket-explorer.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 
 ## Widget `socket-list`
 
@@ -312,7 +314,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `socket-table.rows` | integer | `32` | Rows displayed. |
 | `socket-table.offset` | integer | `0` | First element displayed. |
 | `socket-table.digits` | integer | `5` | Significant digits. |
-| `socket-table.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `socket-table.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 
 ## Widget `source-view`
 
@@ -395,5 +397,5 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `waterfall.unit` | string | `"Hz"` | Frequency unit. |
 | `waterfall.ymin` | number | `-100` | Minimum power displayed, in dB. |
 | `waterfall.ymax` | number | `10` | Maximum power displayed, in dB. |
-| `waterfall.refresh` | integer | `0` | Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often. |
+| `waterfall.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 | `waterfall.history` | integer | `200` | Rows kept. |

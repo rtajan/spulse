@@ -90,6 +90,13 @@
       "description": "Start the sequence paused, so that no frame runs before a page is open; null: paused when the page opens by itself, running otherwise (a test, a service, SSH).",
       "scope": "launch"
     },
+    "launch.exitWhenStopped": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "Seconds after which a script that was stopped from the page and has no page open ends by itself, freeing its port; 0: it stays until Ctrl-C or until the square is pressed again on the page.",
+      "scope": "launch"
+    },
     "launch.probes": {
       "type": "string",
       "enum": [
@@ -106,6 +113,14 @@
       "default": 1,
       "description": "Threads of the sequence SPUlse builds. The step by step needs one.",
       "scope": "launch"
+    },
+    "page.refresh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "default": 0,
+      "description": "Refresh period in ms of the signal widgets that do not set their own `refresh`: at most one redraw per period, and the page asks the server not to send more often. 0: on every received frame.",
+      "scope": "page"
     },
     "page.theme": {
       "type": "string",
@@ -253,10 +268,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5000,
-      "default": 0,
       "x-scale": "log",
       "x-logMin": 20,
-      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
       "scope": "widget constellation"
     },
     "debug-inspector.viewer": {
@@ -330,10 +345,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5000,
-      "default": 0,
       "x-scale": "log",
       "x-logMin": 20,
-      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
       "scope": "widget eye-diagram"
     },
     "field.label": {
@@ -529,10 +544,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5000,
-      "default": 0,
       "x-scale": "log",
       "x-logMin": 20,
-      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
       "scope": "widget histogram"
     },
     "iq-time.samples": {
@@ -562,10 +577,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5000,
-      "default": 0,
       "x-scale": "log",
       "x-logMin": 20,
-      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
       "scope": "widget iq-time"
     },
     "kpi.label": {
@@ -682,10 +697,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5000,
-      "default": 0,
       "x-scale": "log",
       "x-logMin": 20,
-      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
       "scope": "widget periodogram"
     },
     "periodogram.peaks": {
@@ -725,7 +740,7 @@
     "sequence-control.confirmStop": {
       "type": "boolean",
       "default": false,
-      "description": "Ask for confirmation before stopping (the sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop).",
+      "description": "Ask for confirmation before stopping, and before quitting (the square, pressed again on a stopped sequence, ends the program). A stopped sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop.",
       "scope": "widget sequence-control"
     },
     "sequence-control.floating": {
@@ -791,10 +806,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5000,
-      "default": 0,
       "x-scale": "log",
       "x-logMin": 20,
-      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
       "scope": "widget socket-diff"
     },
     "socket-explorer.describe": {
@@ -869,10 +884,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5000,
-      "default": 0,
       "x-scale": "log",
       "x-logMin": 20,
-      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
       "scope": "widget socket-explorer"
     },
     "socket-list.showInputs": {
@@ -926,10 +941,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5000,
-      "default": 0,
       "x-scale": "log",
       "x-logMin": 20,
-      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
       "scope": "widget socket-table"
     },
     "source-view.maxChars": {
@@ -1190,10 +1205,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 5000,
-      "default": 0,
       "x-scale": "log",
       "x-logMin": 20,
-      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
       "scope": "widget waterfall"
     },
     "waterfall.history": {

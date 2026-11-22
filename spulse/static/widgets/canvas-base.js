@@ -191,8 +191,11 @@ export class CanvasWidget extends Widget {
 
 export const SIGNAL_SOURCES = ["vector", "complex_vector"];
 
-/** Refresh period of a signal widget, in ms; the settings panel shows it as a slider on a log scale (0: every frame). */
+/**
+ * Refresh period of a signal widget, in ms; the settings panel shows it as a slider on a log scale (0: every frame). No default on
+ * purpose: a widget that does not say follows `page.refresh`, and an explicit 0 means every frame whatever the page says.
+ */
 export const REFRESH_PROP = {
-  type: "integer", minimum: 0, maximum: 5000, default: 0, "x-scale": "log", "x-logMin": 20,
-  description: "Refresh period in ms: at most one redraw per period (0: on every received frame). The server does not send more often.",
+  type: "integer", minimum: 0, maximum: 5000, "x-scale": "log", "x-logMin": 20, "x-auto": "page",
+  description: "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
 };

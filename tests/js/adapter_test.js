@@ -81,6 +81,11 @@ async function main() {
   check("unknown refused", !r.body.breakpoints[3].verified && /no task/.test(r.body.breakpoints[3].message));
   check("breakpoints sent", JSON.stringify(server.breakpoints) === JSON.stringify([
     { task: 0, when: "after", condition: "" }, { task: 1, when: "before", condition: "max(abs(x)) > 0.8" }]), server.breakpoints);
+  r = await request("setFunctionBreakpoints", { breakpoints: [{ name: "#2" }, { name: "before #1", condition: "frame > 3" }, { name: "after #9" }] });
+  check("a task by its number", r.body.breakpoints[0].verified && r.body.breakpoints[1].verified, r.body);
+  check("an unknown number is refused", !r.body.breakpoints[2].verified && /no task/.test(r.body.breakpoints[2].message), r.body);
+  check("numbers sent", JSON.stringify(server.breakpoints) === JSON.stringify([
+    { task: 2, when: "after", condition: "" }, { task: 1, when: "before", condition: "frame > 3" }]), server.breakpoints);
   r = await request("setFunctionBreakpoints", { breakpoints: [{ name: "Source.generate", condition: "bad(" }] });
   check("bad condition unverified with the reason", !r.body.breakpoints[0].verified && /syntax/.test(r.body.breakpoints[0].message), r.body);
 

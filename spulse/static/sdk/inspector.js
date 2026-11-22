@@ -115,7 +115,7 @@ export function createInspector({ sources, onChange, onClose = () => {}, saveInf
         if (field.max !== undefined) input.max = field.max;
         input.step = field.step;
       }
-      input.placeholder = field.default !== undefined ? `default ${field.default}` : "auto";
+      input.placeholder = field.default !== undefined ? `default ${field.default}` : field.auto;
       input.value = value === undefined ? "" : value;
     }
     const err = h("div", { class: "err" });

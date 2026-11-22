@@ -126,7 +126,7 @@ class Agent:
             hit = None
         return {"state": {0: "stopped", 1: "running", 2: "paused"}.get(run, "unknown"), "frame": d.get("frame"),
                 "last": self._ref(d.get("last")), "next": self._ref(d.get("next")), "mid_frame": bool(d.get("mid_frame")),
-                "hit": hit, "error": d.get("error"), "breakpoints": self._breakpoint_rows(d.get("breakpoints", []))}
+                "hit": hit, "error": d.get("error"), "debugger": bool(d.get("debugger")), "breakpoints": self._breakpoint_rows(d.get("breakpoints", []))}
 
     def _key(self):
         d = self._debug_state()

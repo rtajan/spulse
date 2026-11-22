@@ -104,3 +104,28 @@ def test_close_makes_the_stop_final_again():
     assert out["result"] is False
     with pytest.raises(ValueError):
         run.set_state(RUNNING)
+
+
+def test_a_quit_request_ends_the_program_and_releases_a_loop_that_waits_to_restart():
+    told = []
+    run = RunControl(restart=lambda: None, sync=told.append)
+    run.set_state(STOPPED)
+    assert run.restartable and not run.quit_requested
+    t, out = in_thread(run.wait_restart)      # a stopped sequence waits to be started again
+    time.sleep(0.1)
+    assert t.is_alive()
+    run.request_quit()                        # the second press of the square
+    t.join(2)
+    assert out["result"] is False             # the loop ends instead of restarting
+    assert run.quit_requested and not run.restartable
+    with pytest.raises(ValueError):
+        run.set_state(RUNNING)                # no page can start it again
+
+
+def test_a_quit_request_stops_a_running_sequence_and_tells_the_pages_once():
+    told = []
+    run = RunControl(restart=lambda: None, sync=told.append)
+    run.request_quit()
+    run.request_quit()
+    assert run.state == STOPPED and run.gate() is False
+    assert told == [STOPPED]                  # the pages hear about the stop, the second request changes nothing

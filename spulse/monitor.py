@@ -17,6 +17,8 @@ from . import session as _session
 from . import settings as _settings
 from .dot_parser import align_to_tasks, parse_sequence_dot
 from .annotations import annotate_tasks
+from .debugger import mark, mark_current, stopped_in_debugger
+from .codelets import locate
 from .structures import find_structures
 from .layout import check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
 from .stepper import Stepper
@@ -51,6 +53,7 @@ class SequenceMonitor:
     - ``/api/layout``     the layout,
     - ``/api/eval``       POST ``{"expr": "max(abs(x))"}``: a line of Python run on the loop thread (debug console, local only),
     - ``/api/breakpoints`` the breakpoints of the debug mode (GET) and their replacement (POST),
+    - ``/api/task_source`` where the Python code of a task is (``?id=`` the task number, local only),
     - ``/api/source``     the latest value of a source (``?id=``),
     - ``/api/info``       protocol version and WebSocket port,
     - ``/api/sources``    the typed sources (see ``docs/guide/sources.md``),
@@ -159,6 +162,7 @@ class SequenceMonitor:
         self._tap_pump = None
         self._http_demand = {}  # source id -> time of the last HTTP poll
         self._ws_demand = {}    # source id -> number of WebSocket subscribers
+        self._last_request = -1e9   # time of the last request to the API: a page that polls, or an editor
         self.sources.on_demand(self._on_demand)
         self._declare_fifo_scalars()
         self._declare_structures()
@@ -174,7 +178,7 @@ class SequenceMonitor:
         self._raw = deque()  # (time, n_calls, total_duration) of the samples of the window
         self._last_avg = {}  # latest windowed average of each task
         self._t0 = None
-        self._sampler = threading.Thread(target=self._sample_loop, name="SequenceMonitor-sampler", daemon=True)
+        self._sampler = mark(threading.Thread(target=self._sample_loop, name="SequenceMonitor-sampler", daemon=True))
         self._server = None
         self._server_thread = None
 
@@ -364,6 +368,13 @@ class SequenceMonitor:
         """State of the taps: name, whether they copy, frames seen and copied, frames published."""
         return [{"name": t.name, "enabled": t.enabled, "calls": t.calls, "captured": t.captured, "published": t.seq,
                  **t.describe()} for t in self._taps.values()]
+
+    def has_pages(self, within=5.0):
+        """A page (or an editor) is watching: a WebSocket is open, or the API was asked in the last ``within`` seconds."""
+        hub = self._hub
+        if hub is not None and hub.n_clients() > 0:
+            return True
+        return time.monotonic() - self._last_request < within
 
     def _on_demand(self, source_id, n):
         self._ws_demand[source_id] = n
@@ -719,6 +730,7 @@ class SequenceMonitor:
                                       "rates": [r["per_sec"] for r in snap["rates"]],
                                       "avg_duration": [t["avg_duration"] for t in snap["tasks"]],
                                       "calls_per_sec": [t["calls_per_sec"] for t in snap["tasks"]]})
+            self._follow_debugger()
             self.sources.publish("task_stats", {**snap, "controls": self.controls()})
             self._publish_log()
             for r in snap["rates"]:
@@ -736,6 +748,18 @@ class SequenceMonitor:
             except Exception as e:  # never stop the sampler
                 print(f"spulse: layout reload failed: {e}")
             self._stop_event.wait(self.period)
+
+    def _follow_debugger(self):
+        """Say in the debug state when the thread of the loop waits in a Python debugger (a breakpoint in the code of a task): the
+        sequence is not running although nobody paused it, and the durations measured meanwhile include the wait."""
+        run = getattr(self, "run_control", None)
+        stepper = getattr(run, "_stepper", None)
+        if stepper is None:
+            return
+        waiting = stopped_in_debugger(getattr(run, "loop_thread", None))
+        if waiting != stepper.in_debugger:
+            stepper.in_debugger = waiting
+            stepper.publish_state(run.state == PAUSED)
 
     def snapshot(self):
         with self._lock:
@@ -761,8 +785,8 @@ class SequenceMonitor:
             self.ws_port = self.port
         self._server.monitor = self
         self._server.daemon_threads = True
-        self._server_thread = threading.Thread(target=self._server.serve_forever,
-                                               name="SequenceMonitor-http", daemon=True)
+        self._server_thread = mark(threading.Thread(target=self._server.serve_forever,
+                                                    name="SequenceMonitor-http", daemon=True))
         self._server_thread.start()
         self._start_ws()
         self._session_file = _session.write(self)
@@ -880,6 +904,7 @@ class _Server(ThreadingHTTPServer):
     monitor = None
 
     def process_request_thread(self, request, client_address):
+        mark_current()   # a request is answered even while a Python debugger holds the loop at a breakpoint
         m = self.monitor
         hub = m._hub if m is not None and m._ws_shared else None
         if hub is not None and hub.can_adopt and _websocket_request(request):
@@ -928,10 +953,24 @@ def _make_handler(monitor):
                 path = path[len("/spulse"):]
             return super().translate_path("/" + page if page else path)
 
+        def _task_source(self, raw):
+            """Where the Python code of a task is (``{kind, file, line, name}``); 404 with the reason when there is none."""
+            if not self._local():   # a path of the machine, like the settings: only a page on the same machine reads it
+                return self._json({"error": "only a page on the same machine can read the source of a task"}, 403)
+            try:
+                task = monitor.tasks[int(raw)]
+            except (ValueError, IndexError):
+                return self._json({"error": f"unknown task: {raw}"}, 404)
+            found = locate(task)
+            return self._json(found, 200 if found["kind"] == "python" else 404)
+
         def do_GET(self):
+            monitor._last_request = time.monotonic()
             path = urlparse(self.path).path
             if path == "/api/graph":
                 return self._json(monitor._graph_value())
+            if path == "/api/task_source":
+                return self._task_source(parse_qs(urlparse(self.path).query).get("id", [""])[0])
             if path == "/api/layout":
                 return self._json(monitor.layout)
             if path == "/api/settings":
@@ -986,6 +1025,16 @@ def _make_handler(monitor):
 
         def _local(self):
             return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+        def _quit(self):
+            """The second press of the square: end the program. It kills the process of the script, so only this machine may ask."""
+            if not self._local():
+                return self._json({"error": "only a page on the same machine can end the program"}, 403)
+            if monitor.run_control is None:
+                return self._json({"error": "no run control: nothing to end"}, 409)
+            monitor.run_control.request_quit()
+            monitor.log("quit requested from a page")
+            return self._json({"ok": True})
 
         def _save_layout(self):
             if not self._local():
@@ -1049,6 +1098,7 @@ def _make_handler(monitor):
                 return self._json({"error": str(e)}, 409 if "loop" in str(e) or "stopped" in str(e) or "debug mode" in str(e) else 400)
 
         def do_POST(self):
+            monitor._last_request = time.monotonic()
             if urlparse(self.path).path == "/api/eval":
                 return self._eval()
             if urlparse(self.path).path == "/api/layout":
@@ -1057,6 +1107,8 @@ def _make_handler(monitor):
                 return self._set_breakpoints()
             if urlparse(self.path).path == "/api/settings":
                 return self._save_settings()
+            if urlparse(self.path).path == "/api/quit":
+                return self._quit()
             if urlparse(self.path).path != "/api/controls":
                 return self._json({"error": "not found"}, 404)
             try:

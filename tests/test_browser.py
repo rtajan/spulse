@@ -168,7 +168,16 @@ SEQUENCE = """
   const n2 = (await stats()).tasks[0].n_calls;
   await wait(1200);
   out.final = (await stats()).tasks[0].n_calls === n2;
-  out.disabled = [...document.querySelectorAll('spulse-sequence-control button[data-action]')].every(b => b.disabled);  // the controls, not the settings gear
+  const others = ['toggle', 'reset'].every(a => btn(a).disabled);   // nothing to start again (the script owns its loop), nothing to reset
+  out.disabled = others && !btn('stop').disabled;                    // but the square stays: it is now the power button
+  out.quitOffered = label('stop');
+  btn('stop').click();
+  await wait(100);
+  out.quitConfirm = label('stop');                                  // quitting ends the program: it asks first too
+  btn('stop').click();
+  await wait(1500);
+  out.ended = state();
+  out.allDisabled = [...document.querySelectorAll('spulse-sequence-control button[data-action]')].every(b => b.disabled);  // the controls, not the settings gear
   out.errors = [...document.querySelectorAll('.sp-err:not([hidden])')].map(e => e.textContent);
   return out;
 })()
@@ -181,7 +190,8 @@ def test_sequence_control_pauses_resets_and_stops(monitor_url):
     assert r.returncode == 0, r.stderr
     assert out == {"initial": "Running", "paused": "Paused", "pausedLabel": "Resume", "frozen": True, "resumed": "Running", "moving": True,
                    "reset": True, "confirm": "Confirm stop (final)", "stopped": "Stopped", "final": True,
-                   "disabled": True, "errors": []}
+                   "disabled": True, "quitOffered": "Quit SPUlse: ends the program and frees its port", "quitConfirm": "Confirm quit",
+                   "ended": "Ended", "allDisabled": True, "errors": []}
 
 
 TAPS = ROOT / "tests" / "layouts" / "taps.json"

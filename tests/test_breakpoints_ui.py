@@ -146,3 +146,43 @@ def test_right_click_on_a_task_adds_a_breakpoint(signals_url):
     assert out["refused"]
     assert out["removed"] == 0
     assert out["escape"] == [True, True]
+
+
+OPEN_CODE = """(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const links = [];
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="vscode://"]'); if (a) { e.preventDefault(); links.push(a.getAttribute('href')); } }, true);
+  const node = [...document.querySelectorAll('spulse-graph g.node')].find(g => g.textContent.includes('Tone source'));
+  const r = node.getBoundingClientRect();
+  // right click: the menu has the button
+  node.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: r.x + 30, clientY: r.y + 20}));
+  await wait(200);
+  const button = document.querySelector('.sp-taskmenu button[data-action=open-code]');
+  const out = {button: !!button};
+  button.click();
+  await wait(500);
+  out.afterMenu = links.slice();
+  out.menuClosed = !document.querySelector('.sp-taskmenu');
+  // F12 with nothing selected does nothing; a click selects the task, then F12 opens its code
+  document.dispatchEvent(new KeyboardEvent('keydown', {key: 'F12', bubbles: true, cancelable: true}));
+  await wait(300);
+  out.noSelection = links.length;
+  node.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+  await wait(100);
+  const key = new KeyboardEvent('keydown', {key: 'F12', bubbles: true, cancelable: true});
+  document.dispatchEvent(key);
+  await wait(500);
+  out.afterKey = links.slice(links.length - 1);
+  out.prevented = key.defaultPrevented;
+  return out;
+})()"""
+
+
+@pytest.mark.parametrize("signals_url", [LAYOUT], indirect=True)
+def test_the_code_of_a_task_opens_from_the_menu_and_from_f12(signals_url):
+    out = run_actions(signals_url, [{"wait": 1.5}, {"eval": OPEN_CODE}], wait=3)[-1]
+    assert out["button"] and out["menuClosed"]
+    assert len(out["afterMenu"]) == 1 and out["afterMenu"][0].startswith("vscode://file/")
+    assert "signals.py" in out["afterMenu"][0]                  # the codelet of the tone source is in the example
+    assert out["noSelection"] == 1                              # F12 without a selected task did nothing more
+    assert out["afterKey"] == out["afterMenu"] and out["prevented"]

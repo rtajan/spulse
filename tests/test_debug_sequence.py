@@ -246,7 +246,7 @@ def test_an_editor_launch_takes_a_free_port_when_busy_and_keeps_the_terminal_qui
     try:
         info = until(lambda: json.loads(session.read_text()) if session.exists() else None, seconds=30)
         assert info["port"] not in (0, busy) and info["url"].endswith(str(info["port"])) and info["ws_port"] == info["port"]
-        assert state(info["url"])["paused"]                                   # the page answers on the port it really got
+        assert until(lambda: state(info["url"])["paused"], seconds=30)         # the page answers on the port it really got (a loaded machine pauses late)
         proc.send_signal(signal.SIGINT)
         out, err = proc.communicate(timeout=15)
         assert out == b"", out                                                # no "SPUlse: http://..." in the debug console

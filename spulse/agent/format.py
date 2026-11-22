@@ -40,6 +40,9 @@ def status(d, with_breakpoints=True):
             lines.append(f"  condition error: {h['error']}")
     elif d.get("reason") in ("step", "pause") and d["state"] == "paused":
         lines.append(f"stopped by: {d['reason']}")
+    if d.get("debugger"):
+        lines.append("the loop is stopped in a Python debugger (a breakpoint in the code of a task): the sequence does not advance until it continues; "
+                     "the durations measured meanwhile include that wait")
     if d.get("error"):
         lines.append(f"loop error: {d['error']}")
     if d.get("resumed_mid_frame") and d.get("reason") == "breakpoint":

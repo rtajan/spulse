@@ -32,9 +32,10 @@ export function closeTaskMenu() {
 
 /**
  * `title`: the task; `have`: its breakpoints (`{id, when, condition, enabled}`); `onAdd(when, condition)`, `onRemove(id)`.
+ * `onOpenCode()`: when given, a button opens the code of the task (the host decides what that means).
  * `(x, y)`: where the pointer is.
  */
-export function openTaskMenu({ x, y, title, have = [], onAdd, onRemove }) {
+export function openTaskMenu({ x, y, title, have = [], onAdd, onRemove, onOpenCode }) {
   closeTaskMenu();
   if (!document.getElementById("spulse-taskmenu-css")) {
     const s = document.createElement("style");
@@ -64,6 +65,12 @@ export function openTaskMenu({ x, y, title, have = [], onAdd, onRemove }) {
   hint.textContent = "Enter: break after. Esc: close.";
   cond.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); row.querySelector('[data-when="after"]').click(); } });
   menu.append(h, cond, row, hint);
+  if (onOpenCode) {
+    const code = document.createElement("button"); code.type = "button"; code.dataset.action = "open-code";
+    code.textContent = "Open the code of the task (F12)"; code.style.cssText = "width:100%;margin-top:6px";
+    code.addEventListener("click", () => { closeTaskMenu(); onOpenCode(); });
+    menu.insertBefore(code, hint);
+  }
   if (have.length) {
     const box = document.createElement("div"); box.className = "have";
     for (const b of have) {

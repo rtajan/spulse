@@ -1,8 +1,13 @@
 // Run with JavaScriptCore (jsc -m) by tests/test_js.py; prints one "ok"/"FAIL" line per check.
-import { manifestRoles, checkManifest, resolveSources, applyProps, gridPlacement } from "../../spulse/static/sdk/logic.js";
+import { manifestRoles, checkManifest, resolveSources, applyProps, gridPlacement, effectiveRefresh } from "../../spulse/static/sdk/logic.js";
 
 let failed = 0;
 function check(name, cond) { print((cond ? "ok   " : "FAIL ") + name); if (!cond) failed++; }
+check("refresh: own wins", effectiveRefresh(200, 500) === 200);
+check("refresh: an explicit 0 means every frame, whatever the page says", effectiveRefresh(0, 500) === 0);
+check("refresh: unset follows the page", effectiveRefresh(undefined, 500) === 500 && effectiveRefresh(null, 500) === 500);
+check("refresh: nothing anywhere is every frame", effectiveRefresh(undefined, undefined) === 0 && effectiveRefresh(null, null) === 0);
+check("refresh: nonsense counts as not given", effectiveRefresh("fast", "slow") === 0 && effectiveRefresh(-5, 300) === 300 && effectiveRefresh(NaN, 300) === 300);
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const SOURCES = [

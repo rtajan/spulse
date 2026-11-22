@@ -90,6 +90,15 @@ Stop the running sequence **right after** or **right before** a task, always or 
 - Changing the inspected task or socket while paused makes the loop read the socket again, at its next wake-up, and not the thread that received the request.
 - Time spent paused is not counted in the task durations; rates fall to zero.
 
+## Together with a Python debugger
+
+A breakpoint of a Python debugger (VS Code's Python debugger, `debugpy`, PyCharm) in the code of a task, for instance in a `create_codelet` function, stops the thread of the loop at that line; you read the variables and step through the code as usual. See [Open the code of a task](vscode.md#the-spulse-view) to reach the line.
+
+- **SPUlse keeps answering.** A Python debugger stops every thread of the process by default; SPUlse flags its own threads (the servers, the sampler, the taps) as ones the debugger leaves alone, so the page, `spulse ctl` and the status bar of the editor keep working while the loop is held. This relies on an attribute that `pydevd` (the engine of `debugpy` and PyCharm) reads, checked with `debugpy` 1.8.20.
+- **It says where the loop is.** While the loop waits in the debugger, the state shows `debugger: true`: the page shows *In the debugger* instead of *Running*, `spulse ctl status` says so, and the status bar of the editor reads *SPUlse in the Python debugger*. It is read from the stack of the loop thread every sampling period (a second), so it appears with that delay.
+- **The durations include the wait.** StreamPU measures the time of a task in C++: the time spent at the breakpoint is counted in the maximum and the total of that task, and cannot be taken out. Reset the statistics after a stop in the debugger (the *reset* button of the page).
+- Pause, step and the breakpoints of SPUlse act on the loop thread: they take effect when the debugger lets it go.
+
 ## Limits
 
 - **Single-thread sequence**: a pipelined multi-stage sequence cannot be stepped.

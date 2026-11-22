@@ -17,7 +17,9 @@ pulse.add_control("gain", 40, 0, 60, unit="dB", on_change=set_gain)
 pulse.run(n=100, sleep=0.01)                          # 100 frames per batch; Ctrl-C to quit
 ```
 
-The page (`http://127.0.0.1:8050/`, opened by itself from a terminal on the machine) pauses, stops, resets and runs **step by step**: SPUlse owns the loop, so stepping works without writing anything. The page stays online after the sequence ends or is stopped, until Ctrl-C.
+The page (`http://127.0.0.1:8050/`, opened by itself from a terminal on the machine) pauses, stops, resets and runs **step by step**: SPUlse owns the loop, so stepping works without writing anything. The page stays online after the sequence ends or is stopped, until you quit.
+
+**Stopping and quitting.** The square of the bar stops the sequence; the page then says *Stopped* and ▶ starts it again. Press the square once more (it has become a power button, *Quit SPUlse*) and the program ends: the process exits and its port is freed, the page says *Ended*. Ctrl-C does the same from the terminal. Only a page on the same machine can quit the program. To stop a forgotten script by itself, set `launch.exitWhenStopped` ([settings](settings.md)): a script that has been stopped for that many seconds with no page open ends on its own. Under the [VS Code debugger](vscode.md) the square ends the debug session.
 
 | Parameter | Role |
 | --- | --- |
@@ -31,7 +33,7 @@ The page (`http://127.0.0.1:8050/`, opened by itself from a terminal on the mach
 
 | Method | Role |
 | --- | --- |
-| `run(n=1, sleep=0, each=None, keep_serving=True, show_stats=False)` | all in one: start, wait for Ctrl-C, stop. `each()` is called after each batch, on the loop thread |
+| `run(n=1, sleep=0, each=None, keep_serving=True, show_stats=False)` | all in one: start, wait for Ctrl-C (or for the square pressed twice on the page), stop. `each()` is called after each batch, on the loop thread |
 | `start(...)` / `wait()` / `stop()` | the same steps separately; `start(loop=False)` leaves the loop to the script: `while pulse.run_control.gate(): pulse.run_control.exec(pulse.sequence, n)` |
 | `add_control`, `add_rate`, `add_scalar`, `tap` | as below, declarable before or after `start` (except `tap`: before) |
 
