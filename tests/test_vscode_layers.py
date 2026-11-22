@@ -31,3 +31,16 @@ def test_the_check_catches_a_violation():
     for bad in ["const v = require('vscode');", 'import x from "vscode";', "vscode.window.showInformationMessage('x')"]:
         assert FORBIDDEN.search(_code(bad)), bad
     assert not FORBIDDEN.search(_code("// vscode.window is not used here\nconst a = 1;"))
+
+
+def test_the_schemas_shipped_with_the_extension_are_the_package_ones():
+    """vscode/schemas/ holds copies (the extension is packaged on its own): they must not drift."""
+    root = LIB.parent.parent
+    copies = sorted((root / "vscode" / "schemas").glob("*.json"))
+    assert copies, "no schema in vscode/schemas/"
+    for copy in copies:
+        original = root / "spulse" / "schemas" / copy.name
+        assert original.exists(), f"{copy.name} has no original in spulse/schemas/"
+        assert copy.read_bytes() == original.read_bytes(), (
+            f"vscode/schemas/{copy.name} differs from spulse/schemas/{copy.name}: "
+            f"cp spulse/schemas/{copy.name} vscode/schemas/")
