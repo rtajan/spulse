@@ -15,7 +15,7 @@ def _code(text):
 
 
 def test_lib_has_files():
-    assert sorted(p.name for p in LIB.glob("*.js")) == ["adapter.js", "decide.js", "host.js"]
+    assert sorted(p.name for p in LIB.glob("*.js")) == ["adapter.js", "decide.js", "host.js", "tree.js"]
 
 
 def test_lib_does_not_use_the_vscode_api():

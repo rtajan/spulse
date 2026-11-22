@@ -6,6 +6,7 @@ const path = require("path");
 const { SpulseAdapter } = require("./lib/adapter");
 const { makeApi, makeStart, readSession, killAll } = require("./lib/host");
 const { pickInterpreter, pagePath, panelHtml, statusFor } = require("./lib/decide");
+const { buildTree } = require("./lib/tree");
 
 let statusItem, panel, panelUrl = null, pollTimer = null, discovered = null;
 const live = { url: null };   // the session this editor follows: a debug session of ours, else a session file of the workspace
@@ -123,6 +124,51 @@ async function openPanel(hash) {
   panel.reveal(undefined, true);
 }
 
+// --- the SPUlse view: tasks by share of time, breakpoints, probes (read-only; the nodes come from lib/tree.js) -------------
+
+class SpulseTree {
+  constructor() {
+    this._emitter = new vscode.EventEmitter();
+    this.onDidChangeTreeData = this._emitter.event;
+    this.nodes = [];
+    this.signature = "";
+  }
+
+  // Read the monitor and redraw only when something changed, so the tree does not flicker or lose the user's folds.
+  async update(url) {
+    let nodes = [];
+    if (url) {
+      try {
+        const api = makeApi(url);
+        const [graph, stats, breakpoints, taps] = await Promise.all([
+          api.get("/api/graph"), api.get("/api/stats"), api.get("/api/breakpoints"), api.get("/api/taps")]);
+        nodes = buildTree({ graph, stats, breakpoints, taps });
+      } catch (e) { nodes = []; }
+    }
+    const signature = JSON.stringify(nodes);
+    if (signature === this.signature) return;
+    this.signature = signature;
+    this.nodes = nodes;
+    this._emitter.fire();
+  }
+
+  getChildren(node) { return node ? node.children || [] : this.nodes; }
+
+  getTreeItem(node) {
+    const state = !node.children ? vscode.TreeItemCollapsibleState.None
+      : node.children.length === 0 ? vscode.TreeItemCollapsibleState.None
+      : node.expanded ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
+    const item = new vscode.TreeItem(node.label, state);
+    item.id = node.id;
+    item.description = node.description;
+    if (node.tooltip) item.tooltip = node.tooltip;
+    if (node.icon) item.iconPath = new vscode.ThemeIcon(node.icon);
+    return item;
+  }
+}
+
+let spulseTree, spulseView;
+
 async function refresh() {
   discovered = discover();
   const url = currentUrl();
@@ -133,6 +179,7 @@ async function refresh() {
       [dbg, seq] = await Promise.all([api.get("/api/source?id=state:debug"), api.get("/api/source?id=control:sequence")]);
     } catch (e) { dbg = null; }
   }
+  if (spulseTree && (!spulseView || spulseView.visible)) spulseTree.update(url).catch(() => {});   // nobody looks at a hidden view
   const s = statusFor(url, dbg, seq);
   statusItem.text = s.text;
   statusItem.tooltip = s.tooltip;
@@ -142,6 +189,9 @@ async function refresh() {
 function activate(context) {
   statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
   statusItem.show();
+  spulseTree = new SpulseTree();
+  spulseView = vscode.window.createTreeView("spulse.tasks", { treeDataProvider: spulseTree });
+  context.subscriptions.push(spulseView, spulseView.onDidChangeVisibility(() => refresh()));
   refresh();
   pollTimer = setInterval(refresh, 1000);
 

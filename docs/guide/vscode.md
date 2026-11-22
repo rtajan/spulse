@@ -48,6 +48,18 @@ The page opens in a tab of the active editor group (no split; `spulse.splitEdito
 
 Tasks have no line of source, so there is no gutter breakpoint: a function breakpoint names the task.
 
+## The SPUlse view
+
+While a session runs, the **SPUlse** view of *Run and Debug* (under Variables and Breakpoints) lists what the page shows, read-only and refreshed every second:
+
+| Group | Content |
+| --- | --- |
+| *Tasks* | every task as `Module.task`, heaviest first: `#id`, share of the time and mean duration per call. The tooltip gives the calls per second. While the sequence is paused nothing ran in the last second, so the share is the one of the whole run |
+| *Breakpoints* | each breakpoint with its condition and how many times it stopped; a disabled one is greyed, one whose condition failed shows the error |
+| *Probes* | the [taps](taps.md): the task and socket they observe, *live* while a page reads them |
+
+Tasks that a probe inserts to observe a socket are not listed, as in the graph. The view reads the monitor only while it is visible.
+
 ## The Debug Console
 
 While the sequence is paused, type Python in the Debug Console (or add it to *Watch*). It runs on the thread of the sequence, so the buffers can be read safely.

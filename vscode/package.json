@@ -20,6 +20,14 @@
       { "command": "spulse.openPanel", "title": "Open the debugger page", "category": "SPUlse" },
       { "command": "spulse.openProfiler", "title": "Open the profiler page", "category": "SPUlse" }
     ],
+    "views": {
+      "debug": [
+        { "id": "spulse.tasks", "name": "SPUlse" }
+      ]
+    },
+    "viewsWelcome": [
+      { "view": "spulse.tasks", "contents": "No SPUlse session.\nStart one with [Debug the current script](command:spulse.debug)." }
+    ],
     "configuration": {
       "title": "SPUlse",
       "properties": {
