@@ -1,6 +1,6 @@
 # Tutorial
 
-Six small examples, from a sequence of nine lines to a signal observed on the page. Every script is in [examples/basics/](https://github.com/rtajan/spulse/tree/main/examples/basics). Install first ([installation](installation.md)), then from the repository root:
+Small examples, from a sequence of nine lines to a signal observed on the page, then the same session driven from VS Code. Every script is in [examples/basics/](https://github.com/rtajan/spulse/tree/main/examples/basics). Install first ([installation](installation.md)), then from the repository root:
 
 ```
 .venv/bin/spulse run examples/basics/01_add.py
@@ -34,6 +34,8 @@ Open the address. The page has two tabs, **Debugger** and **Profiler**, and the 
 - on the left, the **Breakpoints**.
 
 Press ▶ (or Space): the graph colours by share of time and the page shows the sequence running. Press it again to pause.
+
+**Stop, then quit.** The square ■ stops the sequence: the page says *Stopped* and ▶ starts it again. The square has now become a power button (*Quit SPUlse*): press it once more and the program ends, its port is freed and the page says *Ended*. Ctrl-C in the terminal does the same. Only a page on the same machine can quit the program ([getting started](getting-started.md)).
 
 ## 2. Step through a few tasks
 
@@ -75,6 +77,8 @@ Still on `02_chain.py`: **right-click** the multiplication in the graph, choose 
 ![stopped by a breakpoint](img/breakpoint.png)
 
 The left column says what stopped it ("Stopped after #4 Binaryop<mul> … max(x) > 1"), the graph marks the task, and the sockets show the data of that frame. `x` is the first output socket of the task; `z` reads it as complex numbers; `s[i]` is the task's socket *i*. The full list of names and functions is in [Debug mode](debug.md#breakpoints). A condition costs a few microseconds per frame, and only when a breakpoint is active.
+
+The same breakpoint can be set without the page: `spulse ctl break add mul --if "max(x) > 1"` from a terminal, or from VS Code ([section 9](#9-the-same-session-in-vs-code)). The three share one list, so a breakpoint set in one place appears in the others.
 
 ## 4. Loops and conditions
 
@@ -144,6 +148,8 @@ Click the small circle on the wire that leaves the source (a *probe*):
 
 A panel opens beside the graph. Its menu switches between time signal, constellation, spectrum, waterfall and table. The tap costs about 0.2 µs per frame while nobody watches and a couple of microseconds per copied frame while someone does; the graph shows the cost (**1 probe · +4.14 µs / frame**). See [taps](taps.md).
 
+If the page redraws too often for your machine or your network, set `page.refresh` in the [settings](settings.md) (for instance `200` for five redraws per second): every signal widget that does not set its own period follows it, and the page asks the server not to send more often. A widget's own `refresh` (its gear) still wins.
+
 `spulse.debug()` or `spulse run --auto` go further: with `probes="all"` every socket gets an idle probe, so you can look at any wire with one click, without declaring anything.
 
 ## 7. Where the time goes: the Profiler
@@ -157,6 +163,34 @@ Each box of the graph carries its average duration and a share-of-time bar; the 
 ## 8. Keep the page you built
 
 Move and resize the widgets (the handle at the top left of each one), open a widget's gear for its settings, then **Save layout**: the page is written to `<script>.layout.json` next to the script. It is picked up at the next launch and reloaded as soon as you edit the file. The format is [layout](layout.md); the widgets are [widgets](widgets.md); all the options are [settings](settings.md).
+
+## 9. The same session in VS Code
+
+Open `examples/basics/02_chain.py` and press F5 ([IDEs](ides.md)). The page opens in a tab of the editor, paused, and a **SPUlse** view appears in *Run and Debug*, under Variables and Breakpoints:
+
+- **Tasks**: every task with its number, its share of the time and its mean duration, heaviest first;
+- **Breakpoints**: each one with its condition and the number of times it stopped;
+- **Probes**: the taps, *live* while a page reads them.
+
+**Breakpoints.** Click the dot at the right of the `Binaryop.mul` row: a breakpoint *before* the task. Right-click it for *after*. The same breakpoints appear in the editor's Breakpoints view, where you can type a condition (`max(abs(x)) > 0.8`); a bin removes one. Press ▶ on the page or the editor's continue: the sequence stops at the task, as in section 3.
+
+**The code of a task.** Right-click a task and choose *Open the code of this task* (or select it and press **F12**, on the graph of the page too): the editor opens the Python function that runs it. That works for a module written in Python, such as the source of [09_sine.py](https://github.com/rtajan/spulse/blob/main/examples/basics/09_sine.py), as long as the script imports `spulse` before it creates its modules. A native task (`Binaryop`, in C++) has no Python code, and a message says so.
+
+**Together with a Python debugger.** Run the same script under a `debugpy` launch and put a breakpoint inside the function of a task: the loop stops on that line and you read the variables as usual. SPUlse keeps answering meanwhile (the page, `spulse ctl` and the status bar still work) and says *In the debugger* instead of *Running*. The times of the stop are counted in the task's durations: reset the statistics afterwards. Details in [Debug mode](debug.md#together-with-a-python-debugger) and [VS Code](vscode.md#the-spulse-view).
+
+## 10. Let an AI agent drive it
+
+An agent can do what you did in sections 2 and 3 with `spulse ctl`, with no page:
+
+```
+.venv/bin/spulse ctl start examples/basics/02_chain.py
+.venv/bin/spulse ctl break add mul --if "max(abs(x)) == 0"
+.venv/bin/spulse ctl continue --timeout 20
+.venv/bin/spulse ctl inspect sub
+.venv/bin/spulse ctl stop
+```
+
+The same operations exist as MCP tools. See [AI agents](ai-agents.md).
 
 ## Next
 
