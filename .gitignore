@@ -24,6 +24,7 @@ node_modules/
 .spulse/
 result_pytest.*
 *.dot
+!tests/data/*.dot
 
 # OS and tools
 .DS_Store
