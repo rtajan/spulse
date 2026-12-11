@@ -8,7 +8,7 @@ version = "0.0.1"
 description = "A debugger for StreamPU sequences: step through tasks, break on data, see every socket as a signal"
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.9"
+requires-python = ">=3.10"  # as streampu
 classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
@@ -16,9 +16,10 @@ classifiers = [
 ]
 dependencies = [
     "websockets>=13",
-    # Built from source the first time (C++ compiler and CMake needed, about one hour);
-    # skipped when a streampu distribution is already installed.
-    "streampu @ git+https://github.com/rtajan/pystreampu.git",
+    # Built from source the first time (C++ compiler and CMake needed); skipped when a streampu
+    # distribution is already installed. Pinned to a commit of the develop branch: keep it the same
+    # as PYSTREAMPU_COMMIT in .gitlab-ci.yml.
+    "streampu @ git+https://github.com/rtajan/pystreampu.git@dac88debc8791c2469202bfec8fee3e779b1ef95",
 ]
 
 [project.urls]

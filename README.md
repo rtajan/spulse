@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://rtajan.pages.bordeaux-inp.fr/spulse/"><img src="https://img.shields.io/badge/docs-online-3f51b5" alt="Documentation"></a>
-  <img src="https://img.shields.io/badge/python-3.9%2B-3776ab" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/python-3.10%2B-3776ab" alt="Python 3.10+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
 </p>
 
@@ -56,7 +56,7 @@ spulse run my_sequence.py        # your script, unchanged; it prints the address
 
 ## Quick start
 
-**1. Install** (Python 3.9+, in a virtual environment):
+**1. Install** (Python 3.10+, in a virtual environment):
 
 ```bash
 python3 -m venv .venv
@@ -64,7 +64,7 @@ python3 -m venv .venv
 .venv/bin/spulse demo            # two live signals; the page opens by itself
 ```
 
-If StreamPU is not in the environment yet, pip builds it from source (a C++ compiler and CMake are needed; about an hour). [Installation](docs/guide/installation.md) shows how to skip that build.
+If StreamPU is not in the environment yet, pip builds it from source, from the `develop` branch of [pystreampu](https://github.com/rtajan/pystreampu) (a C++ compiler and CMake are needed). See [Installation](docs/guide/installation.md).
 
 **2. Debug a script.** This one has **no line about SPUlse**:
 
