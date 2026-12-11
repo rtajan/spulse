@@ -104,7 +104,8 @@ function makeStart(log, onExit) {
     const file = path.join(os.tmpdir(), `spulse-${process.pid}-${Date.now()}.json`);
     const cmd = [...(args.pythonArgs || []), "-m", "spulse", "run"];
     if (args.port !== undefined) cmd.push("--port", String(args.port));
-    if (args.auto !== false) cmd.push("--auto");   // a script with no SPUlse line is debugged as spulse.debug() would
+    // a script with no SPUlse line is debugged as spulse.debug() would (the default of spulse run; said for older versions)
+    cmd.push(args.auto === false ? "--no-auto" : "--auto");
     cmd.push(args.script, ...(args.args || []));
     const env = {
       ...process.env, ...(args.env || {}), PYTHONUNBUFFERED: "1",

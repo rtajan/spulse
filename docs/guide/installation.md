@@ -6,7 +6,7 @@ SPUlse is a Python package (`spulse`) plus, optionally, an extension for VS Code
 
 | Requirement | Why |
 | --- | --- |
-| Python 3.9 or later (3.13 and 3.14 are the ones used for development) | runs your sequence and the SPUlse server |
+| Python 3.10 or later (3.13 and 3.14 are the ones used for development) | runs your sequence and the SPUlse server |
 | [StreamPU](https://github.com/rtajan/pystreampu) in **the same environment** | SPUlse observes StreamPU sequences; installed automatically if missing |
 | A web browser | the page is the user interface |
 | `websockets` 13 or later | installed with SPUlse |
@@ -21,9 +21,7 @@ python3 -m venv .venv
 .venv/bin/pip install "git+https://github.com/rtajan/spulse.git"
 ```
 
-SPUlse depends on StreamPU. If StreamPU is not in the environment, pip builds it from <https://github.com/rtajan/pystreampu> automatically (a C++ compiler and CMake are required; plan for about one hour on two cores). If it is already installed, it is left alone.
-
-To skip the build, install StreamPU first from a prebuilt wheel, or borrow another environment: `STREAMPU_SITE=<its site-packages> scripts/setup-env.sh` creates `.venv` with a `.pth` file pointing there (then use `pip install --no-deps` for SPUlse).
+SPUlse depends on StreamPU, at a commit of the `develop` branch of <https://github.com/rtajan/pystreampu>. If StreamPU is not in the environment, pip builds it from source (a C++ compiler and CMake are required; it takes a while). If it is already installed, it is left alone.
 
 ## 2. From a clone (optional)
 

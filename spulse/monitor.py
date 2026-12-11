@@ -20,6 +20,7 @@ from .annotations import annotate_tasks
 from .debugger import mark, mark_current, stopped_in_debugger
 from .codelets import locate
 from .structures import find_structures
+from . import pipeline as _pipeline
 from .layout import check_layout, is_writable, load_layout, resolve_layout, save_layout, script_layout
 from .stepper import Stepper
 from .runcontrol import PAUSED, RUNNING, STOPPED, RunControl
@@ -28,6 +29,7 @@ from .tap import TapPump, created_taps
 
 STATIC_DIR = Path(__file__).parent / "static"
 DEFAULT_LAYOUT = Path(__file__).parent / "layouts" / "default.json"
+PIPELINE_LAYOUT = Path(__file__).parent / "layouts" / "pipeline.json"   # no debugger panes: a pipeline has no step by step
 
 
 _LOG_KEPT = 500     # lines the log source keeps
@@ -106,6 +108,9 @@ class SequenceMonitor:
         window = values["server.window"] if window is _UNSET else window
         ws_port = values["server.wsPort"] if ws_port is _UNSET else ws_port
         stats = values["server.stats"] if stats is _UNSET else stats
+        if _pipeline.is_pipeline(sequence):   # a pipeline is shown as a sequence, by stages (spulse/pipeline.py)
+            sequence = _pipeline.PipelineView(sequence)
+        self.pipeline = sequence if getattr(sequence, "is_pipeline", False) else None
         self.sequence = sequence
         if stats:
             for ltsk in sequence.get_tasks_per_threads():
@@ -142,6 +147,8 @@ class SequenceMonitor:
         structures = find_structures(self.graph, self.tasks)  # loops and conditions, drawn as blocks (optional)
         if structures:
             self.graph["structures"] = structures
+        if self.pipeline is not None:   # stages as blocks, adaptors hidden by default (graph option "adaptors")
+            self.graph["pipeline"] = _pipeline.describe(self.graph, self.pipeline)
         # Changes when the monitored process restarts: pages then reload the graph.
         self.graph["id"] = uuid.uuid4().hex
         self.sources.add("graph", "graph")
@@ -280,10 +287,11 @@ class SequenceMonitor:
     @property
     def layout(self):
         """The layout the pages show: the file's, or else the one of the package (debugger and profiler tabs), which
-        does not depend on the sequence: its widgets bind to what the script declares."""
+        does not depend on the sequence: its widgets bind to what the script declares. For a pipeline, the graph and the
+        profiler, without the panes of the debugger."""
         if self._layout is not None:
             return self._layout
-        return load_layout(DEFAULT_LAYOUT)
+        return load_layout(PIPELINE_LAYOUT if getattr(self, "pipeline", None) is not None else DEFAULT_LAYOUT)
 
     def settings_info(self, writable=True):
         """What ``GET /api/settings`` shows: the settings in force, the layer each value comes from, the problems of the files
@@ -402,6 +410,8 @@ class SequenceMonitor:
         ``run.set_state(RUNNING)``), so none is missed while the page opens. Declare it before ``start``.
         """
         stepper = None
+        if self.pipeline is not None:   # several stages run at the same time: no "next task" to step to
+            debug = False
         if debug:
             stepper = Stepper(self.tasks, lambda state: self.sources.publish("state:debug", state), self._publish_debug_frames)
         if stepper is not None:
@@ -416,6 +426,9 @@ class SequenceMonitor:
         self.add_control("sequence_reset", 0, 0, 1, label="Reset statistics", momentary=True,
                          on_change=lambda v: run.request_reset())
         self.run_control = run
+        if self.pipeline is not None:
+            run.no_debug = ("not available for a pipeline: its stages run at the same time, so there is no step by step, "
+                            "no breakpoint and no debug console (the graph, the profile and the probes are)")
         if debug:
             self._declare_debug(run, stepper)
         return run
@@ -586,7 +599,13 @@ class SequenceMonitor:
             return value
 
     def _split_parts(self, isolate):
-        """Part 0 is the processing; every isolated module gets a part of its own."""
+        """Part 0 is the processing; every isolated module gets a part of its own. In a pipeline, a part per stage."""
+        if self.pipeline is not None:
+            view = self.pipeline
+            self.parts = [{"name": view.stage_label(s), "module": None, "stage": s, "threads": view.threads[s]}
+                          for s in range(len(view.stages))]
+            self._part_of = list(view.stage_of)
+            return
         self.parts = [{"name": "Processing", "module": None}]
         self._part_of = []
         for tsk in self.tasks:
@@ -700,6 +719,7 @@ class SequenceMonitor:
                 fifo = {"level": mdl.fifo_level, "capacity": mdl.fifo_capacity}
             parts.append({
                 "name": p["name"],
+                **({"stage": p["stage"], "threads": p["threads"]} if "stage" in p else {}),
                 "isolated": mdl is not None,
                 "total_duration": total,
                 "thread_share": w_total / all_total if all_total else 0.0,
@@ -712,7 +732,8 @@ class SequenceMonitor:
             "window": dt,  # seconds the averages, shares and rates are measured on
             "graph_id": self.graph["id"],
             "running": not self.sequence.is_done() and self._run_state() in (None, "running"),
-            "total_duration": totals[0],  # processing only, isolated parts excluded
+            # processing only, isolated parts excluded; every stage of a pipeline
+            "total_duration": sum(totals) if self.pipeline is not None else totals[0],
             "parts": parts,
             "rates": rates,
             "tasks": tasks,

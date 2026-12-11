@@ -159,6 +159,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `graph.direction` | `LR` / `TB` | `"LR"` | Graph direction: left to right or top to bottom. |
 | `graph.sockets` | boolean | `true` | Write the socket names on each link and, when the sequence is paused in the debugger, the first 4 values of the socket. |
 | `graph.structures` | boolean | `true` | Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too. |
+| `graph.adaptors` | boolean | `false` | Pipeline: draw the push and pull tasks of the adaptors between two stages. Off, a link goes straight from the producer to the consumer across the stages, dashed: the frames go through a buffer. |
 | `graph.operators` | boolean | `true` | Draw the operators (Binaryop<add>, Unaryop<neg>...) as a circle holding their symbol (+, −, ×...) instead of a task card. |
 | `graph.constants` | boolean | `true` | Draw a constant (an array built with streampu.array) as a pill holding its value. |
 | `graph.slicers` | boolean | `true` | Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index. |

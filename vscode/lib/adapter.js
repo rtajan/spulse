@@ -85,7 +85,14 @@ class SpulseAdapter {
     this.api = this.session.api;
     const sources = await this.api.get("/api/sources");
     const dbg = (Array.isArray(sources) ? sources : sources.sources || []).find((s) => s.id === "state:debug");
-    if (!dbg) throw new Error("the sequence is not in debug mode (one thread, SPUlse.start(debug=True))");
+    if (!dbg) {
+      const graph = await this.api.get("/api/graph").catch(() => null);
+      if (graph && graph.pipeline) {   // stages that run at the same time: no step by step (docs/guide/pipelines.md)
+        throw new Error("a pipeline has no step by step and no breakpoints: its stages run at the same time. " +
+          "Its graph, profile, play, pause and stop are on the page (SPUlse: Open page) and in the SPUlse view");
+      }
+      throw new Error("the sequence is not in debug mode (one thread, SPUlse.start(debug=True))");
+    }
     this.tasks = (dbg.tasks || []).map((t) => ({ id: t.id, name: t.name, module: t.module }));
     await this.poll();
     this.event("initialized");

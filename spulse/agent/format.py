@@ -6,7 +6,9 @@ def _task(ref):
 
 
 def _where(d):
-    """The one-line position: what ran last, what runs next."""
+    """The one-line position: what ran last, what runs next. A pipeline has none: its stages."""
+    if d.get("pipeline"):
+        return "pipeline of " + ", ".join(s["label"] for s in d["pipeline"]) + " (no position: the stages run at the same time)"
     return f"frame {d['frame']}, last {_task(d['last'])}, next {_task(d['next'])}" + (" [mid-frame]" if d.get("mid_frame") else "")
 
 
@@ -58,13 +60,13 @@ def status(d, with_breakpoints=True):
 def graph(d):
     lines = [f"{len(d['tasks'])} tasks" + (" (list truncated)" if d.get("truncated") else "")]
     for t in d["tasks"]:
-        lines.append(f"#{t['id']} {t['label']}   in: {', '.join(t['inputs']) or '-'}   out: {', '.join(t['outputs']) or '-'}")
+        lines.append(f"#{t['id']} {t['label']}{' [adaptor]' if t.get('adaptor') else ''}   in: {', '.join(t['inputs']) or '-'}   out: {', '.join(t['outputs']) or '-'}")
     if d["edges"]:
         lines.append("links:")
         for e in d["edges"]:
             lines.append(f"  #{e['source']} -> #{e['target']}  " + ", ".join(f"{a}->{b}" for a, b in e["sockets"]))
     if d["blocks"]:
-        lines.append("control flow:")
+        lines.append("stages and control flow:" if any(b["kind"] == "stage" for b in d["blocks"]) else "control flow:")
         depth = {}
         for b in d["blocks"]:
             depth[b["id"]] = depth.get(b["parent"], -1) + 1
@@ -89,9 +91,13 @@ def profile(d):
         return "no task statistics yet"
     basis = "last second, sequence running" if d.get("basis") == "window" else "whole run: the sequence is paused, its last-second window is empty"
     lines = [f"top {len(d['rows'])} of {d['n_tasks']} tasks by share of time ({basis})"]
+    if d.get("per_stage"):
+        lines[0] += ("; pipeline: each share is within the stage of the task (its own threads); the time of a push is spent "
+                     "waiting for room in the next buffer, that of a pull waiting for frames")
     for r in d["rows"]:
         rate = f"{r['calls_per_sec']:9.1f} calls/s" if r.get("calls_per_sec") is not None else f"{r['n_calls']:>9} calls  "
-        lines.append(f"  {100 * (r['share'] or 0):5.1f}%  {r['avg_us']:9.2f} us/call  {rate}  {_task(r['task'])}")
+        stage = f"  [stage {r['stage']}]" if r.get("stage") is not None else ""
+        lines.append(f"  {100 * (r['share'] or 0):5.1f}%  {r['avg_us']:9.2f} us/call  {rate}  {_task(r['task'])}{stage}")
     if d.get("observation_share"):
         lines.append(f"  observation (taps and probes): {100 * d['observation_share']:.1f}% of the time")
     return "\n".join(lines)

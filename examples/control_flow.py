@@ -1,8 +1,8 @@
 """Control flow blocks (for, while, if, switch) drawn by the graph widget.
 
-    PYTHONPATH=<dir with a streampu that has spu.For> .venv314/bin/python examples/control_flow.py --kind for
+    .venv/bin/python examples/control_flow.py --kind for
 
-`--kind` picks the structure, described with the `with` statements of StreamPU (docs: rtajan.github.io/pystreampu/guides/control_flow/):
+`--kind` picks the structure, described with the `with` statements of StreamPU (docs: aff3ct.github.io/pystreampu/guides/control_flow/):
     for     `spu.For(5, x)`: a body repeated 5 times
     while   `spu.While(lambda v: v[0] < 100, x)`
     if      `spu.If` / `spu.Elif` / `spu.Else` on a counter that changes at every frame
@@ -10,7 +10,7 @@
     nested  an `If` inside a `For`, a `For` inside a `While`
 Conditions on sockets use Python operators on arrays: `==` compares, `&` and `|` are the bitwise operators (StreamPU has
 no `&&` / `||`; `x[0] & 1` keeps the low bit, `(x[0] & 1) == 0` tests it, with the parentheses `==` needs).
-Needs the `with` blocks of pystreampu, which the installed StreamPU packages do not have yet (see docs/guide/control-flow.md).
+Needs the `with` blocks of StreamPU 1.5.0rc3 or later.
 """
 import argparse
 

@@ -98,6 +98,11 @@
 .spulse .cluster.block.for,.spulse .cluster.block.while{--blk:#b07a1f}
 .spulse .cluster.block.if,.spulse .cluster.block.switch{--blk:#7a52c7}
 .spulse .cluster.block.path{--blk:var(--muted)}
+/* pipeline stages (g.pipeline, see spulse/pipeline.py): a block per stage; the links through a buffer are dashed */
+.spulse .cluster.block.stage{--blk:#2f8f6f}
+.spulse .cluster.block.stage rect{fill:color-mix(in srgb,var(--blk) 5%,var(--cluster));stroke-width:1.6}
+.spulse .edge.buffer path.line{stroke-dasharray:7 4}
+.spulse .edge.buffer text.buftag{display:block;fill:#2f8f6f;font-size:10.5px;font-weight:600}
 .spulse .cluster.block.path rect{fill:transparent;stroke-dasharray:3 3;stroke-width:1}
 .spulse .cluster.block.path text{font-size:10.5px;font-weight:500}
 .spulse .node.glyph .dec{font-size:14px;font-weight:700;fill:#b07a1f}
@@ -840,6 +845,8 @@
       for (const t of rows) maxShare[t.part || 0] = Math.max(maxShare[t.part || 0] || 1e-12, t.share);
       const header = p => {
         const share = `${(100 * p.thread_share).toFixed(0)} % of the sequence thread time`;
+        // a stage of a pipeline: its name says its threads; its tasks wait for each other through the buffers
+        if (p.stage != null) return `<tr class="part"><td colspan="${visible().length}"><b>${esc(p.name)}</b>% computed within this stage</td></tr>`;
         const info = p.isolated
           ? `dedicated thread${p.fifo ? " + FIFO" : ""} · read: ${share}${p.fifo ? ` · FIFO ${fifoText(p.fifo)} frames` : ""}`
           : share;
@@ -1012,6 +1019,7 @@
       if (s === d) continue;
       const k = s + ">" + d;
       if (!merged.has(k)) merged.set(k, { source: s, target: d, sockets: [] });
+      if (e.buffer !== undefined || e.adaptor) Object.assign(merged.get(k), { buffer: e.buffer, adaptor: !!e.adaptor, stages: e.stages });
       // keep the tasks of each socket pair: a bundled link carries pairs of several tasks
       merged.get(k).sockets.push(...e.sockets.map(([a, b]) => [a, b, e.source, e.target]));
     }
@@ -1319,7 +1327,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       const HEAD = 24, ARC = 20, lrLayout = opts.rankdir === "LR";
       const padsOf = id => {
         const b = blockById.get(id), loop = b.kind === "for" || b.kind === "while";
-        const pad = b.kind === "path" ? 8 : 10, head = b.kind === "path" ? 16 : HEAD;   // a branch is only a dotted frame with a small label
+        const pad = b.kind === "path" ? 8 : b.kind === "stage" ? 14 : 10, head = b.kind === "path" ? 16 : HEAD;   // a branch is only a dotted frame with a small label
         return [pad, pad + head, pad + (loop && !lrLayout ? ARC : 0), pad + (loop && lrLayout ? ARC : 0)];   // left, top, right, bottom
       };
       // dagre does not keep what is outside a block away from its border, so each task is laid out as a bigger box that
@@ -1415,7 +1423,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           return r;
         };
         const depthOf = id => { let d = 0; for (let p = liveParent(id); p != null; p = liveParent(p)) d++; return d; };
-        const glyph = { for: "↻ ", while: "↻ ", if: "◇ ", switch: "◇ " };
+        const glyph = { for: "↻ ", while: "↻ ", if: "◇ ", switch: "◇ ", stage: "▤ " };
         for (const id of [...present].sort((a, b) => depthOf(a) - depthOf(b))) {
           const b = blockById.get(id), r = rectOf(id);
           if (!r) continue;
@@ -1425,7 +1433,8 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           if (b.kind === "for" || b.kind === "while") backs.push({ cg, b, r });   // drawn once the ports of the links are known
           svg("title", {}, cg).textContent = ({ for: "Counted loop: the body runs for each iteration (Switcher and Iterator hidden)",
             while: "Loop with a condition (Switcher hidden)", if: "Condition: one branch runs per frame (Switcher hidden)",
-            switch: "Switch: one branch runs per frame (Switcher hidden)", path: "Branch" })[b.kind] || b.kind;
+            switch: "Switch: one branch runs per frame (Switcher hidden)", path: "Branch",
+            stage: "Pipeline stage: a sequence on its own thread(s); the frames come from the stage before through a buffer" })[b.kind] || b.kind;
         }
       }
 
@@ -1461,7 +1470,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       for (const e of vm.edges) {
         const dsts = [...new Set(e.sockets.map(([, b]) => b))].sort();
         if (dsts.length > 1 && isOp(e.target))
-          dsts.forEach((d, i) => drawn.push({ ...e, sockets: e.sockets.filter(([, b]) => b === d), fan: i - (dsts.length - 1) / 2 }));
+          dsts.forEach((d, i) => drawn.push({ ...e, sockets: e.sockets.filter(([, b]) => b === d), fan: i - (dsts.length - 1) / 2, fanOf: dsts.length }));
         else drawn.push(e);
       }
       for (const e of drawn) {
@@ -1490,7 +1499,8 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         }
         if (pts.length === 2) d += ` L${pts[1].x},${pts[1].y}`;
         const ctrl = e.sockets.some(([, dst]) => /ctrl/i.test(dst));
-        const eg = svg("g", { class: "edge" + (ctrl ? " ctrl" : "") }, edgeLayer);
+        const viaBuffer = e.buffer !== undefined || e.adaptor;   // between two stages of a pipeline
+        const eg = svg("g", { class: "edge" + (ctrl ? " ctrl" : "") + (viaBuffer ? " buffer" : "") }, edgeLayer);
         // bundled links get thicker with the number of socket pairs they carry
         eg.style.setProperty("--w", (1.4 + Math.min(4, Math.log2(e.sockets.length))).toFixed(2));
         // color by the type of the data (a bundle of several types keeps the neutral color)
@@ -1517,6 +1527,14 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           const ct = svg("text", { class: "casetag", x: c0.x + (lr ? 6 : 5), y: c0.y + (lr ? -4 : 13),
             "text-anchor": lr ? "start" : "start" }, eg);
           ct.textContent = caseName;
+        }
+        if (viaBuffer && !(e.fan > -((e.fanOf || 1) - 1) / 2)) {   // once per link: an operator fed twice splits it in parallel lines
+          const size = e.buffer != null ? e.buffer : null;
+          // in the middle, under the lowest line of the link (a link split for an operator has one line per input, 16 px apart)
+          const bt = svg("text", { class: "buftag", x: mid.x, y: mid.y + 13 + 16 * ((e.fanOf || 1) - 1), "text-anchor": "middle" }, eg);
+          bt.textContent = size != null ? `buffer ${size}` : "buffer";
+          svg("title", {}, eg).textContent = (e.stages ? `From stage ${e.stages[0]} to stage ${e.stages[1]}` : "Between two stages") +
+            (size != null ? `, through a buffer of ${size} frame${size > 1 ? "s" : ""}` : ", through a buffer");
         }
         const srcs = compactNames([...new Set(e.sockets.map(([a]) => a))]);
         const dsts = compactNames([...new Set(e.sockets.map(([, b]) => b))]);
@@ -1857,6 +1875,24 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         });
         blocks = st.blocks;
         glyphs = st.glyphs || {}; cases = st.cases || {};   // Switcher tasks drawn as a demultiplexer / multiplexer
+      }
+      // Pipeline (g.pipeline, see spulse/pipeline.py): a block per stage around its tasks (and around the loops and conditions
+      // it holds); the push / pull tasks of the adaptors are hidden, unless opts.adaptors, and the links go across the stages.
+      const pl = g.pipeline;
+      if (pl) {
+        if (!opts.adaptors) {
+          const gone = new Set(pl.adaptors);
+          const live = new Set(graph.tasks.filter(t => !gone.has(t.id)).map(t => t.id));
+          graph = Object.assign({}, graph, {
+            tasks: graph.tasks.filter(t => !gone.has(t.id)),
+            edges: graph.edges.filter(e => !gone.has(e.source) && !gone.has(e.target))
+              .concat(pl.edges.filter(e => live.has(e.source) && live.has(e.target))),
+          });
+        }
+        const stageOf = {};
+        for (const s of pl.stages) for (const id of s.tasks) stageOf[id] = "stage" + s.id;
+        const inner = (blocks || []).map(b => b.parent != null ? b : Object.assign({}, b, { parent: stageOf[b.tasks[0]] }));
+        blocks = pl.stages.map(s => ({ id: "stage" + s.id, kind: "stage", label: s.label, tasks: s.tasks, parent: null })).concat(inner);
       }
       graph.byId = Object.fromEntries(graph.tasks.map(t => [t.id, t]));
       groups = findRepeatedGroups(graph);

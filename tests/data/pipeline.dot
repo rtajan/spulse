@@ -1,0 +1,152 @@
+digraph Pipeline {
+	compound=true;
+	subgraph "cluster_Stage 0" {
+		node [style=filled];
+	subgraph "cluster_Sub-sequence 0 (depth = 0)_0x839e00300" {
+		node [style=filled];
+		subgraph "cluster_0x100e1b850_0x838cec418" {
+			node [style=filled];
+			subgraph "cluster_0x837c140d0" {
+				node [style=filled];
+				"0x100e1d288"[label="out[0]:out"];
+				"0x100e1eea8"[label="out[1]:status"];
+				label="initialize (id = 0)";
+				color=blue;
+			}
+			label="Initializer\nexec order: [0]\naddr: 0x100e1b850";
+			color=blue;
+		}
+		subgraph "cluster_0x837c05f80_0x838cee418" {
+			node [style=filled];
+			subgraph "cluster_0x837c140d8" {
+				node [style=filled];
+				"0x837c109d8"[label="in[0]:in0", penwidth="2.0"];
+				"0x837c10a98"[label="out[1]:status"];
+				label="push (id = 1)";
+				color=green;
+			}
+			label="Adaptor_m_to_n\nAdp_m_to_n_0\nexec order: [1]\naddr: 0x837c05f80";
+			color=green;
+		}
+		label="Sub-sequence 0 (depth = 0)";
+		color=blue;
+	}
+		label="Pipeline stage 0 (1 thread(s))";
+		color=blue;
+	}
+	subgraph "cluster_Stage 1" {
+		node [style=filled];
+	subgraph "cluster_Sub-sequence 0 (depth = 0)_0x839e00600" {
+		node [style=filled];
+		subgraph "cluster_0x837c05f80_0x838cee818" {
+			node [style=filled];
+			subgraph "cluster_0x838e6c4c0" {
+				node [style=filled];
+				"0x837c10b58"[label="out[0]:out0"];
+				"0x837c10c18"[label="out[1]:status"];
+				label="pull (id = 0)";
+				color=green;
+			}
+			label="Adaptor_m_to_n\nAdp_m_to_n_0\nexec order: [0]\naddr: 0x837c05f80";
+			color=green;
+		}
+		subgraph "cluster_0x838c04600_0x838cec818" {
+			node [style=filled];
+			subgraph "cluster_0x838e6c4c8" {
+				node [style=filled];
+				"0x100e1ef68"[label="in[0]:in", penwidth="2.0"];
+				"0x100e1f1e8"[label="out[1]:out"];
+				"0x100e1f2a8"[label="out[2]:status"];
+				label="increment (id = 1)";
+				color=blue;
+			}
+			label="Incrementer\nexec order: [1]\naddr: 0x838c04600";
+			color=blue;
+		}
+		subgraph "cluster_0x838c046c0_0x838ced018" {
+			node [style=filled];
+			subgraph "cluster_0x838e6c4d0" {
+				node [style=filled];
+				"0x837c100d8"[label="in[0]:in", penwidth="2.0"];
+				"0x837c10198"[label="out[1]:out"];
+				"0x837c10258"[label="out[2]:status"];
+				label="increment (id = 2)";
+				color=blue;
+			}
+			label="Incrementer\nexec order: [2]\naddr: 0x838c046c0";
+			color=blue;
+		}
+		subgraph "cluster_0x838c04780_0x838ced818" {
+			node [style=filled];
+			subgraph "cluster_0x838e6c4d8" {
+				node [style=filled];
+				"0x837c10498"[label="in[0]:in", penwidth="2.0"];
+				"0x837c10558"[label="out[1]:out"];
+				"0x837c10618"[label="out[2]:status"];
+				label="increment (id = 3)";
+				color=blue;
+			}
+			label="Incrementer\nexec order: [3]\naddr: 0x838c04780";
+			color=blue;
+		}
+		subgraph "cluster_0x837c06680_0x838ceec18" {
+			node [style=filled];
+			subgraph "cluster_0x838e6c4e0" {
+				node [style=filled];
+				"0x837c10cd8"[label="in[0]:in0", penwidth="2.0"];
+				"0x837c10d98"[label="out[1]:status"];
+				label="push (id = 4)";
+				color=green;
+			}
+			label="Adaptor_m_to_n\nAdp_m_to_n_1\nexec order: [4]\naddr: 0x837c06680";
+			color=green;
+		}
+		label="Sub-sequence 0 (depth = 0)";
+		color=blue;
+	}
+		label="Pipeline stage 1 (2 thread(s))";
+		color=blue;
+	}
+	subgraph "cluster_Stage 2" {
+		node [style=filled];
+	subgraph "cluster_Sub-sequence 0 (depth = 0)_0x839e00900" {
+		node [style=filled];
+		subgraph "cluster_0x837c06680_0x838cef018" {
+			node [style=filled];
+			subgraph "cluster_0x837c140f0" {
+				node [style=filled];
+				"0x837c10e58"[label="out[0]:out0"];
+				"0x837c10f18"[label="out[1]:status"];
+				label="pull (id = 0)";
+				color=green;
+			}
+			label="Adaptor_m_to_n\nAdp_m_to_n_1\nexec order: [0]\naddr: 0x837c06680";
+			color=green;
+		}
+		subgraph "cluster_0x100e1f470_0x838cee018" {
+			node [style=filled];
+			subgraph "cluster_0x837c140f8" {
+				node [style=filled];
+				"0x837c10858"[label="in[0]:in", penwidth="2.0"];
+				"0x837c10918"[label="out[1]:status"];
+				label="finalize (id = 1)";
+				color=blue;
+			}
+			label="Finalizer\nexec order: [1]\naddr: 0x100e1f470";
+			color=blue;
+		}
+		label="Sub-sequence 0 (depth = 0)";
+		color=blue;
+	}
+		label="Pipeline stage 2 (1 thread(s))";
+		color=blue;
+	}
+	"0x100e1d288" -> "0x837c109d8"
+	"0x837c10b58" -> "0x100e1ef68"
+	"0x100e1f1e8" -> "0x837c100d8"
+	"0x837c10198" -> "0x837c10498"
+	"0x837c10558" -> "0x837c10cd8"
+	"0x837c109d8" -> "0x837c10b58" [ltail="cluster_0x837c05f80_0x838cee418" lhead="cluster_0x837c05f80_0x838cee818" color="green" style="dashed"];
+	"0x837c10e58" -> "0x837c10858"
+	"0x837c10cd8" -> "0x837c10e58" [ltail="cluster_0x837c06680_0x838ceec18" lhead="cluster_0x837c06680_0x838cef018" color="green" style="dashed"];
+}

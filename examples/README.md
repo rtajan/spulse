@@ -17,6 +17,7 @@ Run them from the repository root with the environment where `spulse` and `strea
 | [basics/07_switch.py](basics/07_switch.py) | a `switch` block with two cases and a default | `spulse run examples/basics/07_switch.py` |
 | [basics/08_slider.py](basics/08_slider.py) | a slider that changes the sequence while it runs | `python examples/basics/08_slider.py` |
 | [basics/09_sine.py](basics/09_sine.py) | a tap on a signal: time, spectrum, waterfall | `python examples/basics/09_sine.py` |
+| [basics/10_pipeline.py](basics/10_pipeline.py) | a pipeline of three stages: a block per stage, links through a buffer, profile by stage | `spulse run examples/basics/10_pipeline.py` |
 
 ## Widgets: one small script each
 
@@ -40,6 +41,7 @@ Each script is a source of its own, one layout written inline, and a few lines o
 | --- | --- |
 | [signals.py](signals.py) | two signal sources (tone, noisy QPSK) with taps; options for probes, double tap, full speed |
 | [control_flow.py](control_flow.py) | `for`, `while`, `if`, `switch` and nesting (`--kind`) |
+| [bpsk_ber.py](bpsk_ber.py) | uncoded BPSK over AWGN measured by the sequence: Eb/N0 slider, BER curve against the theory, constellation, histogram of I |
 | [analysis.py](analysis.py) | a link to analyse: eye, spectrum with peaks, difference to a reference, trend, error rate against SNR, alerts, log |
 | [monitor_streampu.py](monitor_streampu.py) | a sequence and a loop of your own, watched by `SequenceMonitor` |
 

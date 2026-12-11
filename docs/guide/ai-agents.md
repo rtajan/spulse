@@ -24,6 +24,8 @@ Both are clients of the [HTTP API](api-http.md) of a normal session: the page, t
 | `profile`, `output` | the tasks that take the most time; the last lines the script printed |
 | `stop` | stops the session |
 
+A [pipeline](pipelines.md) has no debug mode: `graph` (with a `stage` block per stage and the adaptors marked), `status`, `continue`, `pause`, `profile` (shares within each stage) and `stop` work; `step`, the breakpoints, `inspect` and `eval` answer that they are not available for a pipeline.
+
 Tasks are given by name (`mul`, `Binaryop<mul>.perform`) or by id (`#4`); a name that matches several tasks is refused with their ids. The tasks SPUlse inserts to observe sockets never appear. Every output is bounded in size, so a long sequence or a large socket cannot flood the agent's context.
 
 ## Composing a page

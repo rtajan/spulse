@@ -108,7 +108,7 @@ async function main() {
 
   const s2 = await start(launchArgs({ auto: false, probes: false }));
   const info2 = await s2.api.get("/api/info");
-  check("launch: no --port without a port, no --auto when auto is false, no probes", info2.args.slice(3).join(" ") === "seq.py --n 3" && info2.probes === null, info2);
+  check("launch: no --port without a port, --no-auto when auto is false, no probes", info2.args.slice(3).join(" ") === "--no-auto seq.py --n 3" && info2.probes === null, info2);
   await s2.stop();
 
   // a script that ends before SPUlse starts: the error says so, and the output was forwarded
