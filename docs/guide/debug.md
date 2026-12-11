@@ -101,7 +101,7 @@ A breakpoint of a Python debugger (VS Code's Python debugger, `debugpy`, PyCharm
 
 ## Limits
 
-- **Single-thread sequence**: a pipelined multi-stage sequence cannot be stepped.
+- **Single-thread sequence**: a [pipeline](pipelines.md) (stages on their own threads) cannot be stepped; SPUlse shows its graph by stages, its profile, and runs, pauses and stops it.
 - **Overhead**: when stepping, each task costs a Python call (about 0.4 µs); normal running is not slowed down.
 - **Real-time source** (one that cannot wait, such as a device that streams samples): stopping loses samples.
 - **Not yet**: actions other than stopping (capture, count, log) and conditions on duration or counters; any connected client can drive (the server listens on 127.0.0.1 by default).

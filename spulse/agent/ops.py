@@ -45,10 +45,15 @@ def check_layout(paths, agent=None):
     return {"files": files, "live": declared is not None, "ok": not any(f["errors"] for f in files)}
 
 
+NO_DEBUG = ("not available for a pipeline: its stages run at the same time, so there is no step, breakpoint, inspect "
+            "or eval; graph, status, continue, pause, profile and stop work")
+
+
 class Agent:
     def __init__(self, session):
         self.session = session
         self._tasks = None
+        self._graph = None
 
     @classmethod
     def connect(cls, session_file=None, cwd=None):
@@ -60,7 +65,21 @@ class Agent:
 
     # ------------------------------------------------------------------ reading the session
 
+    def _graph_data(self):
+        if self._graph is None:
+            self._graph = self.session.get("/api/graph")
+        return self._graph
+
+    def is_pipeline(self):
+        """True when the session observes a pipeline (stages that run at the same time: no debug mode)."""
+        return bool(self._graph_data().get("pipeline"))
+
+    def _no_debug(self):
+        if self.is_pipeline():
+            raise AgentError(NO_DEBUG)
+
     def _debug_state(self):
+        self._no_debug()
         d = self.session.get("/api/source?id=state:debug").get("data")
         if d is None:
             raise AgentError("the sequence is not in debug mode (one thread): start it with spulse ctl start, or SPUlse debug mode")
@@ -70,6 +89,8 @@ class Agent:
         """``[{id, name, module, label, tap}]`` of every task; ``tap`` marks the ones SPUlse inserted to observe sockets."""
         if self._tasks is None:
             src = next((s for s in self.session.get("/api/sources") if s.get("id") == "state:debug"), None)
+            if src is None and self.is_pipeline():   # no debug state: the tasks of the graph (stage after stage)
+                src = {"tasks": self._graph_data().get("tasks", [])}
             if src is None:
                 raise AgentError("the sequence is not in debug mode (one thread): there is no debug state to read")
             self._tasks = [{"id": t["id"], "name": t["name"], "module": t["module"], "label": f"{t['module']}.{t['name']}",
@@ -117,6 +138,11 @@ class Agent:
         """Where the sequence is: ``state`` (running / paused / stopped), ``frame``, the task that ran last and the next one,
         the breakpoint that stopped it (``hit``), the breakpoints, and an error of the loop if any."""
         run = self.session.get("/api/source?id=control:sequence").get("data")
+        if self.is_pipeline():   # no position: every stage runs at the same time
+            return {"state": {0: "stopped", 1: "running", 2: "paused"}.get(run, "unknown"), "frame": None, "last": None,
+                    "next": None, "mid_frame": False, "hit": None, "error": None, "debugger": False, "breakpoints": [],
+                    "pipeline": [{"stage": s["id"], "label": s["label"], "threads": s["threads"], "buffer": s.get("buffer")}
+                                 for s in self._graph_data()["pipeline"]["stages"]]}
         d = self._debug_state()
         hit = d.get("hit")
         if hit and hit.get("task") is not None:
@@ -133,15 +159,24 @@ class Agent:
         return (d.get("frame"), d.get("steps"), d.get("last"), d.get("next"), (d.get("hit") or {}).get("id"))
 
     def graph(self):
-        """The tasks (without the tap tasks), their links, and the control flow blocks (for / while / if / switch)."""
+        """The tasks (without the tap tasks), their links, and the control flow blocks (for / while / if / switch). For a
+        pipeline, a ``stage`` block per stage (the other blocks inside it) and the ``push`` / ``pull`` tasks of the adaptors
+        marked ``adaptor``; their links are those of StreamPU (producer -> push -> pull -> consumer)."""
         g = self.session.get("/api/graph")
         taps = {t["id"] for t in self.tasks() if t["tap"]}
+        pipe = g.get("pipeline") or {}
+        adaptors = set(pipe.get("adaptors", []))
         tasks = [{"id": t["id"], "label": t["label"], "inputs": self._sock_names(g, t["id"], "in"),
-                  "outputs": self._sock_names(g, t["id"], "out")} for t in self.tasks() if not t["tap"]]
+                  "outputs": self._sock_names(g, t["id"], "out"), **({"adaptor": True} if t["id"] in adaptors else {})}
+                 for t in self.tasks() if not t["tap"]]
         edges = [{"source": e["source"], "target": e["target"], "sockets": [list(p) for p in e["sockets"]]}
                  for e in g.get("edges", []) if e["source"] not in taps and e["target"] not in taps]
-        blocks = [{"id": b["id"], "kind": b["kind"], "label": b["label"], "parent": b.get("parent"),
-                   "tasks": [t for t in b.get("tasks", []) if t not in taps]} for b in (g.get("structures") or {}).get("blocks", [])]
+        stage_of = {i: f"stage{s['id']}" for s in pipe.get("stages", []) for i in s["tasks"]}
+        blocks = [{"id": f"stage{s['id']}", "kind": "stage", "label": s["label"], "parent": None,
+                   "tasks": [t for t in s["tasks"] if t not in taps]} for s in pipe.get("stages", [])]
+        blocks += [{"id": b["id"], "kind": b["kind"], "label": b["label"],
+                    "parent": b.get("parent") if b.get("parent") is not None else stage_of.get((b.get("tasks") or [None])[0]),
+                    "tasks": [t for t in b.get("tasks", []) if t not in taps]} for b in (g.get("structures") or {}).get("blocks", [])]
         return {"tasks": tasks[:MAX_TASKS], "edges": edges[:MAX_TASKS * 2], "blocks": blocks[:MAX_TASKS],
                 "truncated": len(tasks) > MAX_TASKS}
 
@@ -209,6 +244,7 @@ class Agent:
 
     def step(self, kind="task", count=1, timeout=10.0):
         """One task (``"task"``), the rest of the frame (``"frame"``) or ``count`` frames (``"frames"``), then the position."""
+        self._no_debug()
         code = {"task": 1, "frame": 2, "frames": 3}.get(kind)
         if code is None:
             raise AgentError(f"step kind {kind!r}: use task, frame or frames")
@@ -242,6 +278,7 @@ class Agent:
     def add_breakpoint(self, task, when="after", socket=None, condition=None):
         """Add a breakpoint before or after ``task`` (name or id), optionally on a socket (name or index) and with a Python
         condition on its data (``max(abs(x)) > 0.8``). The whole list is posted again: ids change, use the returned ones."""
+        self._no_debug()
         if when not in ("before", "after"):
             raise AgentError("when: use before or after")
         tid = self.resolve_task(task)
@@ -264,6 +301,7 @@ class Agent:
 
     def eval_(self, expr):
         """One line of Python run on the loop thread (names: ``x`` ``z`` ``s`` ``sock(task, socket)`` ``frame`` ``np``)."""
+        self._no_debug()
         r = self.session.post("/api/eval", {"expr": expr}, timeout=15)
         text = r.get("result") if r.get("result") is not None else ""
         return {"result": text[:MAX_TEXT] + ("..." if len(text) > MAX_TEXT else ""), "type": r.get("type"), "error": r.get("error")}
@@ -325,13 +363,15 @@ class Agent:
             if total <= 0:
                 raise AgentError("no statistics yet: run some frames first (continue for a second or two, then pause)")
             share = {t["id"]: (t.get("total_duration") or 0) / total for t in known}
+        stages = self.is_pipeline()   # the shares of a pipeline are computed within each stage (its own threads)
         rows = [{"task": self._ref(t["id"]), "share": share[t["id"]], "avg_us": (t.get("avg_duration") or 0) * 1e6,
-                 "calls_per_sec": t.get("calls_per_sec") if windowed else None, "n_calls": t.get("n_calls")}
+                 "calls_per_sec": t.get("calls_per_sec") if windowed else None, "n_calls": t.get("n_calls"),
+                 **({"stage": t.get("part")} if stages else {})}
                 for t in known if t["id"] not in taps]
         rows.sort(key=lambda r: r["share"], reverse=True)
         return {"rows": rows[:max(1, min(int(top), MAX_ROWS))], "n_tasks": len(rows),
                 "observation_share": sum(share[i] for i in taps if i in share), "window": st.get("window"),
-                "running": st.get("running"), "basis": "window" if windowed else "run"}
+                "running": st.get("running"), "basis": "window" if windowed else "run", "per_stage": stages}
 
     def output(self, lines=40):
         """The last lines printed by the script, for a session this agent started (else there is no log to read)."""

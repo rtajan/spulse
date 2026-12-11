@@ -17,6 +17,7 @@ Run them from the repository root with the environment where `spulse` and `strea
 | [basics/07_switch.py](basics/07_switch.py) | a `switch` block with two cases and a default | `spulse run examples/basics/07_switch.py` |
 | [basics/08_slider.py](basics/08_slider.py) | a slider that changes the sequence while it runs | `python examples/basics/08_slider.py` |
 | [basics/09_sine.py](basics/09_sine.py) | a tap on a signal: time, spectrum, waterfall | `python examples/basics/09_sine.py` |
+| [basics/10_pipeline.py](basics/10_pipeline.py) | a pipeline of three stages: a block per stage, links through a buffer, profile by stage | `spulse run examples/basics/10_pipeline.py` |
 
 ## Widgets: one small script each
 

@@ -18,6 +18,7 @@ import webbrowser
 
 from .debugger import mark
 from .monitor import SequenceMonitor, _chatty, _quiet, _under_editor
+from . import pipeline as _pipeline
 from . import session as _session
 from . import settings
 from .tap import Tap, created_taps, probe_all, script_firsts
@@ -39,7 +40,8 @@ def _auto_browser():
 class SPUlse:
     """Observe and drive a StreamPU sequence from the browser.
 
-    ``sequence``: a built ``spu.Sequence``, the one to observe: define it first, then give it. Without it, SPUlse builds
+    ``sequence``: a built ``spu.Sequence``, the one to observe: define it first, then give it. A pipeline (``with
+    spu.pipeline()`` block or ``spu.Pipeline``) is observed by stages, without step by step (see ``spulse/pipeline.py``). Without it, SPUlse builds
     one in ``start``/``run`` from ``firsts`` (by default the first tasks of the script) with ``n_threads`` threads, after
     the taps of the script and the probes. ``probes="all"`` puts an idle tap on every output socket (see ``spulse.tap.probe_all``): every socket
     of the graph can then be observed with a click, for about 0.2 us per probe and per frame (shown in the graph).
@@ -122,6 +124,12 @@ class SPUlse:
 
     def build(self):
         """Build the sequence (once): probes first, then ``spu.Sequence(firsts, n_threads)``."""
+        if _pipeline.is_pipeline(self._sequence):   # a pipeline: probes put by building it again, see spulse/pipeline.py
+            if self.probes == "all":
+                self._sequence, self.probe_taps = _pipeline.rebuild_with_probes(self._sequence, probe_all)
+            else:
+                self._sequence = _pipeline.PipelineView(self._sequence)
+            return self._sequence
         if self._sequence is not None and self.probes == "all" and not self.probe_taps:
             self._sequence = self._rebuild_with_probes(self._sequence)
         if self._sequence is None:
@@ -195,6 +203,9 @@ class SPUlse:
     def _loop(self, n, sleep, each):
         run, seq = self.run_control, self._sequence
         try:
+            if getattr(seq, "is_pipeline", False):
+                self._loop_pipeline(sleep)
+                return
             while True:
                 while run.gate():
                     run.exec(seq, n)
@@ -219,6 +230,26 @@ class SPUlse:
                 pass
         finally:
             self._finished.set()
+
+    def _loop_pipeline(self, sleep):
+        """The loop of a pipeline: no batch, it runs until stopped from the page or done (``RunControl.exec_pipeline``);
+        ``n`` and ``each`` do not apply. A pystreampu without ``Pipeline.exec(stop_condition)`` runs it to its end."""
+        run, pipe = self.run_control, self._sequence
+        can_stop = pipe.can_stop()
+        if not can_stop:
+            print("spulse: this pystreampu cannot pause or stop a pipeline (Pipeline.exec(stop_condition) is missing): "
+                  "it runs until a source is done", flush=True)
+        while True:
+            if run.gate():
+                if can_stop:
+                    run.exec_pipeline(pipe, sleep)
+                else:
+                    pipe.pipeline.exec()
+                if run.state_name != "stopped":   # it ended by itself: a source is done
+                    run.stop()
+                    print("spulse: the pipeline is done; start it again from the page, or Ctrl-C to quit", flush=True)
+            if not run.wait_restart():
+                break
 
     def wait(self, keep_serving=True):
         """Block until Ctrl-C, until a page presses the square of a stopped sequence (quit), or, with ``launch.exitWhenStopped``

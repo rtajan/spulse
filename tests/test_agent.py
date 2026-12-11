@@ -494,3 +494,29 @@ def test_sources_lists_what_a_widget_can_be_bound_to_and_sets_the_automatic_ones
     assert "control:gain  control, 0..60 dB" in text and "tap:Source.out  vector, int32 x8, auto tap" in text
     fake.sources = []
     assert "no source declared" in fmt.sources(agent.sources())
+
+
+@needs_streampu
+def test_a_real_pipeline_is_shown_by_stages_and_refuses_the_step_with_the_reason():
+    a = Agent.start(Path(__file__).resolve().parent.parent / "examples" / "basics" / "10_pipeline.py", timeout=90)
+    pid = a.session.pid
+    try:
+        if not a.is_pipeline():
+            pytest.skip("this streampu has no Pipeline.exec(stop_condition)")
+        st = a.status()
+        assert st["state"] == "paused" and [s["threads"] for s in st["pipeline"]] == [1, 2, 1]
+        g = a.graph()
+        stages = [b for b in g["blocks"] if b["kind"] == "stage"]
+        assert [b["label"] for b in stages] == ["Stage 0 · 1 thread", "Stage 1 · 2 threads", "Stage 2 · 1 thread"]
+        assert sum(1 for t in g["tasks"] if t.get("adaptor")) == 4      # push and pull of the two adaptors
+        for refused in (lambda: a.step("task"), lambda: a.add_breakpoint("increment"), lambda: a.inspect("perform")):
+            with pytest.raises(AgentError, match="not available for a pipeline"):
+                refused()
+        assert a.continue_(1)["how"] == "timeout"   # it runs
+        time.sleep(1.5)
+        prof = a.profile(20)
+        assert prof["per_stage"] and {r["stage"] for r in prof["rows"]} == {0, 1, 2}
+        assert a.pause()["state"] == "paused"
+    finally:
+        assert a.stop()["result"] in ("stopped", "killed")
+    assert not sess._pid_alive(pid)

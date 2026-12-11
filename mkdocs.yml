@@ -70,6 +70,7 @@ nav:
       - VS Code: vscode.md
       - Taps and probes: taps.md
       - Control flow blocks: control-flow.md
+      - Pipelines: pipelines.md
       - Remote access: remote-access.md
   - Customize:
       - Settings: settings.md

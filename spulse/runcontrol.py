@@ -11,9 +11,13 @@ to the end. The script's loop therefore asks SPUlse before every batch::
 carries out a requested statistics reset between two batches, on the thread that runs the
 sequence (the counters of a task must not be reset while it executes). A request is thus
 applied at the next batch boundary: the smaller the batch, the quicker the reaction.
+
+A pipeline (``spulse/pipeline.py``) has no batch: ``exec_pipeline`` runs it with a stop condition that StreamPU calls
+after each frame of its last stage, and that condition plays the part of ``gate``.
 """
 
 import threading
+import time
 
 STOPPED, RUNNING, PAUSED = 0, 1, 2
 STEP_TASK, STEP_FRAME, STEP_N = 1, 2, 3   # the values of control:debug_step
@@ -43,6 +47,7 @@ class RunControl:
         self._reset_pending = False
         self.gate_calls = 0
         self.loop_thread = None    # the thread that runs the sequence (the one a Python debugger stops at a breakpoint), set by exec
+        self.no_debug = None       # why there is no debug mode, when it is known (a pipeline): said instead of "not enabled"
 
     @property
     def state(self):
@@ -95,7 +100,7 @@ class RunControl:
         answer, see ``Stepper.evaluate``. Paused, the answer is immediate; running, it comes at the next batch boundary.
         Callable from any thread; raises ``ValueError`` when nobody can answer."""
         if self._stepper is None:
-            raise ValueError("debug mode is not enabled")
+            raise ValueError(self.no_debug or "debug mode is not enabled")
         req = {"text": text, "done": threading.Event(), "out": None}
         with self._cond:
             if self._state == STOPPED:
@@ -195,6 +200,36 @@ class RunControl:
         finally:
             self._stepper.publish(True)
 
+    def exec_pipeline(self, pipeline, sleep=0.0):
+        """Run a pipeline (``spulse.pipeline.PipelineView``) until it is stopped or done: call this after a ``gate()`` that
+        returned ``True``, instead of ``exec``. Returns once the pipeline has stopped (state ``STOPPED``, or a source is done).
+
+        StreamPU calls the stop condition after each frame of the last stage, on its thread(s). The condition applies a
+        requested reset of the statistics (the other stages may be running then: the counters are approximate), waits
+        while the pipeline is paused (the last stage stops, the other ones once their buffers are full), returns ``True``
+        once it is stopped, and sleeps ``sleep`` seconds between frames.
+        """
+        self._exec_used = True
+        self.loop_thread = threading.current_thread()
+
+        def stop():
+            with self._cond:
+                while True:
+                    if self._reset_pending:
+                        self._reset_pending = False
+                        if self._reset is not None:
+                            self._reset()
+                    if self._state == STOPPED:
+                        return True
+                    if self._state == RUNNING:
+                        break
+                    self._cond.wait()
+            if sleep:
+                time.sleep(sleep)
+            return False
+
+        pipeline.exec(stop)
+
     def _break(self):
         """A breakpoint stopped the sequence while it ran: pause it where it is and tell the pages (on the thread of the loop)."""
         with self._cond:
@@ -208,7 +243,7 @@ class RunControl:
     def set_breakpoints(self, items):
         """Replace the breakpoints (see ``Stepper.set_breakpoints``) and tell the pages. Callable from any thread."""
         if self._stepper is None:
-            raise ValueError("debug mode is not enabled")
+            raise ValueError(self.no_debug or "debug mode is not enabled")
         self._stepper.set_breakpoints(items)
         self._stepper.publish_state(self._state == PAUSED)
 
@@ -216,7 +251,7 @@ class RunControl:
         """Add a breakpoint on a task (its index, its ``Task``, or its name) and return its id. ``when``: ``"after"`` the task
         has run (default) or ``"before"`` it runs. ``condition``: see ``spulse/breakpoints.py``; empty, it stops every time."""
         if self._stepper is None:
-            raise ValueError("debug mode is not enabled")
+            raise ValueError(self.no_debug or "debug mode is not enabled")
         idx = self._stepper.task_index(task)
         items = [b.to_dict() for b in self._stepper.breakpoints]
         items.append({"task": idx, "condition": condition, "socket": socket, "enabled": enabled, "when": when})
@@ -227,7 +262,7 @@ class RunControl:
         """Ask for a step (``STEP_TASK``, ``STEP_FRAME`` or ``STEP_N`` frames); only while paused, taken at the next ``gate``."""
         kind = int(kind)
         if self._stepper is None:
-            raise ValueError("debug stepping is not enabled")
+            raise ValueError(self.no_debug or "debug stepping is not enabled")
         if kind not in (STEP_TASK, STEP_FRAME, STEP_N):
             raise ValueError(f"unknown step {kind}")
         with self._cond:
@@ -241,7 +276,7 @@ class RunControl:
     def set_selection(self, task=None, socket=None):
         """Choose the task (-1: the one that ran last) and the socket whose data are sent to the pages."""
         if self._stepper is None:
-            raise ValueError("debug stepping is not enabled")
+            raise ValueError(self.no_debug or "debug stepping is not enabled")
         with self._cond:
             if task is not None:
                 self._stepper.selected_task = int(task)

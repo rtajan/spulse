@@ -438,6 +438,13 @@
       "description": "Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too.",
       "scope": "widget graph"
     },
+    "graph.adaptors": {
+      "type": "boolean",
+      "default": false,
+      "x-section": "display",
+      "description": "Pipeline: draw the push and pull tasks of the adaptors between two stages. Off, a link goes straight from the producer to the consumer across the stages, dashed: the frames go through a buffer.",
+      "scope": "widget graph"
+    },
     "graph.operators": {
       "type": "boolean",
       "default": true,

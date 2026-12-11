@@ -89,6 +89,8 @@ JSON files get completion and checks: `.spulse/settings.json` (all the [settings
 
 ## What is not there yet
 
+F5 on a script that builds a [pipeline](pipelines.md) stops at once with the reason: a pipeline has no step by step. Run it with `spulse run`; the SPUlse view and the page then show its tasks, its profile and its stages.
+
 A tree view of tasks and probes in the side bar, and a settings UI generated from the schema (the JSON file with completion does the job).
 
 ## The debug toolbar

@@ -269,19 +269,20 @@ def _probe_name(tsk, sckt, used):
     return name
 
 
-def probe_all(firsts=None, every=1, max_elmts=4096, fps=20, skip=None):
+def probe_all(firsts=None, every=1, max_elmts=4096, fps=20, skip=None, candidates=None):
     """Put an idle tap on every output socket reachable from ``firsts`` and return the taps. Without ``firsts``: the graph
     the script has bound so far (``script_firsts()``).
 
     Must run before the sequence is built. An idle tap only counts frames (about 0.2 us per frame, with
     the GIL); it copies while a page observes it. Skipped: the sockets a tap already observes, the ``status`` sockets (return code of a task), modules with ``n_frames != 1``, the taps themselves, and the tasks for which ``skip(task)`` is true.
+    ``candidates``: the tasks to look among (see ``tasks_from``; default: every task of the script's main context).
     """
     firsts = script_firsts() if firsts is None else firsts
     used = {t.name for t in created_taps()}
     # sockets a declared tap already observes: no second probe on them
     observed = {(id(t.source_task), t.source_socket) for t in created_taps()}
     taps = []
-    for tsk in tasks_from(firsts):
+    for tsk in tasks_from(firsts, candidates):
         mdl = tsk.module
         if getattr(mdl, "n_frames", 1) != 1:
             continue

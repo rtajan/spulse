@@ -16,6 +16,7 @@ export class GraphWidget extends SequenceView {
       direction: { type: "string", enum: ["LR", "TB"], default: "LR", description: "Graph direction: left to right or top to bottom." },
       sockets: { type: "boolean", default: true, "x-section": "display", description: "Write the socket names on each link and, when the sequence is paused in the debugger, the first 4 values of the socket." },
       structures: { type: "boolean", default: true, "x-section": "display", description: "Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too." },
+      adaptors: { type: "boolean", default: false, "x-section": "display", description: "Pipeline: draw the push and pull tasks of the adaptors between two stages. Off, a link goes straight from the producer to the consumer across the stages, dashed: the frames go through a buffer." },
       operators: { type: "boolean", default: true, "x-section": "display", description: "Draw the operators (Binaryop<add>, Unaryop<neg>...) as a circle holding their symbol (+, \u2212, \u00d7...) instead of a task card." },
       constants: { type: "boolean", default: true, "x-section": "display", description: "Draw a constant (an array built with streampu.array) as a pill holding its value." },
       slicers: { type: "boolean", default: true, "x-section": "display", description: "Draw a Slicer as a box holding its slice: x[a:b:c] (an omitted bound stays empty), x[i] for one index." },
@@ -37,7 +38,7 @@ export class GraphWidget extends SequenceView {
   extraOptions() {
     this.panels = new Map();  // probe id -> its open panel
     return {
-      controls: false, toolbar: false, sockets: this.props.sockets, rankdir: this.props.direction, structures: this.props.structures, tapProbes: this.props.tapProbes,
+      controls: false, toolbar: false, sockets: this.props.sockets, rankdir: this.props.direction, structures: this.props.structures, adaptors: this.props.adaptors, tapProbes: this.props.tapProbes,
       operators: this.props.operators, constants: this.props.constants, incrementers: this.props.incrementers, slicers: this.props.slicers, linkColors: this.props.linkColors,
       // taps are drawn as probes: a click opens (or closes) a panel observing the tap
       onProbe: probe => this.toggleProbe(probe),

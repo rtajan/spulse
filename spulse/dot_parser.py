@@ -3,6 +3,11 @@
 ``Sequence.export_dot`` draws one node per socket, nested in a cluster per task,
 per module and per sub-sequence. For display we only keep one node per task and
 merge socket-to-socket edges into task-to-task edges.
+
+``Pipeline.export_dot`` adds a cluster per stage around those of its sequence; the ``id = N`` of the tasks starts
+again at 0 in each stage, so a task of a pipeline gets the id ``N`` plus the number of tasks of the stages before it
+(the order of ``spulse.pipeline.PipelineView.tasks``). The links between the ``push`` and ``pull`` tasks of an
+adaptor (dashed in the dot) are marked ``"adaptor": True``.
 """
 
 import re
@@ -10,6 +15,7 @@ import re
 _TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|->|[{}\[\]=;,]|[^\s{}\[\]=;,"]+', re.S)
 _TASK_LABEL = re.compile(r"^(?P<name>.+) \(id = (?P<id>\d+)\)$")
 _SUBSEQ_LABEL = re.compile(r"^Sub-sequence (?P<id>\d+) \(depth = (?P<depth>\d+)\)$")
+_STAGE_LABEL = re.compile(r"^Pipeline stage (?P<id>\d+) \((?P<threads>\d+) thread\(s\)\)$")
 _SOCKET_LABEL = re.compile(r"^(?P<dir>in|out|fwd)\[(?P<idx>\d+)\]:(?P<name>.+)$")
 
 
@@ -95,16 +101,32 @@ def _module_info(label):
     return cls, (lines[1] if len(lines) > 1 else cls)
 
 
+def _stage_of(cluster):
+    """The stage of a pipeline that holds ``cluster`` (its index), or ``None`` out of a pipeline."""
+    while cluster is not None:
+        m = _STAGE_LABEL.match(cluster.attrs.get("label", ""))
+        if m:
+            return int(m["id"])
+        cluster = cluster.parent
+    return None
+
+
 def parse_sequence_dot(text):
-    """Return ``{"tasks": [...], "edges": [...], "subsequences": [...]}``.
+    """Return ``{"tasks": [...], "edges": [...], "subsequences": [...]}``, plus ``"stages"`` for a pipeline.
 
     Task ``id`` values are those printed by StreamPU (``"name (id = N)"``), which
-    follow the order of ``Sequence.get_tasks_per_threads()[0]``.
+    follow the order of ``Sequence.get_tasks_per_threads()[0]``; in a pipeline, they follow the stages one after the
+    other and each task has its ``"stage"``.
     """
     root, raw_edges = _parse(text)
     tasks, subsequences, socket_owner = [], [], {}
+    stages = {}   # index -> number of threads, for a pipeline
 
     for cl in _walk(root):
+        m = _STAGE_LABEL.match(cl.attrs.get("label", ""))
+        if m:
+            stages[int(m["id"])] = int(m["threads"])
+            continue
         m = _SUBSEQ_LABEL.match(cl.attrs.get("label", ""))
         if m:
             subsequences.append({"id": int(m["id"]), "depth": int(m["depth"])})
@@ -124,25 +146,47 @@ def parse_sequence_dot(text):
             "subsequence": int(ss["id"]) if ss else 0,
             "sockets": [],
         }
+        stage = _stage_of(cl)
+        if stage is not None:
+            task["stage"] = stage
         for node_id, attrs in cl.nodes:
             sm = _SOCKET_LABEL.match(attrs.get("label", ""))
             if sm:
                 task["sockets"].append({"dir": sm["dir"], "name": sm["name"]})
-                socket_owner[node_id] = (task["id"], sm["name"])
+                socket_owner[node_id] = (task["id"], sm["name"], stage or 0)
         tasks.append(task)
 
-    merged = {}
-    for src, dst, _ in raw_edges:
+    if stages:   # ids restart at 0 in each stage: shift them by the tasks of the stages before
+        count = dict.fromkeys(stages, 0)
+        for t in tasks:
+            count[t.get("stage", 0)] = max(count.get(t.get("stage", 0), 0), t["id"] + 1)
+        offset, acc = {}, 0
+        for st in sorted(count):
+            offset[st], acc = acc, acc + count[st]
+        for t in tasks:
+            t["id"] += offset[t.get("stage", 0)]
+    else:
+        offset = {0: 0}
+    socket_owner = {node: (tid + offset[stg], name) for node, (tid, name, stg) in socket_owner.items()}
+
+    merged, dashed = {}, set()
+    for src, dst, attrs in raw_edges:
         if src not in socket_owner or dst not in socket_owner:
             continue
         (t_src, s_src), (t_dst, s_dst) = socket_owner[src], socket_owner[dst]
         if t_src == t_dst:
             continue
         merged.setdefault((t_src, t_dst), []).append([s_src, s_dst])
+        if attrs.get("style") == "dashed":
+            dashed.add((t_src, t_dst))
 
-    edges = [{"source": s, "target": t, "sockets": socks} for (s, t), socks in merged.items()]
+    edges = [{"source": s, "target": t, "sockets": socks, **({"adaptor": True} if (s, t) in dashed else {})}
+             for (s, t), socks in merged.items()]
     tasks.sort(key=lambda t: t["id"])
-    return {"tasks": tasks, "edges": edges, "subsequences": subsequences}
+    out = {"tasks": tasks, "edges": edges, "subsequences": subsequences}
+    if stages:
+        out["stages"] = [{"id": s, "threads": stages[s]} for s in sorted(stages)]
+    return out
 
 
 def align_to_tasks(graph, tasks):

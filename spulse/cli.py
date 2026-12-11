@@ -82,8 +82,10 @@ def run_script(script, argv=(), port=None, auto=True):
             main.__file__ = str(path.resolve())
             sys.modules["__main__"] = main
             from .pulse import debug
-            # a ``with spu.sequence() as seq:`` block has its own context: the main one has no first task, so debug the built sequence
-            built = [v for v in script_globals.values() if type(v).__name__ in ("Sequence", "SequenceBuilder")]
+            # a ``with spu.sequence() as seq:`` block has its own context: the main one has no first task, so debug the built
+            # sequence; a pipeline (``with spu.pipeline()`` or ``spu.Pipeline``) is debugged by stages
+            built = [v for v in script_globals.values()
+                     if type(v).__name__ in ("Sequence", "SequenceBuilder", "Pipeline", "PipelineBuilder")]
             debug(built[-1] if built else None)
     except KeyboardInterrupt:
         return 130
