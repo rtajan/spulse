@@ -8,7 +8,7 @@ The graph draws loops and conditions the way the code writes them, instead of as
 - `↻ while`: the test is shown. The tasks that compute the condition (and the counter of `max_iter`) are inside the block, the condition arrives as a dashed link at a **diamond** (the `commute` of the `Switcher`, marked `?`), which sends the value to the body (and the dotted arc brings it back) or out of the block. A `for` has no test to show: its counter stays hidden.
 - Blocks nest: an `if` in a `for` in a `while` is drawn as three nested blocks.
 
-Try them with [examples/control_flow.py](https://github.com/rtajan/spulse/blob/main/examples/control_flow.py) `--kind for|while|if|switch|nested` (needs StreamPU 1.5.0rc3 or later, for its `with` blocks).
+Try them with [examples/control_flow.py](https://github.com/rtajan/spulse/blob/main/examples/control_flow.py) `--kind for|while|if|switch|nested`.
 
 The `Switcher` (`select`, `commute`) and the `Iterator` of a `for` are hidden, and the links go round them: into the body, out of the body. What is fed by the exit of a loop stays outside it, even when it shares a module with a task of the body. They are recognised from the graph, so they appear for the `with` blocks of `streampu` (`If`, `Switch`, `For`, `While`) as well as for a loop wired by hand.
 

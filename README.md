@@ -1,13 +1,13 @@
 <h1 align="center">SPUlse</h1>
 
 <p align="center">
-  <b>A debugger for <a href="https://github.com/rtajan/pystreampu">StreamPU</a> sequences.</b><br>
+  <b>A debugger for <a href="https://github.com/aff3ct/pystreampu">StreamPU</a> sequences.</b><br>
   Pause, step one task at a time, stop on a condition on the data, and see every socket as a signal,<br>
   in your browser, in VS Code, or driven by an AI agent.
 </p>
 
 <p align="center">
-  <a href="https://rtajan.pages.bordeaux-inp.fr/spulse/"><img src="https://img.shields.io/badge/docs-online-3f51b5" alt="Documentation"></a>
+  <a href="https://rtajan.github.io/spulse/"><img src="https://img.shields.io/badge/docs-online-3f51b5" alt="Documentation"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-3776ab" alt="Python 3.10+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
 </p>
@@ -21,7 +21,7 @@
   <a href="docs/guide/tutorial.md"><b>Tutorial</b></a> ·
   <a href="docs/guide/ides.md">Your editor</a> ·
   <a href="docs/guide/ai-agents.md">AI agents</a> ·
-  <a href="https://rtajan.pages.bordeaux-inp.fr/spulse/">Documentation</a> ·
+  <a href="https://rtajan.github.io/spulse/">Documentation</a> ·
   <a href="examples/README.md">Examples</a>
 </p>
 
@@ -167,7 +167,7 @@ Stepping needs a **single-threaded** sequence, and a real-time source loses samp
 
 ## Documentation
 
-**Read it online: <https://rtajan.pages.bordeaux-inp.fr/spulse/>**
+**Read it online: <https://rtajan.github.io/spulse/>**
 
 The sources are in [docs/guide/](docs/guide/index.md); to build the site locally:
 

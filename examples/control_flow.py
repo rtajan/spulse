@@ -10,7 +10,6 @@
     nested  an `If` inside a `For`, a `For` inside a `While`
 Conditions on sockets use Python operators on arrays: `==` compares, `&` and `|` are the bitwise operators (StreamPU has
 no `&&` / `||`; `x[0] & 1` keeps the low bit, `(x[0] & 1) == 0` tests it, with the parentheses `==` needs).
-Needs the `with` blocks of StreamPU 1.5.0rc3 or later.
 """
 import argparse
 
