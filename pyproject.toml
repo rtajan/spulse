@@ -19,11 +19,11 @@ dependencies = [
     # Built from source the first time (C++ compiler and CMake needed); skipped when a streampu
     # distribution is already installed. Pinned to a commit of the develop branch: keep it the same
     # as PYSTREAMPU_COMMIT in .gitlab-ci.yml.
-    "streampu @ git+https://github.com/rtajan/pystreampu.git@dac88debc8791c2469202bfec8fee3e779b1ef95",
+    "streampu @ git+https://github.com/rtajan/pystreampu.git@793aca7f9deb01b3b7c4e750ff174cd31f7d422e",
 ]
 
 [project.urls]
-Documentation = "https://rtajan.pages.bordeaux-inp.fr/spulse/"
+Documentation = "https://rtajan.github.io/spulse/"
 Source = "https://github.com/rtajan/spulse"
 
 [project.scripts]

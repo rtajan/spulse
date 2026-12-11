@@ -1,4 +1,5 @@
-# CI of SPUlse on GitLab. GitHub is a push mirror (Settings > Repository > Mirroring repositories); the pages are built here.
+# CI of SPUlse on GitLab. GitHub is a push mirror (Settings > Repository > Mirroring repositories); the user guide is
+# published from GitHub (.github/workflows/docs.yml, GitHub Pages).
 #
 # The jobs run on the project's own runner (the tag is set once, in `.runner` below). The `tests` job installs StreamPU from
 # source, pinned to a commit: the first run compiles it (about an hour), the next ones find the wheel in the pip cache that
@@ -7,7 +8,6 @@
 stages:
   - test
   - build
-  - deploy
 
 default:
   image: python:3.12
@@ -17,7 +17,7 @@ variables:
   # The pystreampu commit the tests pass with (github.com/rtajan/pystreampu, the mirror of its GitLab repository, branch
   # develop), the same as in pyproject.toml. Pinned to a commit so that pip caches the wheel it builds: with a branch name it
   # would compile again at every job.
-  PYSTREAMPU_COMMIT: "dac88debc8791c2469202bfec8fee3e779b1ef95"
+  PYSTREAMPU_COMMIT: "793aca7f9deb01b3b7c4e750ff174cd31f7d422e"
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   CHROME: /usr/bin/chromium      # read by the browser tests and scripts/browser_check.py (CI=true adds --no-sandbox)
@@ -103,16 +103,3 @@ vsix:
       changes:
         - vscode/**/*
 
-# GitLab Pages: the user guide, published from the default branch only.
-pages:
-  extends: .runner
-  stage: deploy
-  before_script:
-    - pip install -q "mkdocs>=1.6,<2" "mkdocs-material>=9.5"
-  script:
-    - mkdocs build --strict --site-dir public
-  artifacts:
-    paths:
-      - public
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

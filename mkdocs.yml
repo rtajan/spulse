@@ -1,6 +1,6 @@
 site_name: SPUlse
 site_description: A debugger for StreamPU sequences. Step through tasks, break on data, see every socket as a signal, in the browser, VS Code or an AI agent.
-site_url: https://rtajan.pages.bordeaux-inp.fr/spulse/
+site_url: https://rtajan.github.io/spulse/
 repo_url: https://github.com/rtajan/spulse
 repo_name: rtajan/spulse
 edit_uri: edit/main/docs/guide/

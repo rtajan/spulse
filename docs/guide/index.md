@@ -6,7 +6,7 @@ hide:
 
 # SPUlse
 
-**A debugger for [StreamPU](https://github.com/rtajan/pystreampu) sequences.** Pause, step one task at a time, stop on a condition on the data, and see every socket as a signal: in your browser, in VS Code, or driven by an AI agent.
+**A debugger for [StreamPU](https://github.com/aff3ct/pystreampu) sequences.** Pause, step one task at a time, stop on a condition on the data, and see every socket as a signal: in your browser, in VS Code, or driven by an AI agent.
 
 [Install it](installation.md){ .md-button .md-button--primary }
 [Follow the tutorial](tutorial.md){ .md-button }
