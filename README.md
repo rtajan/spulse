@@ -30,7 +30,7 @@
 A StreamPU sequence is a graph of tasks that runs frame after frame, in C++. When a result is wrong, a print or a breakpoint in Python does not tell you **which task** broke the signal, or **on which frame**. SPUlse runs the sequence for you and gives it the tools of a source-level debugger, with **tasks instead of lines** and **sockets instead of variables**:
 
 ```bash
-spulse run my_sequence.py        # your script, unchanged; the page opens, paused
+spulse run my_sequence.py        # your script, unchanged; it prints the address of the page, paused
 ```
 
 ## What you get

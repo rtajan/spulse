@@ -1,6 +1,6 @@
 """The ``spulse`` command (also ``python -m spulse``).
 
-    spulse run [--port 8050] [--auto] SCRIPT [ARGS...]
+    spulse run [--port 8050] [--no-auto] SCRIPT [ARGS...]
     spulse demo [--port 8050] [--probes] [--layout FILE] [--no-browser]
     spulse check LAYOUT.json [...] [--live]
     spulse widgets [TYPE] [--json]  the widgets a layout can use: sources, properties, size
@@ -9,7 +9,9 @@
     spulse --version
 """
 import argparse
+import errno
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -54,11 +56,12 @@ def _version():
         return "dev"
 
 
-def run_script(script, argv=(), port=None, auto=False):
+def run_script(script, argv=(), port=None, auto=True):
     """Run ``script`` as ``__main__`` in this process, as ``python script.py ARGV`` would, for an editor: no browser, the port
     given by ``--port`` (through ``SPULSE_PORT``, which ``SPUlse`` reads), and the session file written (spulse/session.py).
     ``auto``: a script that ends without creating a ``SPUlse`` (or a ``SequenceMonitor``) has only described its sequence: it is
-    then debugged with ``spulse.debug()``, paused, so the script needs no line about SPUlse."""
+    then debugged with ``spulse.debug()``, paused, so the script needs no line about SPUlse (the default; ``--no-auto``: the
+    script only runs)."""
     import os
     import runpy
     path = Path(script)
@@ -86,6 +89,13 @@ def run_script(script, argv=(), port=None, auto=False):
         return 130
     except SystemExit as e:
         return e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        busy = os.environ.get("SPULSE_PORT") or "of the settings (server.port, 8050 by default)"
+        print(f"spulse run: the port {busy} is already in use, by another SPUlse or another program: "
+              "give another one with --port N, or --port 0 for any free port", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -104,8 +114,10 @@ def main(argv=None):
     r = sub.add_parser("run", help="run a script that uses SPUlse, without opening a browser (what an editor launches)")
     r.add_argument("script")
     r.add_argument("--port", type=int, help="HTTP port (default: the one of the settings; 0: any free port)")
-    r.add_argument("--auto", action="store_true",
-                   help="if the script ends without creating a SPUlse, debug its sequence as spulse.debug() would (the script needs no spulse line)")
+    r.add_argument("--auto", dest="auto", action="store_true", default=True,
+                   help="the default: if the script ends without creating a SPUlse, debug its sequence as spulse.debug() would "
+                        "(the script needs no spulse line)")
+    r.add_argument("--no-auto", dest="auto", action="store_false", help="only run the script, as python would")
     r.add_argument("args", nargs=argparse.REMAINDER, help="arguments of the script")
 
     c = sub.add_parser("check", help="check layout files (structure, grid, ids, widget types, properties, sources)")

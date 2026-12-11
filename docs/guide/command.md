@@ -19,9 +19,11 @@ Without `--layout`, the page is generated; **Save layout** saves it to `spulse-d
 Runs a script that uses SPUlse, as `python script.py` would, in the same process: `__main__`, its arguments, its folder first on `sys.path`. What an editor needs: no browser, and the port on the command line. The script's own options go after the script.
 
 ```
-spulse run examples/signals.py                    # no browser opened
+spulse run examples/signals.py                    # no browser opened: open the URL it prints
 spulse run --port 8123 seq.py --my-option 3       # --port is spulse's, --my-option the script's
-spulse run --auto seq.py                          # a script with no SPUlse line is debugged like spulse.debug()
+spulse run seq.py                                 # a script with no SPUlse line is debugged like spulse.debug(), paused
+spulse run --no-auto seq.py                       # only runs it, as python would
+spulse run --port 0 seq.py                        # any free port (8050 taken by another program)
 ```
 
 Environment read by `SPUlse` (below the code, above the [settings](settings.md)): `SPULSE_PORT`, `SPULSE_PAUSED=0|1` (start paused: no frame runs before the debugger or the page presses play), `SPULSE_PROBES=all`, `SPULSE_NO_BROWSER`. `SPULSE_SESSION_FILE` moves the session file `.spulse/session.json`, or disables it (`off`): see [VS Code](vscode.md).

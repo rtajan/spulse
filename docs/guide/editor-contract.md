@@ -7,10 +7,10 @@ The contract is versioned: `protocol: 1` in the session file and in `GET /api/in
 ## 1. Start a session
 
 ```
-python -m spulse run [--port PORT] [--auto] script.py [args...]
+python -m spulse run [--port PORT] [--auto | --no-auto] script.py [args...]
 ```
 
-`--auto` debugs a script that has no SPUlse line, as `spulse.debug()` would. The environment decides the rest:
+A script that ends without creating a SPUlse (it has no SPUlse line) is then debugged as `spulse.debug()` would; this is the default, `--auto` says it explicitly (older versions of SPUlse need it), `--no-auto` only runs the script. The environment decides the rest:
 
 | Variable | Effect |
 | --- | --- |

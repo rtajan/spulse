@@ -91,6 +91,50 @@ def test_run_executes_the_script_as_main_with_its_arguments_and_the_port(tmp_pat
     assert r.returncode == 3
 
 
+needs_streampu = pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed")
+
+
+def test_run_with_no_auto_only_runs_the_script(tmp_path):
+    script = tmp_path / "s.py"
+    script.write_text("print('ran')\n")
+    r = subprocess.run([sys.executable, "-m", "spulse", "run", "--no-auto", str(script)], capture_output=True, text=True,
+                       cwd=ROOT, timeout=60)
+    assert r.returncode == 0 and r.stdout.strip() == "ran"
+
+
+@needs_streampu
+def test_run_debugs_a_script_without_spulse_line_by_default(tmp_path):
+    """The README and the tutorial give `spulse run script.py` for a script with no SPUlse line: it must serve the page."""
+    port = random.randint(20000, 40000)
+    proc = subprocess.Popen([sys.executable, "-m", "spulse", "run", "--port", str(port), str(ROOT / "examples" / "basics" / "01_add.py")],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, cwd=tmp_path)
+    try:
+        for _ in range(100):
+            try:
+                info = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/info", timeout=1))
+                break
+            except OSError:
+                assert proc.poll() is None, proc.stderr.read().decode()
+                time.sleep(0.2)
+        assert info["protocol"] == 1
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+@needs_streampu
+def test_run_says_when_the_port_is_taken(tmp_path):
+    import socket
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        r = subprocess.run([sys.executable, "-m", "spulse", "run", "--port", str(port), str(ROOT / "examples" / "basics" / "01_add.py")],
+                           capture_output=True, text=True, cwd=tmp_path, timeout=60)
+    assert r.returncode == 1
+    assert f"the port {port} is already in use" in r.stderr and "--port 0" in r.stderr and "Traceback" not in r.stderr
+
+
 def test_run_reports_a_missing_script(capsys):
     assert main(["run", "/no/such/script.py"]) == 2
     assert "no such script" in capsys.readouterr().err
