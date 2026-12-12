@@ -657,10 +657,39 @@ class SequenceMonitor:
         finally:
             os.unlink(path)
 
+    def _producers(self):
+        """For each task, the tasks whose outputs it reads (its data producers), from the graph; cached per graph.
+
+        A link from the data outputs of a ``Switcher`` is left out: the consumers of the path not taken are not
+        called, without any frame being stopped.
+        """
+        if getattr(self, "_producers_of", (None,))[0] != self.graph["id"]:
+            producers = {}
+            for e in self.graph["edges"]:
+                src = self.tasks[e["source"]] if 0 <= e["source"] < len(self.tasks) else None
+                if src is not None and type(src.module).__name__ == "Switcher" and src.name.startswith("commute"):
+                    continue
+                if e["source"] != e["target"]:
+                    producers.setdefault(e["target"], set()).add(e["source"])
+            self._producers_of = (self.graph["id"], producers)
+        return self._producers_of[1]
+
+    @staticmethod
+    def _stopped(producers, n_calls):
+        """Frames that reached each task (all its producers ran) and that it did not complete: it stopped them
+        (``processing_aborted``, e.g. a detector that found no preamble). ``None`` for a task without producer."""
+        out = []
+        for i, n in enumerate(n_calls):
+            src = producers.get(i)
+            out.append(max(0, min(n_calls[j] for j in src) - n) if src else None)
+        return out
+
     def sample(self):
         """Read the current statistics of every task (called by the sampler thread)."""
         now = time.time()
         n_calls = [tsk.n_calls for tsk in self.tasks]
+        levels = self.pipeline.buffer_levels() if self.pipeline is not None else None
+        producers = self._producers()
         # avg_duration divides by n_calls in integer nanoseconds: never read durations
         # before the first call (SIGFPE on x86).
         total = [tsk.total_duration if n else 0.0 for tsk, n in zip(self.tasks, n_calls)]
@@ -681,6 +710,7 @@ class SequenceMonitor:
             rates.append({"name": name, "label": label, "total": count,
                           "per_sec": d_count / dt if dt > 0 else 0.0})
 
+        stopped, stopped_ref = self._stopped(producers, n_calls), self._stopped(producers, n_ref)
         tasks = []
         for i, tsk in enumerate(self.tasks):
             d_calls = n_calls[i] - n_ref[i]
@@ -702,6 +732,11 @@ class SequenceMonitor:
                 "window_duration": d_total,
                 "part": self._part_of[i],
             })
+            if stopped[i] is not None:   # frames this task stopped, in total and over the window
+                d_stop = stopped[i] - stopped_ref[i] if dt > 0 and stopped[i] >= stopped_ref[i] else stopped[i]
+                reached = d_calls + d_stop
+                tasks[-1].update({"stopped": stopped[i], "stopped_per_sec": d_stop / dt if dt > 0 else 0.0,
+                                  "stopped_ratio": d_stop / reached if reached > 0 else 0.0})
         totals = [0.0] * len(self.parts)      # since the start
         w_totals = [0.0] * len(self.parts)    # over the window
         for t in tasks:
@@ -738,6 +773,9 @@ class SequenceMonitor:
             "rates": rates,
             "tasks": tasks,
         }
+        if levels is not None:   # frames waiting in the buffer between the stages s and s + 1
+            snapshot["buffers"] = [{"stages": [s, s + 1], "size": self.pipeline.buffers[s], "level": lv}
+                                   for s, lv in enumerate(levels)]
         if self.run_control is not None:  # the pages show "paused" and "stopped" rather than a bare "running" flag
             snapshot["state"] = self._run_state()
         return snapshot

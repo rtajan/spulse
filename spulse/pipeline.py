@@ -63,17 +63,37 @@ class PipelineView:
         self.tasks = []
         self.stage_of = []
         others = []
+        self._pushes, self._pulls = [], []   # per stage: the push and pull tasks of all its threads
         for s, st in enumerate(self.stages):
             per_thread = st.get_tasks_per_threads()
             self.tasks.extend(per_thread[0])
             self.stage_of.extend([s] * len(per_thread[0]))
             others.extend(list(ts) for ts in per_thread[1:])
+            every = [t for ts in per_thread for t in ts if is_adaptor(t)]
+            self._pushes.append([t for t in every if t.name.startswith("push")])
+            self._pulls.append([t for t in every if t.name.startswith("pull")])
         self._per_threads = [list(self.tasks)] + others
 
     # --- what SequenceMonitor and SPUlse read from a sequence -------------------------------------------------------
 
     def get_tasks_per_threads(self):
         return self._per_threads
+
+    def buffer_levels(self):
+        """The frames waiting in each buffer: ``levels[s]`` for the one between the stages ``s`` and ``s + 1``.
+
+        The frames pushed by the stage ``s`` (all its threads) minus the frames pulled by the stage ``s + 1``, from the
+        counters of the tasks (their statistics must be on). The counters are read one after the other while the stages
+        run: the level is exact to within a frame, and kept between 0 and the size of the buffer when it is known.
+        """
+        levels = []
+        for s in range(len(self.stages) - 1):
+            pulled = sum(t.n_calls for t in self._pulls[s + 1])   # read first: a frame pulled was pushed before
+            pushed = sum(t.n_calls for t in self._pushes[s])
+            level = max(0, pushed - pulled)
+            size = self.buffers[s] if s < len(self.buffers) else None
+            levels.append(min(level, size) if size else level)
+        return levels
 
     def get_modules_per_threads(self):
         return self.pipeline.get_modules_per_threads()
