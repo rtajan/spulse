@@ -1,6 +1,5 @@
 """The analysis widgets of examples/analysis.py, in Chrome: the data go from the sequence to the pixels."""
 import importlib.util
-import random
 import subprocess
 import sys
 import time
@@ -10,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from test_browser import CHROME, ROOT, check_page
+from conftest import free_port
 
 pytestmark = [
     pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed"),
@@ -19,7 +19,7 @@ pytestmark = [
 
 @pytest.fixture
 def analysis_url():
-    port = random.randint(20000, 40000)
+    port = free_port()
     proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "analysis.py"), "--port", str(port), "--layout", "analysis"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     url = f"http://127.0.0.1:{port}"

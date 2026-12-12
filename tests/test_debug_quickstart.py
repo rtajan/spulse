@@ -2,7 +2,6 @@
 import importlib.util
 import json
 import os
-import random
 import subprocess
 import sys
 import time
@@ -12,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from test_browser import CHROME, ROOT, run_actions
+from conftest import free_port
 
 pytestmark = [
     pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed"),
@@ -23,7 +23,7 @@ pytestmark = [
 def quickstart(tmp_path):
     script = tmp_path / "quickstart.py"
     script.write_text((ROOT / "examples" / "basics" / "01_add.py").read_text() + "\nimport spulse\nspulse.debug()\n")
-    port = random.randint(20000, 40000)
+    port = free_port()
     proc = subprocess.Popen([sys.executable, str(script)], cwd=ROOT,
                             env={**os.environ, "SPULSE_PORT": str(port), "SPULSE_NO_BROWSER": "1"},
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)

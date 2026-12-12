@@ -1,6 +1,5 @@
 """SPUlse: the sequence, the pages and the loop in a few lines (on the stand-in sequence, without StreamPU)."""
 import json
-import random
 import threading
 import time
 import urllib.error
@@ -11,10 +10,11 @@ import pytest
 import spulse
 from spulse.tap import tasks_from
 from fake_sequence import FakeSequence
+from conftest import free_port
 
 
 def _port():
-    return random.randint(20000, 40000)
+    return free_port()
 
 
 def _wait(cond, timeout=3.0):

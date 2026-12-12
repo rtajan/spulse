@@ -1,7 +1,6 @@
 """Layouts without writing JSON: resolution by name, automatic layout, save from the page, reload from disk."""
 import json
 import os
-import random
 import time
 import urllib.error
 import urllib.request
@@ -11,6 +10,7 @@ import pytest
 import spulse
 from spulse.layout import check_layout, dump_layout, load_layout, resolve_layout, save_layout
 from fake_sequence import FakeSequence
+from conftest import free_port
 
 LAYOUT = {"version": 1, "title": "T", "grid": {"cols": 12},
           "widgets": [{"id": "graph", "type": "graph", "x": 0, "y": 0, "w": 6, "h": 4}]}
@@ -114,7 +114,7 @@ def make_monitor():
 
     def make(**kw):
         m = spulse.SequenceMonitor(kw.pop("seq", None) or FakeSequence(), period=0.05,
-                                   port=random.randint(20000, 40000), ws_port=False, **kw)
+                                   port=free_port(), ws_port=False, **kw)
         started.append(m.start())
         return m
 

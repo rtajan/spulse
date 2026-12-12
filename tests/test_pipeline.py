@@ -1,7 +1,6 @@
 """Pipelines: the dot read by stages, the adaptors hidden behind links, the run control, and SPUlse on a real pipeline."""
 import importlib.util
 import json
-import random
 import threading
 import time
 import urllib.request
@@ -12,6 +11,7 @@ import pytest
 from spulse import pipeline as pl
 from spulse.dot_parser import parse_sequence_dot
 from spulse.runcontrol import PAUSED, RUNNING, STOPPED, RunControl
+from conftest import free_port
 
 DATA = Path(__file__).resolve().parent / "data"
 
@@ -168,7 +168,7 @@ def _get(url, path):
 def test_spulse_shows_runs_pauses_and_stops_a_pipeline():
     import spulse
 
-    port = random.randint(20000, 40000)
+    port = free_port()
     pulse = spulse.SPUlse(_pipeline(), probes="all", paused=True, browser=False, port=port, ws_port=False,
                           layout={"version": 1, "widgets": []})
     pulse.start(sleep=0.001)
