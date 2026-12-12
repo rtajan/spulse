@@ -6,6 +6,7 @@ from .pulse import SPUlse, debug
 from .sources import SourceRegistry
 from .layout import check_layout, load_layout
 from .tap import Tap, TapBuffer, probe_all, script_firsts
+from .table import Table
 tap = Tap  # spulse.tap(socket, name, ...) reads like the plan's API
 
 install_slice_recorder()   # the slices written as x[a:b] are shown in the graph (spulse/annotations.py)

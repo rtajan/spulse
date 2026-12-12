@@ -108,7 +108,7 @@ A widget you write benefits from it without code: its manifest only needs to des
 | `kpi` | `source`: scalar | `label`, `unit`, `digits` (1), `history` (60) | big number and curve of the last values received |
 | `gauge` | `source`: scalar | `label`, `unit`, `min`, `max`, `warn`, `alarm`, `digits` (0) | level between two bounds; orange above `warn`, red above `alarm` |
 | `sequence-control` | `state`: control (default `control:sequence`), `reset`: control (default `control:sequence_reset`, optional); for stepping, optional: `debug`: state, `step` and `count`: control (defaults `state:debug`, `control:debug_step`, `control:debug_count`) | `confirmStop` (false) | player-style bar: play/pause, stop (confirmation optional; on a stopped sequence the same square is the power button that ends the program), stats reset, the state, and when paused stepping (task, rest of the frame, N frames) with the position; needs `monitor.add_run_control()` |
-| `iq-time` | `source`: vector or complex_vector | `samples`, `ymin`, `ymax`, `showQ` (true) | samples of the frame: I and Q (complex) or one curve; beyond one sample per two pixels, the min and max of each pixel column (indicated) |
+| `iq-time` | `source`: vector or complex_vector, `threshold`: control or scalar (optional) | `samples`, `ymin`, `ymax`, `showQ` (true), `threshold`, `mirror` (false), `thresholdLabel` (`threshold`) | samples of the frame: I and Q (complex) or one curve; beyond one sample per two pixels, the min and max of each pixel column (indicated); a [threshold line](#threshold-line), that you drag when it is a control |
 | `constellation` | `source`: complex_vector | `range` (auto), `trail` (3), `pointSize` (2), `ideal` | I against Q, with the previous frames fainter and fainter and optional ideal points `[[i, q], …]` |
 | `periodogram` | `source`: vector or complex_vector | `nfft` (1024), `window` (`hann`), `fs` (1), `unit` (`Hz`), `ymin` (−100), `ymax` (10), `avg` (200), `peaks` (0), `readout` (true) | power spectrum in dB, FFT in the browser, exponential average with time constant `avg` ms (0: none), independent of `refresh`: slowing the refresh does not change the smoothing; shows the strongest line; `peaks` marks that many of the strongest lines with their frequency and level; `readout` gives the frequency and level under the pointer |
 | `waterfall` | `source`: vector or complex_vector | `nfft`, `window`, `fs`, `unit`, `ymin` (−100), `ymax` (10), `history` (200) | one spectrum per frame, the most recent at the top, with a color scale (viridis) |
@@ -119,7 +119,7 @@ A widget you write benefits from it without code: its manifest only needs to des
 | `socket-diff` | `a`: vector or complex_vector, `b`: vector or complex_vector | `tol` (0), `refresh` | two frames compared element by element (a tap and its reference, an input and an output): the difference along the frame, where it first exceeds `tol`, how many elements differ, the largest difference and the rms; it says when the two frames are not the same frame |
 | `status-led` | `source`: scalar or control | `label`, `good`, `warn`, `direction` (`above`), `digits` (1), `showValue` (true) | a green, orange or red pastille against two thresholds (`direction: below` for an error rate); a control defaults to `good` 0.5, so that on is green; the state is also written, not only coloured |
 | `alerts` | none: each rule names its source | `rules` `[{source, op, value, label?}]`, `history` (20) | conditions on quantities (`scalar:snr < 6`): the ones that hold now, and when each started or stopped holding; `op` is one of `<`, `<=`, `>`, `>=`, `==`, `!=`; `spulse check` verifies the sources of the rules |
-| `log` | `source`: records (`records:log`) | `lines` (200), `minLevel` (`info`), `filter`, `follow` (true) | what the script logs with `pulse.log("text", "warn")` and the events of SPUlse (layout reloaded or refused, sequence started, paused, stopped) |
+| `log` | `source`: records (default `records:log`) | `lines` (200), `minLevel` (`info`), `filter`, `follow` (true) | what the script logs with `pulse.log("text", "warn")` and the events of SPUlse (layout reloaded or refused, sequence started, paused, stopped) |
 | `text` | none | `text` (Markdown), `align`, `size` | a title or a note on the page: `#` headings, `-` lists, `**bold**`, `*italic*`, `` `code` ``, `[links](https://…)`; never HTML |
 | `socket-table` | `source`: vector or complex_vector | `rows` (32), `offset` (0), `digits` (5) | values of the frame: index and value, or index, I, Q and magnitude |
 | `debug-inspector` | `debug`: state (default `state:debug`), `task` and `socket`: control (defaults `control:debug_task` and `control:debug_socket`) | `viewer` (`socket-table`), `as` (`values` or `iq`) | the sockets of the task that has just run in step-by-step mode, shown by a signal widget; see [debug.md](debug.md) |
@@ -127,8 +127,13 @@ A widget you write benefits from it without code: its manifest only needs to des
 | `socket-explorer` | `debug`: state, `data`: vector (default `debug:socket`), `task` and `socket`: control | `list` (true: the list of sockets inside the widget; false: use a `socket-list` widget), `describe` (how to read each socket), `digits` (5), `plot`, `refresh`, `copyAs` (`python`), `showInputs` / `showStatus` / `showTaps` (false: the list only shows outputs and forwards, without `status` nor taps) | all the sockets of the sequence and, for the chosen one, a scrolling table with shape and complex interpretation given by the user; see [debug.md](debug.md#exploring-data-like-in-matlab-or-spyder-socket-explorer) |
 | `breakpoints` | `debug`: state (default `state:debug`) | `breakpoints` | the debug mode's breakpoints: task, condition on the data, counters; see [debug.md](debug.md#breakpoints) |
 | `source-view` | `source`: any type | `maxChars` | raw value of a source as JSON |
+| `recorder` | `source`: vector or complex_vector (a tap) | `seconds` (5), `format` (`sigmf` or `raw`), `fs` (0), `history` (5) | writes N seconds of the tap, every frame whole, to a file beside the script; see [Recording a tap](#recording-a-tap) |
+| `bit-viewer` | `source`: vector | `threshold` (0.5), `invert` (false), `bitsPerRow` (64), `group` (8), `offset` (0), `length` (0: to the end), `hex` (true), `fields`, `refresh` | the bits of a frame in rows, with named fields colored and decoded; see [Bits of a frame](#bits-of-a-frame) |
+| `object-table` | `source`: records (a `spulse.Table`) | `sort` (`age`), `descending` (false), `digits` (6), `stale` (30 s), `count` (true), `maxRows` (200) | one row per object of the table, sortable by a click on a column; see [Objects updated by key](#objects-updated-by-key-table-and-map) |
+| `map` | `source`: records (a `spulse.Table`) | `lat` (`lat`), `lon` (`lon`), `label`, `heading`, `receiver`, `rings` (50 km), `range` (0: fit), `track` (60) | the objects that have a position, with their track, on a local map in km; see [Objects updated by key](#objects-updated-by-key-table-and-map) |
+| `flow-trend` | `stats`: task_stats (default `task_stats`), `graph`: graph (default `graph`, optional) | `show` (`buffers`, `stopped` or `ratio`), `window` (60 s), `log` (false) | the fill of each buffer of a pipeline, or the frames each task stops, over time; see [Flow of a pipeline](#flow-of-a-pipeline) |
 
-Each of these widgets has a small script of its own in [examples/widgets](https://github.com/rtajan/spulse/tree/main/examples/widgets) (a source, one layout written inline, a few lines of SPUlse): `python examples/widgets/eye.py`, `diff.py`, `trend.py`, `ber_curve.py`, `alerts_log.py`, `text_led.py`, `peaks.py`.
+Each of these widgets has a small script of its own in [examples/widgets](https://github.com/rtajan/spulse/tree/main/examples/widgets) (a source, one layout written inline, a few lines of SPUlse): `python examples/widgets/eye.py`, `diff.py`, `trend.py`, `ber_curve.py`, `alerts_log.py`, `text_led.py`, `peaks.py`, `tracks.py`, `bits.py`, `flow.py`.
 
 The analysis widgets together read a link that [examples/analysis.py](https://github.com/rtajan/spulse/blob/main/examples/analysis.py) simulates ([examples/layouts/analysis.json](https://github.com/rtajan/spulse/blob/main/examples/layouts/analysis.json), `.venv/bin/python examples/analysis.py --layout analysis`): the eye diagram of a shaped signal, the spectrum with its two strongest lines marked, a noisy QPSK against its reference (`socket-diff`), the measured SNR over time with its limits (`trend`), the error rate against the SNR the slider sweeps (`ber-curve`), the two conditions of `alerts` and the lines of `log`. A `text` widget titles the page and a `status-led` says whether the link is good.
 
@@ -220,3 +225,132 @@ while run.gate():                    # False once the sequence is stopped
 - **Sources**: `control:sequence` (0 stopped, 1 running, 2 paused) and `control:sequence_reset` (action). Without `add_run_control()`, the widget shows "source not declared".
 - **Rights**: any connected client can drive. The server listens on 127.0.0.1 by default.
 - **Limit**: the reset only covers the tasks of thread 0 (like the current introspection).
+
+## Recording a tap
+
+The `recorder` widget writes what a [tap](taps.md) sees to a file, to replay it offline: press **Record**, it records
+the number of seconds of its field, and lists the files written under its button. Unlike the copy for the pages, a
+recording takes **every frame, whole**, whatever the `every` and `max_elmts` of the tap and whether a page watches it.
+The file goes to `recordings/` beside the script, named `<tap>_<date>-<time>`:
+
+- `format: "sigmf"` (default): `<name>.sigmf-data` (the bytes of the frames, one after the other) and `<name>.sigmf-meta`
+  ([SigMF](https://sigmf.org) 1.0: the type, such as `cf32_le` for a complex tap on `float32`, the date of the first
+  frame, and `fs` as `core:sample_rate` when you give it).
+- `format: "raw"`: the bytes alone, `.cf32`, `.rf32`, `.ri16`… after the type of the socket.
+
+```python
+tap = spulse.tap(x, "rx", every=200, max_elmts=8192, complex=True)    # the copy for the pages: 1 frame in 200
+...
+info = monitor.record("rx", seconds=10, fmt="sigmf", fs=4e6)            # the recording: every frame
+```
+
+`monitor.record(tap, seconds, fmt, fs, directory)` (or `tap.record(seconds, directory, fmt, fs)`) is the same from the
+script; it returns the description of the recording (`path`, `frames`, `bytes`, `done`, `error`), updated while it
+goes on, and `monitor.recordings()` lists them. Over HTTP: `POST /api/record` and `GET /api/record` (see the
+[HTTP API](api-http.md)); only a page on the same machine can record (the file is written on its disk).
+
+- **Cost**: the frame is written by the thread of the sequence, after the task that produces the socket: about a
+  microsecond per frame plus the write of its bytes (buffered, 1 MiB). When nothing is recorded, the tap tests one
+  attribute per frame: no measurable change (412 ns per frame against 410 before).
+- **A full disk** ends the recording, never the sequence: `error` says why.
+- **A task that stops frames** (a detector that finds nothing) skips the tasks after it in its stage, taps included.
+  To record everything a radio receives, declare the tap on the radio's output **before** the tasks that read it:
+  StreamPU runs the consumers of a socket in the order they were bound.
+
+## Bits of a frame
+
+The `bit-viewer` widget shows the bits of the last frame of a tap, in rows of `bitsPerRow` with a gap every `group`
+bits, the frame in hexadecimal under them, and a table of named fields:
+
+```json
+{"type": "bit-viewer", "source": "tap:bits", "props": {"bitsPerRow": 40, "group": 4, "fields": [
+  {"name": "sync", "start": 0, "len": 8, "format": "hex"},
+  {"name": "counter", "start": 28, "len": 12, "format": "dec"},
+  {"name": "text", "start": 40, "len": 32, "format": "ascii"}]}}
+```
+
+- **Bits**: a value above `threshold` is a 1. Hard bits (0 and 1) need the default 0.5; soft values whose sign is the
+  bit, `threshold: 0`, and `invert: true` if a positive value means 0. `offset` and `length` pick a part of the frame.
+- **Fields**: `start` counts from `offset`, the most significant bit first. `format` is `hex` (default), `dec`, `bin`,
+  `ascii` (8-bit characters, an unprintable one as `·`) or `char6` (6-bit characters, the alphabet of ADS-B callsigns).
+  Each field takes a color in a fixed order, eight at most (then gray), on its bits and in the table; hovering a bit
+  says which field it is in.
+
+![The bit viewer decodes the fields of a small protocol; the recorder and the decision threshold, below on the soft values](img/widgets-bits.png)
+
+`examples/widgets/bits.py` sends the frames of a small protocol as soft values with noise: the bit viewer decodes the
+decided bits, the slider (or the line of the plot) moves the decision threshold, and the recorder writes the frames.
+
+## Threshold line
+
+`iq-time` draws a dashed horizontal line at a threshold, labelled with its value:
+
+- `"props": {"threshold": 0.5}`: a fixed line;
+- `"sources": {"source": "tap:x", "threshold": "control:threshold"}`: the line follows a control, and **can be dragged**
+  (the pointer becomes ↕ over it): on release the value is sent to the control, within its bounds and step, as from a
+  slider. A refusal shows in the widget;
+- a `scalar` source: the line follows a value measured by the script (an adaptive threshold), and does not move by hand.
+
+`mirror: true` also draws the line at minus the value (a threshold on a magnitude). The vertical axis widens to keep
+the line in view, unless `ymin` and `ymax` are set.
+
+## Objects updated by key: table and map
+
+Some receivers follow objects rather than frames: aircraft, stations, users of a cell. A `spulse.Table` holds them,
+one row per key; the script updates a row from any thread, and the page shows the table and, for the rows that have a
+position, a map:
+
+```python
+objects = pulse.table("objects", key="Id", expire=60, columns=[
+    ("name", "Name"), ("alt", "Altitude", "m"), ("heading", "Heading", "°"), "lat", "lon"])   # or spulse.Table(...) and monitor.add_table(t)
+objects.update("A3", name="obj-3", alt=750, lat=44.85, lon=0.84, heading=126)          # the other fields of the row are kept
+```
+
+| Parameter | Default | Role |
+| --- | --- | --- |
+| `name` | – | the source is `records:<name>` |
+| `columns` | `[]` | the fields shown first, each a name, `(name, label)` or `(name, label, unit)`; the other fields come after |
+| `key` | `"key"` | title of the key column (keys are text) |
+| `expire` | `None` | seconds after which a row not updated leaves (never by default) |
+| `max_rows` | 500 | past it, the row updated longest ago leaves |
+
+`update(key, **fields)` takes a lock and updates a dict: it can be called from a reader thread or a codelet, but a
+codelet that runs on every frame should only call it when something changed. `remove(key)` and `clear()` too. The
+table is published at most once a sampling period, and only when it changed.
+
+- **`object-table`**: one row per object, the most recently updated first; a click on a column sorts on it (again: the
+  other way). A row just updated is highlighted for a moment, a row not updated for `stale` seconds is dimmed. The
+  `age` column counts the seconds since the last update and `updates` how many there were.
+- **`map`**: the rows whose `lat` and `lon` fields are numbers (other names with the `lat` and `lon` properties), as
+  points, or arrows when `heading` names a field (degrees, 0 is north), with the key and the `label` field beside them,
+  and the last `track` positions as a line. The map is local, in km east and north of a center: the `receiver`
+  (`[lat, lon]`, drawn as a square with a ring every `rings` km), else the first positions received. It has **no
+  background map**: no tile is fetched, nothing leaves the machine. The wheel zooms, a drag pans, a double click fits.
+
+![Six objects in a table, five of them on the map with their tracks and headings](img/widgets-tracks.png)
+
+`examples/widgets/tracks.py` flies six objects around a base; the last one has no position, so it is only in the table.
+
+## Flow of a pipeline
+
+The graph of a [pipeline](pipelines.md) writes the level of each buffer under the link between two stages, and above a
+task that stops frames the share it stops and their rate. `flow-trend` keeps them over time:
+
+- `show: "buffers"`: one curve per buffer, its fill in % of its size. A buffer that stays full is a stage that does not
+  keep up with the one before it; one that stays empty, a stage that waits;
+- `show: "stopped"`: the frames each task stops per second; `show: "ratio"`: the share of the frames reaching a task
+  that it stopped, in %. Only the tasks that stop frames have a curve.
+
+The colors follow the order in which the curves appear and never change while they are shown; a legend names each one
+with its last value. The history is kept by the page: it starts when the page opens.
+
+![A stage slowed down from 1 to 2.6 ms per frame for 14 s: its buffer fills, then empties](img/widgets-flow.png)
+
+`examples/widgets/flow.py` paces a first stage at about 2.5 ms per frame; move the slider of the second stage above
+that and its buffer fills.
+
+**How they are counted**: StreamPU counts the frames a task completed (`n_calls`). The level of a buffer is the frames
+pushed by its stage minus those pulled by the next one; the frames a task stopped are the frames all its producers
+completed minus the ones it completed. A task after a `Switcher` is not counted as stopping the frames of the path not
+taken, nor a pull for the frames still in its buffer. The counters are read while the sequence runs, so they may
+differ by a few frames: the graph and the curves only show a task that stops at least 0.1 % of its frames.

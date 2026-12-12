@@ -15,7 +15,8 @@ export class LogWidget extends Widget {
   static manifest = {
     type: "log", label: "Log", apiVersion: 1,
     description: "The messages the script logs (pulse.log) and the events of SPUlse: layout reloaded or refused, sequence started, paused or stopped.",
-    accepts: ["records"],
+    // a table (spulse.Table) is a records source too: the log is the one by default
+    sources: { source: { accepts: ["records"], default: "records:log", label: "Log" } },
     props: { type: "object", properties: {
       lines: { type: "integer", minimum: 1, maximum: 500, default: 200, description: "Lines kept on screen." },
       minLevel: { type: "string", enum: LEVELS, default: "info", description: "Hide the messages below this level." },

@@ -30,3 +30,8 @@ import "./trend.js";
 import "./socket-diff.js";
 import "./eye-diagram.js";
 import "./ber-curve.js";
+import "./recorder.js";
+import "./bit-viewer.js";
+import "./object-table.js";
+import "./map.js";
+import "./flow-trend.js";

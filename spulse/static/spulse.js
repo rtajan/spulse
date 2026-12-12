@@ -103,6 +103,10 @@
 .spulse .cluster.block.stage rect{fill:color-mix(in srgb,var(--blk) 5%,var(--cluster));stroke-width:1.6}
 .spulse .edge.buffer path.line{stroke-dasharray:7 4}
 .spulse .edge.buffer text.buftag{display:block;fill:#2f8f6f;font-size:10.5px;font-weight:600}
+.spulse .edge.buffer rect.buftrack{fill:var(--panel-2);stroke:none}
+.spulse .edge.buffer rect.buffill{stroke:none;transition:width .4s}
+.spulse .node text.stopped{fill:#c0392b;font-size:10.5px;font-weight:600;display:none}
+.spulse .node.stopping text.stopped{display:block}
 .spulse .cluster.block.path rect{fill:transparent;stroke-dasharray:3 3;stroke-width:1}
 .spulse .cluster.block.path text{font-size:10.5px;font-weight:500}
 .spulse .node.glyph .dec{font-size:14px;font-weight:700;fill:#b07a1f}
@@ -533,6 +537,9 @@
       max_duration: summed ? sum("max_duration") : extreme("max_duration", Math.max),
       share: sts.reduce((a, st) => a + st.share, 0),
       part: sts[0].part || 0,
+      // frames the tasks stopped (processing aborted): summed, and their share of the frames that reached them
+      stopped_per_sec: sts.reduce((a, st) => a + (st.stopped_per_sec || 0), 0),
+      stopped_ratio: Math.max(0, ...sts.map(st => st.stopped_ratio || 0)),
     };
   }
 
@@ -1101,7 +1108,7 @@
     root.appendChild(canvas);
 
     let graph = null, groups = [], expanded = new Set(), vm = null, last = null;
-    let nodes = {}, edges = [], selected = null, layoutSize = { width: 1, height: 1 };
+    let nodes = {}, edges = [], buffers = [], selected = null, layoutSize = { width: 1, height: 1 };
     /* probes: begin */let probeEls = {};  // probe id -> its glyph, see opts.onProbe/* probes: end */
     let view = { x: 0, y: 0, k: 1 };
     // Zoomed out, cards become blocks coloured by their share of time (text would be unreadable).
@@ -1387,7 +1394,7 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
       layoutSize = { width: g.graph().width || 1, height: g.graph().height || 1 };
 
       viewport.innerHTML = "";
-      nodes = {}; edges = []; /* probes: begin */probeEls = {};/* probes: end */
+      nodes = {}; edges = []; buffers = []; /* probes: begin */probeEls = {};/* probes: end */
       const clusterLayer = svg("g", {}, viewport), edgeLayer = svg("g", {}, viewport), nodeLayer = svg("g", {}, viewport);
 
       if (useClusters) {
@@ -1533,6 +1540,11 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           // in the middle, under the lowest line of the link (a link split for an operator has one line per input, 16 px apart)
           const bt = svg("text", { class: "buftag", x: mid.x, y: mid.y + 13 + 16 * ((e.fanOf || 1) - 1), "text-anchor": "middle" }, eg);
           bt.textContent = size != null ? `buffer ${size}` : "buffer";
+          // how full the buffer is, live (snapshot.buffers): a gauge under the tag, filled by updateStats
+          const by = mid.y + 17 + 16 * ((e.fanOf || 1) - 1);
+          svg("rect", { class: "buftrack", x: mid.x - 22, y: by, width: 44, height: 4, rx: 2 }, eg);
+          const fill = svg("rect", { class: "buffill", x: mid.x - 22, y: by, width: 0, height: 4, rx: 2 }, eg);
+          buffers.push({ tag: bt, fill, size, stages: e.stages });
           svg("title", {}, eg).textContent = (e.stages ? `From stage ${e.stages[0]} to stage ${e.stages[1]}` : "Between two stages") +
             (size != null ? `, through a buffer of ${size} frame${size > 1 ? "s" : ""}` : ", through a buffer");
         }
@@ -1618,7 +1630,9 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
           /* debug: begin */if (opts.onSelect) opts.onSelect(null);/* debug: end */
           draw();
         });
-        nodes[n.key] = { g: ng, dur, heatBar, barW, data: n };
+        // frames stopped by the task (processing aborted), written above its card by updateStats
+        const stopTxt = svg("text", { class: "stopped", x: dm.w - 4, y: -5, "text-anchor": "end" }, ng);
+        nodes[n.key] = { g: ng, dur, heatBar, barW, data: n, stopTxt };
       }
       // The way back of the loops: from the end of the body to its start.
       for (const { cg, b, r } of backs) {
@@ -1843,7 +1857,24 @@ ${n > 1 ? `<tr><td class="k">Total</td><td></td><td class="r">${formatBytes(tota
         d.heatBar.setAttribute("fill", heat(r));
         d.g.style.setProperty("--heat", active ? heat(r) : "");
         d.g.classList.toggle("heated", active);
+        const stopping = st.stopped_per_sec > 0 && st.stopped_ratio >= 0.001;
+        d.g.classList.toggle("stopping", stopping);
+        if (stopping) d.stopTxt.textContent = `⊘ ${formatRatio(st.stopped_ratio)} stopped · ${formatRate(st.stopped_per_sec)}/s`;
       }
+      // pipeline: how many frames wait in each buffer
+      const levels = new Map((last.buffers || []).map(b => [b.stages.join(">"), b]));
+      for (const b of buffers) {
+        const lv = b.stages && levels.get(b.stages.join(">"));
+        if (!lv) continue;
+        const size = lv.size || b.size, r = size ? Math.min(1, lv.level / size) : 0;
+        b.tag.textContent = size ? `buffer ${lv.level} / ${size}` : `buffer ${lv.level}`;
+        b.fill.setAttribute("width", (44 * r).toFixed(1));
+        b.fill.setAttribute("fill", heat(r));
+      }
+    }
+
+    function formatRatio(r) {
+      return r >= 0.1 ? `${(100 * r).toFixed(0)} %` : r >= 0.01 ? `${(100 * r).toFixed(1)} %` : `${(100 * r).toFixed(2)} %`;
     }
 
     let stop = () => {}, reloading = false;

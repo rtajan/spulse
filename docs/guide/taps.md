@@ -32,6 +32,11 @@ monitor = spulse.SequenceMonitor(seq)       # publishes the sequence's taps: not
 - **Cost**: about 2 µs per copied frame for 8 KiB, plus 0.2 µs per frame seen. The Python codelet takes the GIL on every frame: another Python thread that computes continuously slows the sequence. Measure in your conditions: the top shows the average duration of the `observe` task.
 - **Data**: always sent as `float32`; integers are converted (exact up to 2²⁴).
 - **Limits**: `n_frames == 1`; no tap on a multi-threaded pipelined sequence.
+- **Order**: StreamPU runs the consumers of a socket in the order they were bound. A task that stops a frame (a
+  detector that finds nothing) skips the rest of its stage, taps included: a tap declared after it on the same
+  socket only sees the frames it lets through. Declare the tap first to see them all.
+- **Recording**: `tap.record(seconds, ...)` writes every frame, whole, to a file (SigMF or raw), whatever `every`
+  and `max_elmts`: see [Recording a tap](widgets.md#recording-a-tap) and the `recorder` widget.
 
 ## Taps in the graph: probes
 

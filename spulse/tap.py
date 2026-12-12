@@ -14,6 +14,8 @@ new task. It copies one frame out of ``every`` and only while someone watches it
 (``enabled``): ``SequenceMonitor`` enables it as long as a page subscribes to its source.
 """
 
+import json
+import os
 import re
 import threading
 import weakref
@@ -117,6 +119,9 @@ class Tap:
         self.captured = 0     # frames copied
         self.buffer = TapBuffer(self.max_elmts)
         self.seq = 0          # frames published to the pages
+        self._rec = None      # the recording in progress (see record)
+        self._rec_lock = threading.Lock()  # the file is written by the sequence and may be closed by another thread
+        self.recordings = []  # the recordings made, newest last (see record)
 
         module = spu.Stateless()
         module.name = f"Tap {name}"
@@ -139,6 +144,8 @@ class Tap:
     def _codelet(self, module, task, frame_id):
         # runs on the thread of the sequence, for every frame: keep it as short as possible
         self.calls += 1
+        if self._rec is not None:
+            self._record(task)
         if self.enabled and (self.calls - 1) % self.every == 0:
             now = time.time()
             if self.auto and now - self._last_copy < 1.0 / self.fps:  # probes="all": copy at the rate of the pages
@@ -148,6 +155,81 @@ class Tap:
             self.buffer.write(flat, self.calls - 1, now)
             self.captured += 1
         return 0
+
+    # --- recording: every frame, whole, to a file ------------------------------------------------------------
+
+    _SIGMF_TYPES = {"float32": "f32_le", "float64": "f64_le", "int8": "i8", "int16": "i16_le", "int32": "i32_le",
+                    "uint8": "u8", "uint16": "u16_le", "uint32": "u32_le"}
+
+    def record(self, seconds, directory=".", fmt="sigmf", fs=None, description=""):
+        """Write every frame of the socket, whole, for ``seconds`` seconds, to a file of ``directory``.
+
+        ``fmt``: ``"sigmf"`` (``<name>.sigmf-data`` and its ``.sigmf-meta``, with the type, ``fs`` and the time of the
+        first frame) or ``"raw"`` (the bytes alone, ``.cf32``, ``.rf32``...). Unlike the copy for the pages, the
+        recording takes every frame, whatever ``every``, ``max_elmts`` and whether a page watches. It runs on the thread
+        of the sequence: about a microsecond per frame plus the write of its bytes. Returns the description of the
+        recording (``path``, ``frames``, ``bytes``, ``done``), updated while it goes on.
+        """
+        if self._rec is not None:
+            raise RuntimeError(f"tap {self.name!r} is already recording")
+        if not seconds > 0:
+            raise ValueError("seconds must be > 0")
+        if fmt not in ("sigmf", "raw"):
+            raise ValueError('fmt must be "sigmf" or "raw"')
+        os.makedirs(directory, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        cplx = self.kind == frames.COMPLEX_VECTOR
+        ext = ".sigmf-data" if fmt == "sigmf" else "." + ("c" if cplx else "r") + {"float32": "f32", "float64": "f64"}.get(
+            self.dtype, self.dtype.replace("int", "i").replace("ui", "u"))
+        path = os.path.join(directory, f"{self.name}_{stamp}{ext}")
+        info = {"tap": self.name, "path": os.path.abspath(path), "format": fmt, "seconds": seconds, "frames": 0,
+                "bytes": 0, "started": time.time(), "done": False, "error": None}
+        if fmt == "sigmf":
+            base = self._SIGMF_TYPES.get(self.dtype)
+            if base is None:
+                raise ValueError(f"no SigMF type for {self.dtype}")
+            meta = {"global": {"core:datatype": ("c" if cplx else "r") + base, "core:version": "1.0.0",
+                               "core:description": description or f"SPUlse recording of the tap {self.name}",
+                               "core:recorder": "SPUlse"},
+                    "captures": [{"core:sample_start": 0,
+                                  "core:datetime": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}],
+                    "annotations": []}
+            if fs:
+                meta["global"]["core:sample_rate"] = float(fs)
+            with open(path[: -len(".sigmf-data")] + ".sigmf-meta", "w") as f:
+                json.dump(meta, f, indent=2)
+        fh = open(path, "wb", buffering=1 << 20)
+        self.recordings.append(info)
+        self._rec = (fh, time.time() + seconds, info)
+        return info
+
+    def _record(self, task):
+        with self._rec_lock:
+            rec = self._rec
+            if rec is None:   # stopped meanwhile by another thread
+                return
+            fh, end, info = rec
+            try:
+                if time.time() < end:
+                    data = np.array(task.sockets[0], copy=False)
+                    fh.write(data.tobytes())
+                    info["frames"] += 1
+                    info["bytes"] += data.nbytes
+                    return
+            except Exception as e:  # a full disk: stop recording, never stop the sequence
+                info["error"] = str(e)
+            self._close()
+
+    def stop_recording(self):
+        """End the recording in progress, if any (its file is closed). Callable from any thread."""
+        with self._rec_lock:
+            self._close()
+
+    def _close(self):
+        rec, self._rec = self._rec, None
+        if rec is not None:
+            rec[0].close()
+            rec[2]["done"] = True
 
     def take_encoded(self):
         """Latest new frame as a binary message, or ``None`` (called by the pump thread)."""

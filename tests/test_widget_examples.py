@@ -19,7 +19,8 @@ pytestmark = [
 SCRIPTS = sorted(p.name for p in (ROOT / "examples" / "widgets").glob("*.py") if not p.name.startswith("_"))
 EXPECTED = {   # the widgets each example is about (the page has controls around them)
            "text_led.py": ["text", "slider", "status-led"], "trend.py": ["trend", "kpi"], "eye.py": ["eye-diagram", "iq-time"],
-            "diff.py": ["socket-diff", "toggle"], "ber_curve.py": ["ber-curve"], "alerts_log.py": ["alerts", "log"], "peaks.py": ["periodogram"]}
+            "diff.py": ["socket-diff", "toggle"], "ber_curve.py": ["ber-curve"], "alerts_log.py": ["alerts", "log"], "peaks.py": ["periodogram"],
+            "tracks.py": ["map", "object-table"], "bits.py": ["bit-viewer", "recorder", "iq-time"], "flow.py": ["flow-trend", "graph"]}
 
 
 def test_every_script_is_expected():

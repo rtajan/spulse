@@ -123,6 +123,109 @@
       }
     },
     {
+      "type": "bit-viewer",
+      "label": "Bit viewer",
+      "description": "A frame of bits (0 / 1, or soft values compared with a threshold), in rows, with named fields colored and decoded in hex, decimal, binary or text: to debug a protocol.",
+      "accepts": [
+        "vector"
+      ],
+      "size": {
+        "w": 6,
+        "h": 6,
+        "minW": 3,
+        "minH": 3
+      },
+      "props": {
+        "threshold": {
+          "type": "number",
+          "default": 0.5,
+          "description": "A value above it is a 1 (0.5 for hard bits 0 / 1, 0 for soft bits whose sign is the bit)."
+        },
+        "invert": {
+          "type": "boolean",
+          "default": false,
+          "description": "Swap 0 and 1 (soft bits whose positive values mean 0)."
+        },
+        "bitsPerRow": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 256,
+          "default": 64,
+          "description": "Bits per row."
+        },
+        "group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64,
+          "default": 8,
+          "description": "A small gap every this many bits (0: none)."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "First element of the frame shown."
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Bits shown (0: up to the end of the frame)."
+        },
+        "hex": {
+          "type": "boolean",
+          "default": true,
+          "description": "Write the whole frame in hexadecimal under the bits."
+        },
+        "fields": {
+          "type": "array",
+          "default": [],
+          "description": "Named fields: {name, start, len, format: hex | dec | bin | char6 | ascii}. Positions count from offset.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "len": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 256
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "hex",
+                  "dec",
+                  "bin",
+                  "char6",
+                  "ascii"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "start",
+              "len"
+            ]
+          }
+        },
+        "refresh": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "x-scale": "log",
+          "x-logMin": 20,
+          "x-auto": "page",
+          "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often."
+        }
+      }
+    },
+    {
       "type": "breakpoints",
       "label": "Breakpoints (debug)",
       "description": "Stops the sequence when a task has just run, or when a condition on its data is true (e.g. max(abs(x)) > 0.8).",
@@ -378,6 +481,58 @@
       }
     },
     {
+      "type": "flow-trend",
+      "label": "Flow over time",
+      "description": "Over the last seconds, one curve per buffer of a pipeline (its fill, in % of its size) or per task that stops frames (frames/s, or the share of the frames reaching it). Shows a buffer filling up or a detector whose rate changes.",
+      "sources": {
+        "stats": {
+          "accepts": [
+            "task_stats"
+          ],
+          "default": "task_stats",
+          "label": "Statistics"
+        },
+        "graph": {
+          "accepts": [
+            "graph"
+          ],
+          "default": "graph",
+          "required": false,
+          "label": "Topology (task names)"
+        }
+      },
+      "size": {
+        "w": 6,
+        "h": 4,
+        "minW": 3,
+        "minH": 3
+      },
+      "props": {
+        "show": {
+          "type": "string",
+          "enum": [
+            "buffers",
+            "stopped",
+            "ratio"
+          ],
+          "default": "buffers",
+          "description": "buffers: fill of each buffer (%); stopped: frames stopped per second by each task; ratio: share of the frames reaching a task that it stopped (%)."
+        },
+        "window": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 3600,
+          "default": 60,
+          "description": "Seconds shown."
+        },
+        "log": {
+          "type": "boolean",
+          "default": false,
+          "description": "Logarithmic axis (stopped only)."
+        }
+      }
+    },
+    {
       "type": "gauge",
       "label": "Gauge",
       "description": "Level of a quantity between two bounds, with alert thresholds.",
@@ -622,11 +777,24 @@
     {
       "type": "iq-time",
       "label": "Time signal (I/Q)",
-      "description": "The last frame's samples: I and Q for a complex_vector, one curve for a vector.",
-      "accepts": [
-        "vector",
-        "complex_vector"
-      ],
+      "description": "The last frame's samples: I and Q for a complex_vector, one curve for a vector. A threshold line, fixed or bound to a control (drag it to change the control) or to a scalar.",
+      "sources": {
+        "source": {
+          "accepts": [
+            "vector",
+            "complex_vector"
+          ],
+          "label": "Signal"
+        },
+        "threshold": {
+          "accepts": [
+            "control",
+            "scalar"
+          ],
+          "required": false,
+          "label": "Threshold (a control: the line can be dragged)"
+        }
+      },
       "size": {
         "w": 6,
         "h": 6,
@@ -652,6 +820,20 @@
           "type": "boolean",
           "default": true,
           "description": "Show Q (complex_vector)."
+        },
+        "threshold": {
+          "type": "number",
+          "description": "A horizontal line at this value (a threshold source, if bound, wins)."
+        },
+        "mirror": {
+          "type": "boolean",
+          "default": false,
+          "description": "Draw the threshold at minus its value too (a threshold on a magnitude)."
+        },
+        "thresholdLabel": {
+          "type": "string",
+          "default": "threshold",
+          "description": "Text written on the threshold line."
         },
         "refresh": {
           "type": "integer",
@@ -706,9 +888,15 @@
       "type": "log",
       "label": "Log",
       "description": "The messages the script logs (pulse.log) and the events of SPUlse: layout reloaded or refused, sequence started, paused or stopped.",
-      "accepts": [
-        "records"
-      ],
+      "sources": {
+        "source": {
+          "accepts": [
+            "records"
+          ],
+          "default": "records:log",
+          "label": "Log"
+        }
+      },
       "size": {
         "w": 6,
         "h": 6,
@@ -742,6 +930,121 @@
           "type": "boolean",
           "default": true,
           "description": "Stay at the last line while new ones arrive (unless you scroll up)."
+        }
+      }
+    },
+    {
+      "type": "map",
+      "label": "Map",
+      "description": "The rows of a table (spulse.Table) that have a latitude and a longitude, as points with their recent track and a label, on a local map in km around a center (the receiver, or the first positions). Range rings around the receiver. Wheel to zoom, drag to pan.",
+      "accepts": [
+        "records"
+      ],
+      "size": {
+        "w": 6,
+        "h": 8,
+        "minW": 3,
+        "minH": 3
+      },
+      "props": {
+        "lat": {
+          "type": "string",
+          "default": "lat",
+          "description": "Field of the latitude, in degrees."
+        },
+        "lon": {
+          "type": "string",
+          "default": "lon",
+          "description": "Field of the longitude, in degrees."
+        },
+        "label": {
+          "type": "string",
+          "default": "",
+          "description": "Field written beside each point, after the key (e.g. callsign); empty: the key alone."
+        },
+        "heading": {
+          "type": "string",
+          "default": "",
+          "description": "Field of the heading in degrees (0 = north): the point becomes an arrow."
+        },
+        "receiver": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "[lat, lon] of the receiver: the center of the map and of the range rings."
+        },
+        "rings": {
+          "type": "number",
+          "minimum": 0,
+          "default": 50,
+          "description": "Distance between range rings, in km (0: none)."
+        },
+        "range": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Half-width shown, in km (0: fit the positions)."
+        },
+        "track": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "default": 60,
+          "description": "Positions kept per object for its track (0: none)."
+        }
+      }
+    },
+    {
+      "type": "object-table",
+      "label": "Object table",
+      "description": "Objects updated by key (spulse.Table, e.g. the aircraft of an ADS-B receiver): one row each with its fields, the time since its last update and how many updates; rows just updated are highlighted, old ones dimmed. Click a column to sort.",
+      "accepts": [
+        "records"
+      ],
+      "size": {
+        "w": 6,
+        "h": 6,
+        "minW": 3,
+        "minH": 3
+      },
+      "props": {
+        "sort": {
+          "type": "string",
+          "default": "age",
+          "description": "Column sorted on at first: age (newest first), n, the key or a field name."
+        },
+        "descending": {
+          "type": "boolean",
+          "default": false,
+          "description": "Sort from the largest value."
+        },
+        "digits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9,
+          "default": 6,
+          "description": "Significant digits of the numbers."
+        },
+        "stale": {
+          "type": "number",
+          "minimum": 0,
+          "default": 30,
+          "description": "Seconds without update after which a row is dimmed (0: never)."
+        },
+        "count": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the number of updates of each row."
+        },
+        "maxRows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 200,
+          "description": "Rows displayed at most."
         }
       }
     },
@@ -836,6 +1139,52 @@
           "x-scale": "log",
           "x-logMin": 20,
           "description": "Time constant of the exponential average, in ms (0: no averaging). Independent of the refresh period: a slower refresh does not change the smoothing."
+        }
+      }
+    },
+    {
+      "type": "recorder",
+      "label": "Recorder",
+      "description": "Records N seconds of a tap, every frame whole, to a file beside the script (SigMF or raw cf32 / rf32), to replay offline what was seen live.",
+      "accepts": [
+        "vector",
+        "complex_vector"
+      ],
+      "size": {
+        "w": 4,
+        "h": 4,
+        "minW": 3,
+        "minH": 2
+      },
+      "props": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 3600,
+          "default": 5,
+          "description": "Duration of a recording, in seconds (it can be changed in the widget)."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "sigmf",
+            "raw"
+          ],
+          "default": "sigmf",
+          "description": "SigMF: the data and a .sigmf-meta (type, sample rate, date). Raw: the bytes alone (.cf32, .rf32...)."
+        },
+        "fs": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Sample rate of the socket, in Hz, written in the SigMF metadata (0: not written)."
+        },
+        "history": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50,
+          "default": 5,
+          "description": "Recordings listed under the button, newest first."
         }
       }
     },
