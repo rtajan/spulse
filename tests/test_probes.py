@@ -1,6 +1,5 @@
 """SPUlse on a real StreamPU chain: the sequence built by SPUlse, probes on every output socket."""
 import json
-import random
 import time
 import urllib.request
 
@@ -9,6 +8,7 @@ import pytest
 spu = pytest.importorskip("streampu")
 import spulse  # noqa: E402
 from spulse.tap import probe_all, tasks_from  # noqa: E402
+from conftest import free_port  # noqa: E402
 
 N = 256
 
@@ -48,7 +48,7 @@ def test_probe_all_puts_an_idle_probe_on_every_data_output():
 
 def test_spulse_builds_the_sequence_with_probes_and_a_page_observes_one():
     first = chain()
-    pulse = spulse.SPUlse(firsts=[first], probes="all", port=random.randint(20000, 40000), ws_port=False, browser=False)
+    pulse = spulse.SPUlse(firsts=[first], probes="all", port=free_port(), ws_port=False, browser=False)
     pulse.start(n=10, sleep=0.001)
     try:
         graph = json.loads(_get(pulse.url + "/api/graph"))
@@ -74,7 +74,7 @@ def test_spulse_builds_the_sequence_with_probes_and_a_page_observes_one():
 
 def test_spulse_steps_the_sequence_it_runs():
     first = chain()
-    pulse = spulse.SPUlse(firsts=[first], port=random.randint(20000, 40000), ws_port=False, browser=False)
+    pulse = spulse.SPUlse(firsts=[first], port=free_port(), ws_port=False, browser=False)
     pulse.start(n=5, sleep=0.001)
     try:
         pulse.set_control("sequence", 2)                         # pause, as the page does

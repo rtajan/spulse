@@ -1,7 +1,6 @@
 """The signal widgets on synthetic signals (examples/signals.py), in Chrome: the data go from the sequence to the pixels."""
 import importlib.util
 import json
-import random
 import subprocess
 import sys
 import time
@@ -11,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from test_browser import CHROME, ROOT, check_page, run_actions
+from conftest import free_port
 
 pytestmark = [
     pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed"),
@@ -20,7 +20,7 @@ pytestmark = [
 
 @pytest.fixture
 def signals_url(request):
-    port = random.randint(20000, 40000)
+    port = free_port()
     param = getattr(request, "param", str(ROOT / "tests" / "layouts" / "signal.json"))
     layout, extra = (param, []) if isinstance(param, str) else param   # a layout, or (layout, extra arguments)
     proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "signals.py"), "--port", str(port), "--layout", layout, *extra],
@@ -539,7 +539,7 @@ def test_refresh_follows_the_page_unless_the_widget_says_otherwise(tmp_path, mon
     settings = tmp_path / "settings.json"
     settings.write_text(json.dumps({"page.refresh": 500}))
     monkeypatch.setenv("SPULSE_PROJECT_SETTINGS", str(settings))
-    port = random.randint(20000, 40000)
+    port = free_port()
     proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "signals.py"), "--port", str(port), "--layout",
                              str(ROOT / "tests" / "layouts" / "refresh_page.json")], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     url = f"http://127.0.0.1:{port}"

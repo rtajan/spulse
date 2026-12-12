@@ -2,7 +2,6 @@
 import importlib.util
 import json
 import os
-import random
 import subprocess
 import sys
 import time
@@ -10,6 +9,7 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+from conftest import free_port
 
 ROOT = Path(__file__).resolve().parent.parent
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -23,7 +23,7 @@ pytestmark = [
 
 @pytest.fixture
 def monitor_url(tmp_path, request):
-    port = random.randint(20000, 40000)
+    port = free_port()
     extra = getattr(request, "param", [])
     proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "monitor_streampu.py"), "--port", str(port), *extra],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)

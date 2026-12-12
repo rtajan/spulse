@@ -1,7 +1,6 @@
 """The debug mode on a real sequence and the real HTTP API (examples/signals.py), no browser."""
 import importlib.util
 import json
-import random
 import signal
 import subprocess
 import sys
@@ -14,6 +13,7 @@ import numpy as np
 import pytest
 
 from spulse import frames
+from conftest import free_port
 
 ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed")
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(importlib.util.find_spec("streampu") is None, re
 
 @pytest.fixture
 def server():
-    port = random.randint(20000, 40000)
+    port = free_port()
     proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "signals.py"), "--port", str(port)],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     url = f"http://127.0.0.1:{port}"
@@ -168,7 +168,7 @@ def test_spulse_run_as_an_editor_launches_it_paused_with_a_session_file_and_a_py
     """What the VS Code debug adapter does: ``spulse run`` with SPULSE_PAUSED, find the session file, step, ask the console."""
     import os
     session = tmp_path / "session.json"
-    port = random.randint(20000, 40000)
+    port = free_port()
     env = {**os.environ, "SPULSE_SESSION_FILE": str(session), "SPULSE_PAUSED": "1", "SPULSE_NO_BROWSER": "1", "PYTHONUNBUFFERED": "1"}
     proc = subprocess.Popen([sys.executable, "-m", "spulse", "run", str(ROOT / "examples" / "signals.py"), "--port", str(port)],
                             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -206,7 +206,7 @@ def test_run_auto_debugs_a_script_that_has_no_spulse_line(tmp_path):
     script = tmp_path / "plain.py"
     script.write_text(text)
     session = tmp_path / "session.json"
-    port = random.randint(20000, 40000)
+    port = free_port()
     env = {**os.environ, "SPULSE_SESSION_FILE": str(session), "SPULSE_PAUSED": "1", "PYTHONUNBUFFERED": "1"}
     proc = subprocess.Popen([sys.executable, "-m", "spulse", "run", "--auto", "--port", str(port), str(script)],
                             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

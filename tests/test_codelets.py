@@ -2,7 +2,6 @@
 import functools
 import importlib.util
 import json
-import random
 import urllib.error
 import urllib.request
 
@@ -10,6 +9,7 @@ import pytest
 
 import spulse
 from spulse.codelets import _function, locate
+from conftest import free_port
 
 pytestmark = pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed")
 
@@ -58,7 +58,7 @@ def test_a_python_task_is_located_and_a_native_one_is_not():
 
 def test_the_monitor_serves_the_source_of_a_task():
     seq, generate, task = _sequence()
-    pulse = spulse.SPUlse(seq, port=random.randint(20000, 40000), ws_port=False, layout={"version": 1, "widgets": []}, browser=False)
+    pulse = spulse.SPUlse(seq, port=free_port(), ws_port=False, layout={"version": 1, "widgets": []}, browser=False)
     pulse.start(n=1)
     try:
         def get(i):

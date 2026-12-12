@@ -1,6 +1,5 @@
 """The small scripts of examples/widgets: each starts, its page builds, and no widget shows an error."""
 import importlib.util
-import random
 import subprocess
 import sys
 import time
@@ -10,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from test_browser import CHROME, ROOT, check_page
+from conftest import free_port
 
 pytestmark = [
     pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed"),
@@ -29,7 +29,7 @@ def test_every_script_is_expected():
 
 @pytest.mark.parametrize("script", SCRIPTS)
 def test_the_script_builds_its_page_without_error(script):
-    port = random.randint(20000, 40000)
+    port = free_port()
     proc = subprocess.Popen([sys.executable, str(ROOT / "examples" / "widgets" / script), "--port", str(port)],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     url = f"http://127.0.0.1:{port}"

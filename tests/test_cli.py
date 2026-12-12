@@ -1,7 +1,6 @@
 """The spulse command: check layouts, run the demo."""
 import importlib.util
 import json
-import random
 import re
 import subprocess
 import sys
@@ -13,6 +12,7 @@ import pytest
 
 from spulse import catalog
 from spulse.cli import builtin_widgets, check_file, main
+from conftest import free_port
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -53,7 +53,7 @@ def test_version_and_help():
 
 @pytest.mark.skipif(importlib.util.find_spec("streampu") is None, reason="streampu not installed")
 def test_demo_serves_two_signals(tmp_path):
-    port = random.randint(20000, 40000)
+    port = free_port()
     proc = subprocess.Popen([sys.executable, "-m", "spulse", "demo", "--port", str(port), "--no-browser"],
                             cwd=tmp_path, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
@@ -105,7 +105,7 @@ def test_run_with_no_auto_only_runs_the_script(tmp_path):
 @needs_streampu
 def test_run_debugs_a_script_without_spulse_line_by_default(tmp_path):
     """The README and the tutorial give `spulse run script.py` for a script with no SPUlse line: it must serve the page."""
-    port = random.randint(20000, 40000)
+    port = free_port()
     proc = subprocess.Popen([sys.executable, "-m", "spulse", "run", "--port", str(port), str(ROOT / "examples" / "basics" / "01_add.py")],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, cwd=tmp_path)
     try:

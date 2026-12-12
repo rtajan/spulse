@@ -3,7 +3,6 @@ import glob
 import importlib.util
 import json
 import os
-import random
 import socket
 import subprocess
 import sys
@@ -17,6 +16,7 @@ import pytest
 
 import spulse
 from spulse.debugger import mark, mark_current, stopped_in_debugger
+from conftest import free_port
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -55,7 +55,7 @@ def test_a_thread_waiting_like_pydevd_is_seen_as_stopped(monkeypatch):
 
 def test_the_threads_of_the_monitor_are_flagged():
     from fake_sequence import FakeSequence
-    pulse = spulse.SPUlse(FakeSequence(), port=random.randint(20000, 40000), ws_port=False, layout={"version": 1, "widgets": []}, browser=False)
+    pulse = spulse.SPUlse(FakeSequence(), port=free_port(), ws_port=False, layout={"version": 1, "widgets": []}, browser=False)
     pulse.start(n=1)
     try:
         m = pulse.monitor
@@ -155,7 +155,7 @@ def test_a_breakpoint_in_a_task_leaves_spulse_alive_and_says_so(tmp_path):
     script = tmp_path / "target.py"
     script.write_text(TARGET)
     line = next(i for i, l in enumerate(script.read_text().splitlines(), 1) if "# the breakpoint" in l)
-    dbg_port, port = random.randint(41000, 45000), random.randint(30000, 40000)
+    dbg_port, port = free_port(), free_port()
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in (DEBUGPY, os.environ.get("PYTHONPATH", "")) if p))
     proc = subprocess.Popen([sys.executable, "-m", "debugpy", "--listen", str(dbg_port), "--wait-for-client", str(script), str(port)],
                             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
