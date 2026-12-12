@@ -22,6 +22,7 @@ from . import pipeline as _pipeline
 from . import session as _session
 from . import settings
 from .tap import Tap, created_taps, probe_all, script_firsts
+from .table import Table
 
 _MONITOR_OPTIONS = ("period", "host", "port", "history", "isolate", "window", "ws_port", "layout", "stats")
 
@@ -109,6 +110,12 @@ class SPUlse:
     def log(self, *args, **kwargs):
         """See ``SequenceMonitor.log``: a line for the ``log`` widget."""
         return self._declare("log", *args, **kwargs)
+
+    def table(self, name, **kwargs):
+        """A table of objects updated by key, published as ``records:<name>`` (see ``spulse.Table``). Returns the table."""
+        t = Table(name, **kwargs)
+        self._declare("add_table", t)
+        return t
 
     def tap(self, socket, name, **kwargs):
         """Observe ``socket`` as the source ``tap:<name>`` (see ``spulse.Tap``); before ``start``. Returns the tap."""

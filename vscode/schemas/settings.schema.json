@@ -221,6 +221,102 @@
       "description": "Label of the horizontal axis (defaults to the parameter's).",
       "scope": "widget ber-curve"
     },
+    "bit-viewer.threshold": {
+      "type": "number",
+      "default": 0.5,
+      "description": "A value above it is a 1 (0.5 for hard bits 0 / 1, 0 for soft bits whose sign is the bit).",
+      "scope": "widget bit-viewer"
+    },
+    "bit-viewer.invert": {
+      "type": "boolean",
+      "default": false,
+      "description": "Swap 0 and 1 (soft bits whose positive values mean 0).",
+      "scope": "widget bit-viewer"
+    },
+    "bit-viewer.bitsPerRow": {
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 256,
+      "default": 64,
+      "description": "Bits per row.",
+      "scope": "widget bit-viewer"
+    },
+    "bit-viewer.group": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 64,
+      "default": 8,
+      "description": "A small gap every this many bits (0: none).",
+      "scope": "widget bit-viewer"
+    },
+    "bit-viewer.offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "First element of the frame shown.",
+      "scope": "widget bit-viewer"
+    },
+    "bit-viewer.length": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Bits shown (0: up to the end of the frame).",
+      "scope": "widget bit-viewer"
+    },
+    "bit-viewer.hex": {
+      "type": "boolean",
+      "default": true,
+      "description": "Write the whole frame in hexadecimal under the bits.",
+      "scope": "widget bit-viewer"
+    },
+    "bit-viewer.fields": {
+      "type": "array",
+      "default": [],
+      "description": "Named fields: {name, start, len, format: hex | dec | bin | char6 | ascii}. Positions count from offset.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "len": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "hex",
+              "dec",
+              "bin",
+              "char6",
+              "ascii"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "start",
+          "len"
+        ]
+      },
+      "scope": "widget bit-viewer"
+    },
+    "bit-viewer.refresh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "x-scale": "log",
+      "x-logMin": 20,
+      "x-auto": "page",
+      "description": "Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.",
+      "scope": "widget bit-viewer"
+    },
     "breakpoints.breakpoints": {
       "type": "array",
       "default": [],
@@ -355,6 +451,31 @@
       "type": "string",
       "description": "Label (defaults to the control's).",
       "scope": "widget field"
+    },
+    "flow-trend.show": {
+      "type": "string",
+      "enum": [
+        "buffers",
+        "stopped",
+        "ratio"
+      ],
+      "default": "buffers",
+      "description": "buffers: fill of each buffer (%); stopped: frames stopped per second by each task; ratio: share of the frames reaching a task that it stopped (%).",
+      "scope": "widget flow-trend"
+    },
+    "flow-trend.window": {
+      "type": "number",
+      "minimum": 5,
+      "maximum": 3600,
+      "default": 60,
+      "description": "Seconds shown.",
+      "scope": "widget flow-trend"
+    },
+    "flow-trend.log": {
+      "type": "boolean",
+      "default": false,
+      "description": "Logarithmic axis (stopped only).",
+      "scope": "widget flow-trend"
     },
     "gauge.label": {
       "type": "string",
@@ -580,6 +701,23 @@
       "description": "Show Q (complex_vector).",
       "scope": "widget iq-time"
     },
+    "iq-time.threshold": {
+      "type": "number",
+      "description": "A horizontal line at this value (a threshold source, if bound, wins).",
+      "scope": "widget iq-time"
+    },
+    "iq-time.mirror": {
+      "type": "boolean",
+      "default": false,
+      "description": "Draw the threshold at minus its value too (a threshold on a magnitude).",
+      "scope": "widget iq-time"
+    },
+    "iq-time.thresholdLabel": {
+      "type": "string",
+      "default": "threshold",
+      "description": "Text written on the threshold line.",
+      "scope": "widget iq-time"
+    },
     "iq-time.refresh": {
       "type": "integer",
       "minimum": 0,
@@ -646,6 +784,103 @@
       "default": true,
       "description": "Stay at the last line while new ones arrive (unless you scroll up).",
       "scope": "widget log"
+    },
+    "map.lat": {
+      "type": "string",
+      "default": "lat",
+      "description": "Field of the latitude, in degrees.",
+      "scope": "widget map"
+    },
+    "map.lon": {
+      "type": "string",
+      "default": "lon",
+      "description": "Field of the longitude, in degrees.",
+      "scope": "widget map"
+    },
+    "map.label": {
+      "type": "string",
+      "default": "",
+      "description": "Field written beside each point, after the key (e.g. callsign); empty: the key alone.",
+      "scope": "widget map"
+    },
+    "map.heading": {
+      "type": "string",
+      "default": "",
+      "description": "Field of the heading in degrees (0 = north): the point becomes an arrow.",
+      "scope": "widget map"
+    },
+    "map.receiver": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[lat, lon] of the receiver: the center of the map and of the range rings.",
+      "scope": "widget map"
+    },
+    "map.rings": {
+      "type": "number",
+      "minimum": 0,
+      "default": 50,
+      "description": "Distance between range rings, in km (0: none).",
+      "scope": "widget map"
+    },
+    "map.range": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "Half-width shown, in km (0: fit the positions).",
+      "scope": "widget map"
+    },
+    "map.track": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 60,
+      "description": "Positions kept per object for its track (0: none).",
+      "scope": "widget map"
+    },
+    "object-table.sort": {
+      "type": "string",
+      "default": "age",
+      "description": "Column sorted on at first: age (newest first), n, the key or a field name.",
+      "scope": "widget object-table"
+    },
+    "object-table.descending": {
+      "type": "boolean",
+      "default": false,
+      "description": "Sort from the largest value.",
+      "scope": "widget object-table"
+    },
+    "object-table.digits": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9,
+      "default": 6,
+      "description": "Significant digits of the numbers.",
+      "scope": "widget object-table"
+    },
+    "object-table.stale": {
+      "type": "number",
+      "minimum": 0,
+      "default": 30,
+      "description": "Seconds without update after which a row is dimmed (0: never).",
+      "scope": "widget object-table"
+    },
+    "object-table.count": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the number of updates of each row.",
+      "scope": "widget object-table"
+    },
+    "object-table.maxRows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 200,
+      "description": "Rows displayed at most.",
+      "scope": "widget object-table"
     },
     "periodogram.nfft": {
       "type": "integer",
@@ -733,6 +968,39 @@
       "x-logMin": 20,
       "description": "Time constant of the exponential average, in ms (0: no averaging). Independent of the refresh period: a slower refresh does not change the smoothing.",
       "scope": "widget periodogram"
+    },
+    "recorder.seconds": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 3600,
+      "default": 5,
+      "description": "Duration of a recording, in seconds (it can be changed in the widget).",
+      "scope": "widget recorder"
+    },
+    "recorder.format": {
+      "type": "string",
+      "enum": [
+        "sigmf",
+        "raw"
+      ],
+      "default": "sigmf",
+      "description": "SigMF: the data and a .sigmf-meta (type, sample rate, date). Raw: the bytes alone (.cf32, .rf32...).",
+      "scope": "widget recorder"
+    },
+    "recorder.fs": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "Sample rate of the socket, in Hz, written in the SigMF metadata (0: not written).",
+      "scope": "widget recorder"
+    },
+    "recorder.history": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50,
+      "default": 5,
+      "description": "Recordings listed under the button, newest first.",
+      "scope": "widget recorder"
     },
     "select.label": {
       "type": "string",

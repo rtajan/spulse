@@ -75,6 +75,22 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `ber-curve.ref` | array | the widget's own | A reference curve [[x, y], …], dashed (the theory). |
 | `ber-curve.xlabel` | string | the widget's own | Label of the horizontal axis (defaults to the parameter's). |
 
+## Widget `bit-viewer`
+
+*Bit viewer.* A frame of bits (0 / 1, or soft values compared with a threshold), in rows, with named fields colored and decoded in hex, decimal, binary or text: to debug a protocol.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `bit-viewer.threshold` | number | `0.5` | A value above it is a 1 (0.5 for hard bits 0 / 1, 0 for soft bits whose sign is the bit). |
+| `bit-viewer.invert` | boolean | `false` | Swap 0 and 1 (soft bits whose positive values mean 0). |
+| `bit-viewer.bitsPerRow` | integer | `64` | Bits per row. |
+| `bit-viewer.group` | integer | `8` | A small gap every this many bits (0: none). |
+| `bit-viewer.offset` | integer | `0` | First element of the frame shown. |
+| `bit-viewer.length` | integer | `0` | Bits shown (0: up to the end of the frame). |
+| `bit-viewer.hex` | boolean | `true` | Write the whole frame in hexadecimal under the bits. |
+| `bit-viewer.fields` | array | `[]` | Named fields: {name, start, len, format: hex \| dec \| bin \| char6 \| ascii}. Positions count from offset. |
+| `bit-viewer.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
+
 ## Widget `breakpoints`
 
 *Breakpoints (debug).* Stops the sequence when a task has just run, or when a condition on its data is true (e.g. max(abs(x)) > 0.8).
@@ -134,6 +150,16 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | --- | --- | --- | --- |
 | `field.label` | string | the widget's own | Label (defaults to the control's). |
 
+## Widget `flow-trend`
+
+*Flow over time.* Over the last seconds, one curve per buffer of a pipeline (its fill, in % of its size) or per task that stops frames (frames/s, or the share of the frames reaching it). Shows a buffer filling up or a detector whose rate changes.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `flow-trend.show` | `buffers` / `stopped` / `ratio` | `"buffers"` | buffers: fill of each buffer (%); stopped: frames stopped per second by each task; ratio: share of the frames reaching a task that it stopped (%). |
+| `flow-trend.window` | number | `60` | Seconds shown. |
+| `flow-trend.log` | boolean | `false` | Logarithmic axis (stopped only). |
+
 ## Widget `gauge`
 
 *Gauge.* Level of a quantity between two bounds, with alert thresholds.
@@ -184,7 +210,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 
 ## Widget `iq-time`
 
-*Time signal (I/Q).* The last frame's samples: I and Q for a complex_vector, one curve for a vector.
+*Time signal (I/Q).* The last frame's samples: I and Q for a complex_vector, one curve for a vector. A threshold line, fixed or bound to a control (drag it to change the control) or to a scalar.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -192,6 +218,9 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `iq-time.ymin` | number | the widget's own | Lower bound of the vertical axis (with ymax; otherwise automatic). |
 | `iq-time.ymax` | number | the widget's own | Upper bound of the vertical axis. |
 | `iq-time.showQ` | boolean | `true` | Show Q (complex_vector). |
+| `iq-time.threshold` | number | the widget's own | A horizontal line at this value (a threshold source, if bound, wins). |
+| `iq-time.mirror` | boolean | `false` | Draw the threshold at minus its value too (a threshold on a magnitude). |
+| `iq-time.thresholdLabel` | string | `"threshold"` | Text written on the threshold line. |
 | `iq-time.refresh` | integer | the widget's own | Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often. |
 
 ## Widget `kpi`
@@ -216,6 +245,34 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `log.filter` | string | `""` | Only the lines that contain this text (case ignored). |
 | `log.follow` | boolean | `true` | Stay at the last line while new ones arrive (unless you scroll up). |
 
+## Widget `map`
+
+*Map.* The rows of a table (spulse.Table) that have a latitude and a longitude, as points with their recent track and a label, on a local map in km around a center (the receiver, or the first positions). Range rings around the receiver. Wheel to zoom, drag to pan.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `map.lat` | string | `"lat"` | Field of the latitude, in degrees. |
+| `map.lon` | string | `"lon"` | Field of the longitude, in degrees. |
+| `map.label` | string | `""` | Field written beside each point, after the key (e.g. callsign); empty: the key alone. |
+| `map.heading` | string | `""` | Field of the heading in degrees (0 = north): the point becomes an arrow. |
+| `map.receiver` | array | the widget's own | [lat, lon] of the receiver: the center of the map and of the range rings. |
+| `map.rings` | number | `50` | Distance between range rings, in km (0: none). |
+| `map.range` | number | `0` | Half-width shown, in km (0: fit the positions). |
+| `map.track` | integer | `60` | Positions kept per object for its track (0: none). |
+
+## Widget `object-table`
+
+*Object table.* Objects updated by key (spulse.Table, e.g. the aircraft of an ADS-B receiver): one row each with its fields, the time since its last update and how many updates; rows just updated are highlighted, old ones dimmed. Click a column to sort.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `object-table.sort` | string | `"age"` | Column sorted on at first: age (newest first), n, the key or a field name. |
+| `object-table.descending` | boolean | `false` | Sort from the largest value. |
+| `object-table.digits` | integer | `6` | Significant digits of the numbers. |
+| `object-table.stale` | number | `30` | Seconds without update after which a row is dimmed (0: never). |
+| `object-table.count` | boolean | `true` | Show the number of updates of each row. |
+| `object-table.maxRows` | integer | `200` | Rows displayed at most. |
+
 ## Widget `periodogram`
 
 *Periodogram.* Power spectrum of the frame in dB (FFT in the browser), averaged over several frames.
@@ -232,6 +289,17 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `periodogram.peaks` | integer | `0` | Mark the strongest lines (frequency and level) of the spectrum: how many (0: none). |
 | `periodogram.readout` | boolean | `true` | Frequency and level under the pointer, with a cross on the curve. |
 | `periodogram.avg` | integer | `200` | Time constant of the exponential average, in ms (0: no averaging). Independent of the refresh period: a slower refresh does not change the smoothing. |
+
+## Widget `recorder`
+
+*Recorder.* Records N seconds of a tap, every frame whole, to a file beside the script (SigMF or raw cf32 / rf32), to replay offline what was seen live.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `recorder.seconds` | number | `5` | Duration of a recording, in seconds (it can be changed in the widget). |
+| `recorder.format` | `sigmf` / `raw` | `"sigmf"` | SigMF: the data and a .sigmf-meta (type, sample rate, date). Raw: the bytes alone (.cf32, .rf32...). |
+| `recorder.fs` | number | `0` | Sample rate of the socket, in Hz, written in the SigMF metadata (0: not written). |
+| `recorder.history` | integer | `5` | Recordings listed under the button, newest first. |
 
 ## Widget `select`
 

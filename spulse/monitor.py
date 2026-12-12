@@ -163,6 +163,7 @@ class SequenceMonitor:
         self._controls = {}
         self._controls_lock = threading.Lock()
         self._rates = []  # (name, label, counter) declared with add_rate
+        self._tables = []  # spulse.Table declared with add_table
         self._scalars = []  # (name, read) declared with add_scalar
         self.run_control = None
         self._taps = {}   # source id -> Tap
@@ -260,6 +261,25 @@ class SequenceMonitor:
         self._taps[tap.id] = tap
         self._add_probe(tap)
         return self
+
+    # --- recordings -----------------------------------------------------------------------------
+
+    def record(self, tap, seconds, fmt="sigmf", fs=None, directory=None):
+        """Record ``seconds`` seconds of the tap ``tap`` (its name or ``tap:<name>``), every frame whole, to
+        ``directory`` (default: ``recordings`` beside the script). See ``Tap.record``. Returns its description."""
+        t = self._taps.get(tap if str(tap).startswith("tap:") else f"tap:{tap}")
+        if t is None:
+            raise KeyError(f"unknown tap: {tap}")
+        if directory is None:
+            directory = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0] or ".")), "recordings")
+        info = t.record(seconds, directory, fmt=fmt, fs=fs)
+        self.log(f"recording {seconds:g} s of {t.name} to {info['path']}")
+        return info
+
+    def recordings(self):
+        """The recordings of every tap, newest last (``GET /api/record``)."""
+        out = [dict(r) for t in self._taps.values() for r in getattr(t, "recordings", [])]
+        return sorted(out, key=lambda r: r["started"])
 
     # --- layout ---------------------------------------------------------------------------------
 
@@ -551,6 +571,16 @@ class SequenceMonitor:
         self._scalars.append((name, read))
         return self
 
+    def add_table(self, table):
+        """Publish a ``spulse.Table`` (objects updated by key) as the source ``records:<name>``, for the ``object-table``
+        and ``map`` widgets. The table is published once a sampling period, only when it changed."""
+        if any(t is table for t in self._tables):
+            return self
+        self.sources.add(table.id, "records", **table.describe())
+        self._tables.append(table)
+        self.sources.publish(table.id, table.value(force=True))
+        return self
+
     def _declare_fifo_scalars(self):
         """The FIFO of an isolated module (a threaded radio) is the scalar ``scalar:fifo.<module>``."""
         for p in self.parts:
@@ -661,13 +691,15 @@ class SequenceMonitor:
         """For each task, the tasks whose outputs it reads (its data producers), from the graph; cached per graph.
 
         A link from the data outputs of a ``Switcher`` is left out: the consumers of the path not taken are not
-        called, without any frame being stopped.
+        called, without any frame being stopped. So is a link from the push of a pipeline buffer: the frames waiting
+        in the buffer are not stopped (they are its level).
         """
         if getattr(self, "_producers_of", (None,))[0] != self.graph["id"]:
             producers = {}
+            switchers = {t["id"] for t in self.graph["tasks"]
+                         if str(t.get("module_class") or t.get("module") or "").startswith(("Switcher", "Adaptor", "Adp_"))}
             for e in self.graph["edges"]:
-                src = self.tasks[e["source"]] if 0 <= e["source"] < len(self.tasks) else None
-                if src is not None and type(src.module).__name__ == "Switcher" and src.name.startswith("commute"):
+                if e["source"] in switchers:
                     continue
                 if e["source"] != e["target"]:
                     producers.setdefault(e["target"], set()).add(e["source"])
@@ -792,6 +824,10 @@ class SequenceMonitor:
             self._follow_debugger()
             self.sources.publish("task_stats", {**snap, "controls": self.controls()})
             self._publish_log()
+            for t in self._tables:
+                v = t.value()
+                if v is not None:
+                    self.sources.publish(t.id, v)
             for r in snap["rates"]:
                 self.sources.publish(f"scalar:{r['name']}", r["per_sec"])
             for p, part in zip(self.parts, snap["parts"]):
@@ -899,6 +935,9 @@ class SequenceMonitor:
 
     def stop(self):
         self._stop_event.set()
+        for t in self._taps.values():   # a recording in progress is closed: its file stays readable
+            if hasattr(t, "stop_recording"):
+                t.stop_recording()
         if getattr(self, "_session_file", None) is not None:
             _session.remove(self._session_file, os.getpid())
             self._session_file = None
@@ -1028,6 +1067,8 @@ def _make_handler(monitor):
             path = urlparse(self.path).path
             if path == "/api/graph":
                 return self._json(monitor._graph_value())
+            if path == "/api/record":
+                return self._json(monitor.recordings())
             if path == "/api/task_source":
                 return self._task_source(parse_qs(urlparse(self.path).query).get("id", [""])[0])
             if path == "/api/layout":
@@ -1084,6 +1125,27 @@ def _make_handler(monitor):
 
         def _local(self):
             return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+        def _record(self):
+            """Start a recording: ``{"tap", "seconds", "format", "fs"}``. It writes to the disk of this machine: local pages only."""
+            if not self._local():
+                return self._json({"error": "only a page on the same machine can record"}, 403)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if not 0 < length <= 4096:
+                    raise ValueError("missing or oversized body")
+                req = json.loads(self.rfile.read(length))
+                seconds = float(req.get("seconds", 5))
+                if not 0 < seconds <= 3600:
+                    raise ValueError("seconds must be in ]0, 3600]")
+                fs = req.get("fs")
+                info = monitor.record(req["tap"], seconds, fmt=req.get("format", "sigmf"),
+                                      fs=float(fs) if fs not in (None, "", 0) else None)
+            except KeyError as e:
+                return self._json({"error": f"unknown or missing tap: {e}"}, 404)
+            except (ValueError, TypeError, RuntimeError) as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json(info)
 
         def _quit(self):
             """The second press of the square: end the program. It kills the process of the script, so only this machine may ask."""
@@ -1168,6 +1230,8 @@ def _make_handler(monitor):
                 return self._save_settings()
             if urlparse(self.path).path == "/api/quit":
                 return self._quit()
+            if urlparse(self.path).path == "/api/record":
+                return self._record()
             if urlparse(self.path).path != "/api/controls":
                 return self._json({"error": "not found"}, 404)
             try:
