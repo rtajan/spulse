@@ -17,7 +17,7 @@ variables:
   # The pystreampu commit the tests pass with (github.com/rtajan/pystreampu, the mirror of its GitLab repository, branch
   # develop), the same as in pyproject.toml. Pinned to a commit so that pip caches the wheel it builds: with a branch name it
   # would compile again at every job.
-  PYSTREAMPU_COMMIT: "793aca7f9deb01b3b7c4e750ff174cd31f7d422e"
+  PYSTREAMPU_COMMIT: "d40e3982f68cf605c1218ab003e7090f6d2dfb08"
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   CHROME: /usr/bin/chromium      # read by the browser tests and scripts/browser_check.py (CI=true adds --no-sandbox)
