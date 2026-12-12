@@ -29,6 +29,11 @@ The script has no line about SPUlse: `spulse run` finds the pipeline (a `with sp
 
 - **A block per stage**, titled `▤ Stage 1 · 2 threads`, around its tasks. The loops and conditions of a stage are blocks inside it (see [Control flow blocks](control-flow.md)).
 - **A link between two stages is dashed** and says `buffer 16`: the frames go through the buffer of the next stage. Hover it: from which stage to which, and the size of the buffer (in frames).
+- **Live flow**: under the link, `buffer 12 / 64` and a gauge give the frames waiting in the buffer, green when it is
+  nearly empty, red when it is full; above a task that stops frames (a detector that finds nothing), `⊘ 97 % stopped ·
+  8,100/s` gives the share of the frames reaching it that it stops, and their rate. The `flow-trend` widget keeps them
+  over time: see [Flow of a pipeline](widgets.md#flow-of-a-pipeline). Give the monitor the `spu.pipeline()` block
+  (`SequenceMonitor(pipe)`, not `pipe.pipeline`) so that it knows the size of the buffers.
 - **The adaptors are hidden.** StreamPU joins two stages with an adaptor (`Adaptor_m_to_n`): its task `push` ends the first stage, its task `pull` starts the next. The graph draws the link straight from the producer to the consumer instead.
 
 **Adaptors** is a setting of the graph widget, in its gear (off by default): on, the graph shows the `push` and `pull` tasks, and the dashed link goes from `push` to `pull`. In a layout: `{"type": "graph", "props": {"adaptors": true}}`; in the settings: `"graph.adaptors": true`.

@@ -5,7 +5,7 @@ A widget subscribes to a source, never directly to StreamPU. A source has an ide
 | Identifier | Type | Value | Declared by |
 | --- | --- | --- | --- |
 | `graph` | `graph` | task graph (same content as `/api/graph`), published once | automatic |
-| `task_stats` | `task_stats` | last sample (same content as `/api/stats`, controls included) | automatic, every period |
+| `task_stats` | `task_stats` | last sample (same content as `/api/stats`, controls included); for a pipeline, `buffers` (`[{stages, size, level}]`), and for each task that has producers `stopped`, `stopped_per_sec`, `stopped_ratio` (see [Flow of a pipeline](widgets.md#flow-of-a-pipeline)) | automatic, every period |
 | `control:<name>` | `control` | current value of the control; metadata: `label`, `unit`, `min`, `max`, `step`, `live`, `hint` | `add_control` |
 | `control:sequence`, `control:sequence_reset` | `control` | sequence state (0 stopped, 1 running, 2 paused) and reset action | `add_run_control` |
 | `tap:<name>` | `vector` or `complex_vector` | a frame copied from a socket (binary, see [protocol](protocol.md)); metadata: `name`, `every`, `fps`, `dtype`, `elmts`, `frame_elmts` | `monitor.add_tap(spulse.tap(...))`, see [taps](taps.md) |
@@ -13,6 +13,7 @@ A widget subscribes to a source, never directly to StreamPU. A source has an ide
 | `debug:socket`, `debug:socket_iq` | `vector`, `complex_vector` | the inspected socket of the task that has just run, as values and as I/Q pairs | `add_run_control` (debug mode) |
 | `control:debug_step`, `debug_count`, `debug_task`, `debug_socket` | `control` | stepping commands, see [debug.md](debug.md) | `add_run_control` (debug mode) |
 | `records:log` | `records` | the last lines of the log, `{lines: [{t, level, text}], total}` (`level`: `info`, `warn`, `error`); the script adds its own with `monitor.log("text", level)` (or `pulse.log(...)`), SPUlse adds the layout reloaded or refused and the sequence started, paused or stopped. Always declared | automatic |
+| `records:<name>` | `records` | a table of objects updated by key, `{key, columns, rows: [{key, first, t, n, fields}], total, time}`; metadata: `label`, `kind` (`table`), `key`, `columns` | `pulse.table(...)` or `monitor.add_table(spulse.Table(...))`, see [widgets](widgets.md#objects-updated-by-key-table-and-map) |
 | `scalar:<name>` | `scalar` | rate in events per second; metadata: `label`, `unit` | `add_rate` |
 | `scalar:<name>` | `scalar` | a quantity read every period; metadata: `label`, `unit`, `min`, `max` | `add_scalar` |
 | `scalar:fifo.<module>` | `scalar` | FIFO level of an isolated module (a threaded module with `fifo_level`); `min` 0, `max` capacity | automatic |

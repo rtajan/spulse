@@ -29,3 +29,4 @@ result_pytest.*
 # OS and tools
 .DS_Store
 Claude outputs/
+recordings/
