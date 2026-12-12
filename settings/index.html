@@ -1,0 +1,3947 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A debugger for StreamPU sequences. Step through tasks, break on data, see every socket as a signal, in the browser, VS Code or an AI agent.">
+      
+      
+      
+        <link rel="canonical" href="https://rtajan.github.io/spulse/settings/">
+      
+      
+        <link rel="prev" href="../remote-access/">
+      
+      
+        <link rel="next" href="../layout/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Settings - SPUlse</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-orange">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#settings" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="SPUlse" class="md-header__button md-logo" aria-label="SPUlse" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SPUlse
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Settings
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-orange"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="deep-orange"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/rtajan/spulse" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    rtajan/spulse
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../installation/" class="md-tabs__link">
+          
+  
+  
+  Get started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting-started/" class="md-tabs__link">
+          
+  
+  
+  Use it
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  Customize
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../sources/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="SPUlse" class="md-nav__button md-logo" aria-label="SPUlse" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SPUlse
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/rtajan/spulse" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    rtajan/spulse
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Get started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ides/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your editor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use it
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use it
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../command/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The spulse command
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../debug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debug mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../taps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Taps and probes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../control-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Control flow blocks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Customize
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Customize
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-settings-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the settings live
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#launch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Launch
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget alerts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-ber-curve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget ber-curve
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-bit-viewer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget bit-viewer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-breakpoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget breakpoints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-button" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget button
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-constellation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget constellation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-debug-inspector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget debug-inspector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-eye-diagram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget eye-diagram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-field" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget field
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-flow-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget flow-trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-gauge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget gauge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-graph" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget graph
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-histogram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget histogram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-iq-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget iq-time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-kpi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget kpi
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget map
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-object-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget object-table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-periodogram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget periodogram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-recorder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget recorder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-select" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget select
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-sequence-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget sequence-control
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-sequence-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget sequence-summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-slider" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget slider
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-socket-diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget socket-diff
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-socket-explorer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget socket-explorer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-socket-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget socket-list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-socket-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget socket-table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-source-view" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget source-view
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-status-led" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget status-led
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-toggle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget toggle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-top" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget top
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-waterfall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget waterfall
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../layout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layout format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../widgets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Widgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embed the views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Typed sources
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../editor-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editor integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-settings-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the settings live
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#launch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Launch
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget alerts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-ber-curve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget ber-curve
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-bit-viewer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget bit-viewer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-breakpoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget breakpoints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-button" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget button
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-constellation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget constellation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-debug-inspector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget debug-inspector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-eye-diagram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget eye-diagram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-field" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget field
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-flow-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget flow-trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-gauge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget gauge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-graph" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget graph
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-histogram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget histogram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-iq-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget iq-time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-kpi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget kpi
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget map
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-object-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget object-table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-periodogram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget periodogram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-recorder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget recorder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-select" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget select
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-sequence-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget sequence-control
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-sequence-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget sequence-summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-slider" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget slider
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-socket-diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget socket-diff
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-socket-explorer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget socket-explorer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-socket-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget socket-list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-socket-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget socket-table
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-source-view" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget source-view
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-status-led" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget status-led
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-toggle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget toggle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-top" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget top
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#widget-waterfall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widget waterfall
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">&para;</a></h1>
+<p>Every option of SPUlse, in the manner of VS Code: a flat JSON file of dotted keys. <em>Generated</em> from <a href="https://github.com/rtajan/spulse/blob/main/spulse/schemas/settings.schema.json">settings.schema.json</a> by <code>scripts/gen_settings_schema.py</code>: do not edit this page.</p>
+<h2 id="where-the-settings-live">Where the settings live<a class="headerlink" href="#where-the-settings-live" title="Permanent link">&para;</a></h2>
+<p>From the weakest to the strongest layer:</p>
+<ol>
+<li>the <strong>defaults</strong>, the ones listed below;</li>
+<li>the <strong>user</strong> file, <code>~/.config/spulse/settings.json</code> (<code>$XDG_CONFIG_HOME/spulse/settings.json</code>, or the file named by <code>$SPULSE_USER_SETTINGS</code>);</li>
+<li>the <strong>project</strong> file, <code>.spulse/settings.json</code> <strong>next to the script</strong> that is run (the current directory in an interactive session, or the file named by <code>$SPULSE_PROJECT_SETTINGS</code>): it belongs to the project being analysed, not to SPUlse;</li>
+<li>the <strong>arguments</strong> of the code (<code>SPUlse(port=8051)</code>) or of the command, which win over everything.</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"$schema"</span><span class="p">:</span><span class="w"> </span><span class="s2">"../path/to/spulse/schemas/settings.schema.json"</span><span class="p">,</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"server.port"</span><span class="p">:</span><span class="w"> </span><span class="mi">8051</span><span class="p">,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">"launch.probes"</span><span class="p">:</span><span class="w"> </span><span class="s2">"all"</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">"graph.structures"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">"periodogram.nfft"</span><span class="p">:</span><span class="w"> </span><span class="mi">2048</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">}</span>
+</code></pre></div>
+<p>With <code>$schema</code> an editor completes the keys and checks the values. The server and launch options apply at start; the properties of the widgets apply under what a layout says (<code>props</code>) and what the gear of a widget changes. The gear of a widget has a <strong>Save as default</strong> button that writes the properties you changed to the project file. <code>GET /api/settings</code> shows what is in force and which layer each value comes from.</p>
+<h2 id="server">Server<a class="headerlink" href="#server" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>server.host</code></td>
+<td>string</td>
+<td><code>"127.0.0.1"</code></td>
+<td>Address the pages and the API are served on. 0.0.0.0 opens them to the network (see docs/guide/remote-access.md).</td>
+</tr>
+<tr>
+<td><code>server.port</code></td>
+<td>integer</td>
+<td><code>8050</code></td>
+<td>Port of the pages, the API and the WebSocket.</td>
+</tr>
+<tr>
+<td><code>server.wsPort</code></td>
+<td>integer or boolean or null</td>
+<td><code>null</code></td>
+<td>Port of the WebSocket when it is not the one of the pages; false turns it off (the pages then poll over HTTP); null: the port of the pages.</td>
+</tr>
+<tr>
+<td><code>server.period</code></td>
+<td>number</td>
+<td><code>1.0</code></td>
+<td>Seconds between two samples of the statistics of the tasks.</td>
+</tr>
+<tr>
+<td><code>server.window</code></td>
+<td>number or null</td>
+<td><code>null</code></td>
+<td>Seconds over which durations, shares of time and rates are measured; null: one period.</td>
+</tr>
+<tr>
+<td><code>server.history</code></td>
+<td>integer</td>
+<td><code>120</code></td>
+<td>Samples of statistics kept for the curves.</td>
+</tr>
+<tr>
+<td><code>server.isolate</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>Names of the modules whose share of time is computed apart from the rest (a module that runs in its own thread is isolated by itself).</td>
+</tr>
+<tr>
+<td><code>server.stats</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Turn the statistics of the tasks on when the monitor starts, so that durations are measured without a line in the script.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="launch">Launch<a class="headerlink" href="#launch" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>launch.browser</code></td>
+<td>boolean or null</td>
+<td><code>null</code></td>
+<td>Open the page when SPUlse starts; null: only when the script runs in a terminal of this machine.</td>
+</tr>
+<tr>
+<td><code>launch.paused</code></td>
+<td>boolean or null</td>
+<td><code>null</code></td>
+<td>Start the sequence paused, so that no frame runs before a page is open; null: paused when the page opens by itself, running otherwise (a test, a service, SSH).</td>
+</tr>
+<tr>
+<td><code>launch.exitWhenStopped</code></td>
+<td>number</td>
+<td><code>0</code></td>
+<td>Seconds after which a script that was stopped from the page and has no page open ends by itself, freeing its port; 0: it stays until Ctrl-C or until the square is pressed again on the page.</td>
+</tr>
+<tr>
+<td><code>launch.probes</code></td>
+<td><code>off</code> / <code>all</code></td>
+<td><code>"off"</code></td>
+<td>all: an idle probe on every output socket, observable with a click in the graph (about 0.2 us per probe and per frame).</td>
+</tr>
+<tr>
+<td><code>launch.threads</code></td>
+<td>integer</td>
+<td><code>1</code></td>
+<td>Threads of the sequence SPUlse builds. The step by step needs one.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="page">Page<a class="headerlink" href="#page" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>page.refresh</code></td>
+<td>integer</td>
+<td><code>0</code></td>
+<td>Refresh period in ms of the signal widgets that do not set their own <code>refresh</code>: at most one redraw per period, and the page asks the server not to send more often. 0: on every received frame.</td>
+</tr>
+<tr>
+<td><code>page.theme</code></td>
+<td><code>auto</code> / <code>light</code> / <code>dark</code></td>
+<td><code>"auto"</code></td>
+<td>Colors of the pages: follow the system, or force light or dark.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-alerts">Widget <code>alerts</code><a class="headerlink" href="#widget-alerts" title="Permanent link">&para;</a></h2>
+<p><em>Alerts.</em> A list of conditions on quantities or controls (snr &lt; 6): the ones that hold now, and when each one started or stopped holding.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>alerts.rules</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>The conditions: [{source, op, value, label?}]; op is one of &lt; &lt;= &gt; &gt;= == !=. Each source is a scalar or control id.</td>
+</tr>
+<tr>
+<td><code>alerts.history</code></td>
+<td>integer</td>
+<td><code>20</code></td>
+<td>Changes remembered under the list (0: none).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-ber-curve">Widget <code>ber-curve</code><a class="headerlink" href="#widget-ber-curve" title="Permanent link">&para;</a></h2>
+<p><em>Measure against a parameter.</em> Plots a quantity (an error rate) against a parameter you sweep (a control such as the gain or Eb/N0): each value of the parameter gets the mean of what was measured there. Del or the Clear button starts again.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ber-curve.log</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Logarithmic axis for the measure.</td>
+</tr>
+<tr>
+<td><code>ber-curve.floor</code></td>
+<td>number</td>
+<td><code>1e-06</code></td>
+<td>On a logarithmic axis, the lowest value shown: a measure of zero is drawn there, as an empty circle.</td>
+</tr>
+<tr>
+<td><code>ber-curve.digits</code></td>
+<td>integer</td>
+<td><code>2</code></td>
+<td>Decimals of the parameter: values closer than this share a point.</td>
+</tr>
+<tr>
+<td><code>ber-curve.settle</code></td>
+<td>integer</td>
+<td><code>2</code></td>
+<td>Samples of the measure ignored after the parameter changes (what was measured before the change).</td>
+</tr>
+<tr>
+<td><code>ber-curve.ref</code></td>
+<td>array</td>
+<td>the widget's own</td>
+<td>A reference curve [[x, y], …], dashed (the theory).</td>
+</tr>
+<tr>
+<td><code>ber-curve.xlabel</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Label of the horizontal axis (defaults to the parameter's).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-bit-viewer">Widget <code>bit-viewer</code><a class="headerlink" href="#widget-bit-viewer" title="Permanent link">&para;</a></h2>
+<p><em>Bit viewer.</em> A frame of bits (0 / 1, or soft values compared with a threshold), in rows, with named fields colored and decoded in hex, decimal, binary or text: to debug a protocol.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bit-viewer.threshold</code></td>
+<td>number</td>
+<td><code>0.5</code></td>
+<td>A value above it is a 1 (0.5 for hard bits 0 / 1, 0 for soft bits whose sign is the bit).</td>
+</tr>
+<tr>
+<td><code>bit-viewer.invert</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Swap 0 and 1 (soft bits whose positive values mean 0).</td>
+</tr>
+<tr>
+<td><code>bit-viewer.bitsPerRow</code></td>
+<td>integer</td>
+<td><code>64</code></td>
+<td>Bits per row.</td>
+</tr>
+<tr>
+<td><code>bit-viewer.group</code></td>
+<td>integer</td>
+<td><code>8</code></td>
+<td>A small gap every this many bits (0: none).</td>
+</tr>
+<tr>
+<td><code>bit-viewer.offset</code></td>
+<td>integer</td>
+<td><code>0</code></td>
+<td>First element of the frame shown.</td>
+</tr>
+<tr>
+<td><code>bit-viewer.length</code></td>
+<td>integer</td>
+<td><code>0</code></td>
+<td>Bits shown (0: up to the end of the frame).</td>
+</tr>
+<tr>
+<td><code>bit-viewer.hex</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Write the whole frame in hexadecimal under the bits.</td>
+</tr>
+<tr>
+<td><code>bit-viewer.fields</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>Named fields: {name, start, len, format: hex | dec | bin | char6 | ascii}. Positions count from offset.</td>
+</tr>
+<tr>
+<td><code>bit-viewer.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-breakpoints">Widget <code>breakpoints</code><a class="headerlink" href="#widget-breakpoints" title="Permanent link">&para;</a></h2>
+<p><em>Breakpoints (debug).</em> Stops the sequence when a task has just run, or when a condition on its data is true (e.g. max(abs(x)) &gt; 0.8).</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>breakpoints.breakpoints</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>The breakpoints: [{ task, socket, condition, enabled }]. Set from the widget.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-button">Widget <code>button</code><a class="headerlink" href="#widget-button" title="Permanent link">&para;</a></h2>
+<p><em>Button.</em> Sends a fixed value to a control.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>button.label</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Button text (defaults to the control's label).</td>
+</tr>
+<tr>
+<td><code>button.value</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Value sent (default: the control's maximum).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-constellation">Widget <code>constellation</code><a class="headerlink" href="#widget-constellation" title="Permanent link">&para;</a></h2>
+<p><em>Constellation.</em> The frame's complex samples, I on the x axis and Q on the y axis.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>constellation.range</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Half-extent of the axes (0 or absent: automatic).</td>
+</tr>
+<tr>
+<td><code>constellation.trail</code></td>
+<td>integer</td>
+<td><code>3</code></td>
+<td>Previous frames kept, fainter and fainter.</td>
+</tr>
+<tr>
+<td><code>constellation.pointSize</code></td>
+<td>number</td>
+<td><code>2</code></td>
+<td>Point size, in pixels.</td>
+</tr>
+<tr>
+<td><code>constellation.ideal</code></td>
+<td>array</td>
+<td>the widget's own</td>
+<td>Ideal points [[i, q], …], drawn as circles.</td>
+</tr>
+<tr>
+<td><code>constellation.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-debug-inspector">Widget <code>debug-inspector</code><a class="headerlink" href="#widget-debug-inspector" title="Permanent link">&para;</a></h2>
+<p><em>Socket inspector (debug).</em> The sockets of the task run by the stepper, shown by a signal widget.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>debug-inspector.viewer</code></td>
+<td><code>socket-table</code> / <code>iq-time</code> / <code>periodogram</code> / <code>waterfall</code> / <code>constellation</code> / <code>histogram</code></td>
+<td><code>"socket-table"</code></td>
+<td>Widget that displays the data.</td>
+</tr>
+<tr>
+<td><code>debug-inspector.as</code></td>
+<td><code>values</code> / <code>iq</code></td>
+<td><code>"values"</code></td>
+<td>Read the socket as values, or as interleaved I/Q pairs.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-eye-diagram">Widget <code>eye-diagram</code><a class="headerlink" href="#widget-eye-diagram" title="Permanent link">&para;</a></h2>
+<p><em>Eye diagram.</em> The frame cut into symbols of <code>sps</code> samples and laid over each other (span symbols wide): an open eye is a clean signal.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>eye-diagram.sps</code></td>
+<td>integer</td>
+<td><code>8</code></td>
+<td>Samples per symbol.</td>
+</tr>
+<tr>
+<td><code>eye-diagram.span</code></td>
+<td>integer</td>
+<td><code>2</code></td>
+<td>Symbols shown side by side.</td>
+</tr>
+<tr>
+<td><code>eye-diagram.offset</code></td>
+<td>integer</td>
+<td><code>0</code></td>
+<td>Samples skipped at the start of the frame: moves the eye so that it is centred.</td>
+</tr>
+<tr>
+<td><code>eye-diagram.of</code></td>
+<td><code>re</code> / <code>im</code> / <code>abs</code></td>
+<td><code>"re"</code></td>
+<td>For a complex_vector: the real part, the imaginary part or the magnitude.</td>
+</tr>
+<tr>
+<td><code>eye-diagram.trail</code></td>
+<td>integer</td>
+<td><code>4</code></td>
+<td>Previous frames kept, fainter.</td>
+</tr>
+<tr>
+<td><code>eye-diagram.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-field">Widget <code>field</code><a class="headerlink" href="#widget-field" title="Permanent link">&para;</a></h2>
+<p><em>Number field.</em> Type a control value with the keyboard.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>field.label</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Label (defaults to the control's).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-flow-trend">Widget <code>flow-trend</code><a class="headerlink" href="#widget-flow-trend" title="Permanent link">&para;</a></h2>
+<p><em>Flow over time.</em> Over the last seconds, one curve per buffer of a pipeline (its fill, in % of its size) or per task that stops frames (frames/s, or the share of the frames reaching it). Shows a buffer filling up or a detector whose rate changes.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>flow-trend.show</code></td>
+<td><code>buffers</code> / <code>stopped</code> / <code>ratio</code></td>
+<td><code>"buffers"</code></td>
+<td>buffers: fill of each buffer (%); stopped: frames stopped per second by each task; ratio: share of the frames reaching a task that it stopped (%).</td>
+</tr>
+<tr>
+<td><code>flow-trend.window</code></td>
+<td>number</td>
+<td><code>60</code></td>
+<td>Seconds shown.</td>
+</tr>
+<tr>
+<td><code>flow-trend.log</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Logarithmic axis (stopped only).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-gauge">Widget <code>gauge</code><a class="headerlink" href="#widget-gauge" title="Permanent link">&para;</a></h2>
+<p><em>Gauge.</em> Level of a quantity between two bounds, with alert thresholds.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gauge.label</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Label (defaults to the source's).</td>
+</tr>
+<tr>
+<td><code>gauge.unit</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Unit (defaults to the source's).</td>
+</tr>
+<tr>
+<td><code>gauge.min</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Lower bound (otherwise the source's, otherwise 0).</td>
+</tr>
+<tr>
+<td><code>gauge.max</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Upper bound (otherwise the source's, otherwise 100).</td>
+</tr>
+<tr>
+<td><code>gauge.warn</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Above: orange.</td>
+</tr>
+<tr>
+<td><code>gauge.alarm</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Above: red.</td>
+</tr>
+<tr>
+<td><code>gauge.digits</code></td>
+<td>integer</td>
+<td><code>0</code></td>
+<td>Decimals.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-graph">Widget <code>graph</code><a class="headerlink" href="#widget-graph" title="Permanent link">&para;</a></h2>
+<p><em>Sequence graph.</em> Tasks and data flows, colored by share of compute time.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>graph.mode</code></td>
+<td><code>compact</code> / <code>detail</code></td>
+<td><code>"compact"</code></td>
+<td>Compact: identical tasks of parallel branches are grouped. Detailed: every task.</td>
+</tr>
+<tr>
+<td><code>graph.aggregate</code></td>
+<td><code>sum</code> / <code>mean</code></td>
+<td><code>"sum"</code></td>
+<td>Duration of a group of tasks: the sum or the mean of its members (compact mode).</td>
+</tr>
+<tr>
+<td><code>graph.direction</code></td>
+<td><code>LR</code> / <code>TB</code></td>
+<td><code>"LR"</code></td>
+<td>Graph direction: left to right or top to bottom.</td>
+</tr>
+<tr>
+<td><code>graph.sockets</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Write the socket names on each link and, when the sequence is paused in the debugger, the first 4 values of the socket.</td>
+</tr>
+<tr>
+<td><code>graph.structures</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Draw loops (for, while) and conditions (if, switch) as blocks, without their Switcher and Iterator tasks. The step by step then skips those tasks too.</td>
+</tr>
+<tr>
+<td><code>graph.adaptors</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Pipeline: draw the push and pull tasks of the adaptors between two stages. Off, a link goes straight from the producer to the consumer across the stages, dashed: the frames go through a buffer.</td>
+</tr>
+<tr>
+<td><code>graph.operators</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Draw the operators (Binaryop<add>, Unaryop<neg>...) as a circle holding their symbol (+, −, ×...) instead of a task card.</td>
+</tr>
+<tr>
+<td><code>graph.constants</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Draw a constant (an array built with streampu.array) as a pill holding its value.</td>
+</tr>
+<tr>
+<td><code>graph.slicers</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Draw a Slicer as a box holding its slice: x[a<img alt="🅱" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f171.svg" title=":b:" />c] (an omitted bound stays empty), x[i] for one index.</td>
+</tr>
+<tr>
+<td><code>graph.incrementers</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Draw an Incrementer as a pill holding += 1 instead of a task card.</td>
+</tr>
+<tr>
+<td><code>graph.tapProbes</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Draw each tap as a probe on the socket it observes, without its task. Off, the tasks that taps add to the sequence (the copy of a socket) are boxes of the graph.</td>
+</tr>
+<tr>
+<td><code>graph.linkColors</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Color the links by the type of the data they carry (float32, int16, complex64...); a link that bundles several types stays grey.</td>
+</tr>
+<tr>
+<td><code>graph.panels</code></td>
+<td><code>tabs</code> / <code>stack</code></td>
+<td><code>"tabs"</code></td>
+<td>Observed probes: one tab per probe (only one shown at a time, the others do not copy), or all panels stacked in the column.</td>
+</tr>
+<tr>
+<td><code>graph.probes</code></td>
+<td><code>all</code> / <code>declared</code> / <code>none</code></td>
+<td><code>"all"</code></td>
+<td>Probes drawn: all (those of probes="all" and the declared taps), only the declared taps, or none. Hides the probes, does not remove them from the sequence (probes=False at startup).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-histogram">Widget <code>histogram</code><a class="headerlink" href="#widget-histogram" title="Permanent link">&para;</a></h2>
+<p><em>Histogram.</em> Distribution of the last frame's values in equal bins (magnitude, real part, imaginary part or phase for a complex).</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>histogram.bins</code></td>
+<td>integer</td>
+<td><code>64</code></td>
+<td>Number of bins.</td>
+</tr>
+<tr>
+<td><code>histogram.min</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Lower bound (with max; otherwise the minimum of the values).</td>
+</tr>
+<tr>
+<td><code>histogram.max</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Upper bound.</td>
+</tr>
+<tr>
+<td><code>histogram.of</code></td>
+<td><code>abs</code> / <code>re</code> / <code>im</code> / <code>phase</code></td>
+<td><code>"abs"</code></td>
+<td>For a complex_vector: the magnitude, the real part, the imaginary part or the phase (rad).</td>
+</tr>
+<tr>
+<td><code>histogram.log</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Logarithmic scale for the counts.</td>
+</tr>
+<tr>
+<td><code>histogram.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-iq-time">Widget <code>iq-time</code><a class="headerlink" href="#widget-iq-time" title="Permanent link">&para;</a></h2>
+<p><em>Time signal (I/Q).</em> The last frame's samples: I and Q for a complex_vector, one curve for a vector. A threshold line, fixed or bound to a control (drag it to change the control) or to a scalar.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>iq-time.samples</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Samples displayed (default: the whole frame).</td>
+</tr>
+<tr>
+<td><code>iq-time.ymin</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Lower bound of the vertical axis (with ymax; otherwise automatic).</td>
+</tr>
+<tr>
+<td><code>iq-time.ymax</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Upper bound of the vertical axis.</td>
+</tr>
+<tr>
+<td><code>iq-time.showQ</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Show Q (complex_vector).</td>
+</tr>
+<tr>
+<td><code>iq-time.threshold</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>A horizontal line at this value (a threshold source, if bound, wins).</td>
+</tr>
+<tr>
+<td><code>iq-time.mirror</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Draw the threshold at minus its value too (a threshold on a magnitude).</td>
+</tr>
+<tr>
+<td><code>iq-time.thresholdLabel</code></td>
+<td>string</td>
+<td><code>"threshold"</code></td>
+<td>Text written on the threshold line.</td>
+</tr>
+<tr>
+<td><code>iq-time.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-kpi">Widget <code>kpi</code><a class="headerlink" href="#widget-kpi" title="Permanent link">&para;</a></h2>
+<p><em>KPI tile.</em> Value of a quantity and its recent history.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kpi.label</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Label (defaults to the source's).</td>
+</tr>
+<tr>
+<td><code>kpi.unit</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Unit (defaults to the source's).</td>
+</tr>
+<tr>
+<td><code>kpi.digits</code></td>
+<td>integer</td>
+<td><code>1</code></td>
+<td>Decimals.</td>
+</tr>
+<tr>
+<td><code>kpi.history</code></td>
+<td>integer</td>
+<td><code>60</code></td>
+<td>Values kept for the curve (0: no curve).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-log">Widget <code>log</code><a class="headerlink" href="#widget-log" title="Permanent link">&para;</a></h2>
+<p><em>Log.</em> The messages the script logs (pulse.log) and the events of SPUlse: layout reloaded or refused, sequence started, paused or stopped.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>log.lines</code></td>
+<td>integer</td>
+<td><code>200</code></td>
+<td>Lines kept on screen.</td>
+</tr>
+<tr>
+<td><code>log.minLevel</code></td>
+<td><code>info</code> / <code>warn</code> / <code>error</code></td>
+<td><code>"info"</code></td>
+<td>Hide the messages below this level.</td>
+</tr>
+<tr>
+<td><code>log.filter</code></td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Only the lines that contain this text (case ignored).</td>
+</tr>
+<tr>
+<td><code>log.follow</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Stay at the last line while new ones arrive (unless you scroll up).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-map">Widget <code>map</code><a class="headerlink" href="#widget-map" title="Permanent link">&para;</a></h2>
+<p><em>Map.</em> The rows of a table (spulse.Table) that have a latitude and a longitude, as points with their recent track and a label, on a local map in km around a center (the receiver, or the first positions). Range rings around the receiver. Wheel to zoom, drag to pan.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>map.lat</code></td>
+<td>string</td>
+<td><code>"lat"</code></td>
+<td>Field of the latitude, in degrees.</td>
+</tr>
+<tr>
+<td><code>map.lon</code></td>
+<td>string</td>
+<td><code>"lon"</code></td>
+<td>Field of the longitude, in degrees.</td>
+</tr>
+<tr>
+<td><code>map.label</code></td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Field written beside each point, after the key (e.g. callsign); empty: the key alone.</td>
+</tr>
+<tr>
+<td><code>map.heading</code></td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Field of the heading in degrees (0 = north): the point becomes an arrow.</td>
+</tr>
+<tr>
+<td><code>map.receiver</code></td>
+<td>array</td>
+<td>the widget's own</td>
+<td>[lat, lon] of the receiver: the center of the map and of the range rings.</td>
+</tr>
+<tr>
+<td><code>map.rings</code></td>
+<td>number</td>
+<td><code>50</code></td>
+<td>Distance between range rings, in km (0: none).</td>
+</tr>
+<tr>
+<td><code>map.range</code></td>
+<td>number</td>
+<td><code>0</code></td>
+<td>Half-width shown, in km (0: fit the positions).</td>
+</tr>
+<tr>
+<td><code>map.track</code></td>
+<td>integer</td>
+<td><code>60</code></td>
+<td>Positions kept per object for its track (0: none).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-object-table">Widget <code>object-table</code><a class="headerlink" href="#widget-object-table" title="Permanent link">&para;</a></h2>
+<p><em>Object table.</em> Objects updated by key (spulse.Table, e.g. the aircraft of an ADS-B receiver): one row each with its fields, the time since its last update and how many updates; rows just updated are highlighted, old ones dimmed. Click a column to sort.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>object-table.sort</code></td>
+<td>string</td>
+<td><code>"age"</code></td>
+<td>Column sorted on at first: age (newest first), n, the key or a field name.</td>
+</tr>
+<tr>
+<td><code>object-table.descending</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Sort from the largest value.</td>
+</tr>
+<tr>
+<td><code>object-table.digits</code></td>
+<td>integer</td>
+<td><code>6</code></td>
+<td>Significant digits of the numbers.</td>
+</tr>
+<tr>
+<td><code>object-table.stale</code></td>
+<td>number</td>
+<td><code>30</code></td>
+<td>Seconds without update after which a row is dimmed (0: never).</td>
+</tr>
+<tr>
+<td><code>object-table.count</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Show the number of updates of each row.</td>
+</tr>
+<tr>
+<td><code>object-table.maxRows</code></td>
+<td>integer</td>
+<td><code>200</code></td>
+<td>Rows displayed at most.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-periodogram">Widget <code>periodogram</code><a class="headerlink" href="#widget-periodogram" title="Permanent link">&para;</a></h2>
+<p><em>Periodogram.</em> Power spectrum of the frame in dB (FFT in the browser), averaged over several frames.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>periodogram.nfft</code></td>
+<td><code>64</code> / <code>128</code> / <code>256</code> / <code>512</code> / <code>1024</code> / <code>2048</code> / <code>4096</code> / <code>8192</code></td>
+<td><code>1024</code></td>
+<td>FFT points (power of 2).</td>
+</tr>
+<tr>
+<td><code>periodogram.window</code></td>
+<td><code>rect</code> / <code>hann</code> / <code>hamming</code> / <code>blackman</code></td>
+<td><code>"hann"</code></td>
+<td>Weighting window.</td>
+</tr>
+<tr>
+<td><code>periodogram.fs</code></td>
+<td>number</td>
+<td><code>1</code></td>
+<td>Sampling frequency (1: normalized frequencies).</td>
+</tr>
+<tr>
+<td><code>periodogram.unit</code></td>
+<td>string</td>
+<td><code>"Hz"</code></td>
+<td>Frequency unit.</td>
+</tr>
+<tr>
+<td><code>periodogram.ymin</code></td>
+<td>number</td>
+<td><code>-100</code></td>
+<td>Minimum power displayed, in dB.</td>
+</tr>
+<tr>
+<td><code>periodogram.ymax</code></td>
+<td>number</td>
+<td><code>10</code></td>
+<td>Maximum power displayed, in dB.</td>
+</tr>
+<tr>
+<td><code>periodogram.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+<tr>
+<td><code>periodogram.peaks</code></td>
+<td>integer</td>
+<td><code>0</code></td>
+<td>Mark the strongest lines (frequency and level) of the spectrum: how many (0: none).</td>
+</tr>
+<tr>
+<td><code>periodogram.readout</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Frequency and level under the pointer, with a cross on the curve.</td>
+</tr>
+<tr>
+<td><code>periodogram.avg</code></td>
+<td>integer</td>
+<td><code>200</code></td>
+<td>Time constant of the exponential average, in ms (0: no averaging). Independent of the refresh period: a slower refresh does not change the smoothing.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-recorder">Widget <code>recorder</code><a class="headerlink" href="#widget-recorder" title="Permanent link">&para;</a></h2>
+<p><em>Recorder.</em> Records N seconds of a tap, every frame whole, to a file beside the script (SigMF or raw cf32 / rf32), to replay offline what was seen live.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>recorder.seconds</code></td>
+<td>number</td>
+<td><code>5</code></td>
+<td>Duration of a recording, in seconds (it can be changed in the widget).</td>
+</tr>
+<tr>
+<td><code>recorder.format</code></td>
+<td><code>sigmf</code> / <code>raw</code></td>
+<td><code>"sigmf"</code></td>
+<td>SigMF: the data and a .sigmf-meta (type, sample rate, date). Raw: the bytes alone (.cf32, .rf32...).</td>
+</tr>
+<tr>
+<td><code>recorder.fs</code></td>
+<td>number</td>
+<td><code>0</code></td>
+<td>Sample rate of the socket, in Hz, written in the SigMF metadata (0: not written).</td>
+</tr>
+<tr>
+<td><code>recorder.history</code></td>
+<td>integer</td>
+<td><code>5</code></td>
+<td>Recordings listed under the button, newest first.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-select">Widget <code>select</code><a class="headerlink" href="#widget-select" title="Permanent link">&para;</a></h2>
+<p><em>Dropdown.</em> Picks a control's value from a list.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>select.label</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Label (defaults to the control's).</td>
+</tr>
+<tr>
+<td><code>select.options</code></td>
+<td>array</td>
+<td>the widget's own</td>
+<td>List of {value, label}; otherwise one entry per step between min and max (50 at most).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-sequence-control">Widget <code>sequence-control</code><a class="headerlink" href="#widget-sequence-control" title="Permanent link">&para;</a></h2>
+<p><em>Sequence control.</em> Pause, resume, stop, statistics reset and, while paused, step by step (needs monitor.add_run_control()).</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sequence-control.confirmStop</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Ask for confirmation before stopping, and before quitting (the square, pressed again on a stopped sequence, ends the program). A stopped sequence can be started again when SPUlse runs it; the stop is final for a script that runs its own loop.</td>
+</tr>
+<tr>
+<td><code>sequence-control.floating</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Float over the graph, like the debug toolbar of VS Code floats over the editor: out of the grid, at the top centre of the graph, and you can drag it by its left handle. Off: it is a widget of the grid, which you move and resize like the others.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-sequence-summary">Widget <code>sequence-summary</code><a class="headerlink" href="#widget-sequence-summary" title="Permanent link">&para;</a></h2>
+<p><em>Sequence summary.</em> Uptime, processed frames, rates, time per frame, load, FIFO, socket memory.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sequence-summary.items</code></td>
+<td>array</td>
+<td><code>["uptime", "frames", "fps", "rates", "perframe", "load", "fifo", "mem"]</code></td>
+<td>Tiles displayed (rates: one tile per declared rate). Free order in JSON, "rate:<name>" for a single rate.</td>
+</tr>
+<tr>
+<td><code>sequence-summary.labels</code></td>
+<td>object</td>
+<td>the widget's own</td>
+<td>Labels to change, per tile: {"fps": "Frames / s", "rate:crc_ok": "CRC OK"}.</td>
+</tr>
+<tr>
+<td><code>sequence-summary.columns</code></td>
+<td>integer</td>
+<td><code>0</code></td>
+<td>Tiles per row (0: depends on the width).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-slider">Widget <code>slider</code><a class="headerlink" href="#widget-slider" title="Permanent link">&para;</a></h2>
+<p><em>Slider.</em> Sets a control between its bounds.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>slider.label</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Label (defaults to the control's).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-socket-diff">Widget <code>socket-diff</code><a class="headerlink" href="#widget-socket-diff" title="Permanent link">&para;</a></h2>
+<p><em>Difference of two signals.</em> Compares two frames (two taps, or a tap and a reference): the difference along the frame, where it first exceeds the tolerance, how many elements differ.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>socket-diff.tol</code></td>
+<td>number</td>
+<td><code>0</code></td>
+<td>An element differs when |a − b| is above this (0: any difference).</td>
+</tr>
+<tr>
+<td><code>socket-diff.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-socket-explorer">Widget <code>socket-explorer</code><a class="headerlink" href="#widget-socket-explorer" title="Permanent link">&para;</a></h2>
+<p><em>Socket explorer (debug).</em> The sequence's output sockets (type, size, min, max) and the values of the chosen one, as a table, with the shape and complex interpretation given by the user.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>socket-explorer.describe</code></td>
+<td>object</td>
+<td><code>{}</code></td>
+<td>How to read each socket: { "<task>:<socket>": { complex, shape: "32x32", order: "C" or "F", show } }. Set from the widget.</td>
+</tr>
+<tr>
+<td><code>socket-explorer.digits</code></td>
+<td>integer</td>
+<td><code>5</code></td>
+<td>Significant digits.</td>
+</tr>
+<tr>
+<td><code>socket-explorer.widths</code></td>
+<td>object</td>
+<td><code>{}</code></td>
+<td>Width in pixels of each column of the list of sockets; drag the edge of a header to set it.</td>
+</tr>
+<tr>
+<td><code>socket-explorer.list</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Show the list of the sockets inside the widget. Off: place a <code>socket-list</code> widget on the page instead, so the two are resized apart.</td>
+</tr>
+<tr>
+<td><code>socket-explorer.showInputs</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Also list the input sockets (default: only outputs and "forward" sockets).</td>
+</tr>
+<tr>
+<td><code>socket-explorer.showStatus</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Also list the "status" sockets (each task's return code).</td>
+</tr>
+<tr>
+<td><code>socket-explorer.showTaps</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Also list the sockets of the tap and probe tasks added by SPUlse.</td>
+</tr>
+<tr>
+<td><code>socket-explorer.copyAs</code></td>
+<td><code>python</code> / <code>numpy</code> / <code>matlab</code> / <code>tsv</code></td>
+<td><code>"python"</code></td>
+<td>Format of the copy of a selection (the Copy button, Ctrl+C): Python list, NumPy array, MATLAB or tab-separated text (spreadsheet).</td>
+</tr>
+<tr>
+<td><code>socket-explorer.plot</code></td>
+<td><code>iq-time</code> / <code>periodogram</code> / <code>waterfall</code> / <code>constellation</code> / <code>histogram</code></td>
+<td>the widget's own</td>
+<td>Plot under the table (the values, or the I/Q pairs if the socket is complex).</td>
+</tr>
+<tr>
+<td><code>socket-explorer.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-socket-list">Widget <code>socket-list</code><a class="headerlink" href="#widget-socket-list" title="Permanent link">&para;</a></h2>
+<p><em>Socket list (debug).</em> The sockets of the sequence (type, size, min, max); a click chooses the one a socket explorer shows.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>socket-list.showInputs</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Also list the input sockets (default: only outputs and "forward" sockets).</td>
+</tr>
+<tr>
+<td><code>socket-list.showStatus</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Also list the "status" sockets (each task's return code).</td>
+</tr>
+<tr>
+<td><code>socket-list.showTaps</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Also list the sockets of the tap and probe tasks added by SPUlse.</td>
+</tr>
+<tr>
+<td><code>socket-list.widths</code></td>
+<td>object</td>
+<td><code>{}</code></td>
+<td>Width in pixels of each column (task, socket, dir, type, size, read, min, max); drag the edge of a header to set it.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-socket-table">Widget <code>socket-table</code><a class="headerlink" href="#widget-socket-table" title="Permanent link">&para;</a></h2>
+<p><em>Socket table.</em> The last frame's values: index and value, or index, I, Q and magnitude.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>socket-table.rows</code></td>
+<td>integer</td>
+<td><code>32</code></td>
+<td>Rows displayed.</td>
+</tr>
+<tr>
+<td><code>socket-table.offset</code></td>
+<td>integer</td>
+<td><code>0</code></td>
+<td>First element displayed.</td>
+</tr>
+<tr>
+<td><code>socket-table.digits</code></td>
+<td>integer</td>
+<td><code>5</code></td>
+<td>Significant digits.</td>
+</tr>
+<tr>
+<td><code>socket-table.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-source-view">Widget <code>source-view</code><a class="headerlink" href="#widget-source-view" title="Permanent link">&para;</a></h2>
+<p><em>Raw value of a source.</em> Shows a source's last value, as JSON.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>source-view.maxChars</code></td>
+<td>integer</td>
+<td><code>4000</code></td>
+<td>Maximum length displayed.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-status-led">Widget <code>status-led</code><a class="headerlink" href="#widget-status-led" title="Permanent link">&para;</a></h2>
+<p><em>Status LED.</em> A green, orange or red pastille for a quantity or a 0/1 control, against two thresholds.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status-led.label</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Label (defaults to the source's).</td>
+</tr>
+<tr>
+<td><code>status-led.good</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Green from this value (a control defaults to 0.5, so that on is green; a quantity has none and stays grey without it).</td>
+</tr>
+<tr>
+<td><code>status-led.warn</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Orange from this value, between good and bad (optional).</td>
+</tr>
+<tr>
+<td><code>status-led.direction</code></td>
+<td><code>above</code> / <code>below</code></td>
+<td><code>"above"</code></td>
+<td>above: a higher value is better (SNR); below: a lower one is (error rate).</td>
+</tr>
+<tr>
+<td><code>status-led.digits</code></td>
+<td>integer</td>
+<td><code>1</code></td>
+<td>Decimals of the value.</td>
+</tr>
+<tr>
+<td><code>status-led.showValue</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Show the value under the label.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-text">Widget <code>text</code><a class="headerlink" href="#widget-text" title="Permanent link">&para;</a></h2>
+<p><em>Text.</em> A title or a note on the page, in a small Markdown (# headings, - lists, <strong>bold</strong>, <em>italic</em>, <code>code</code>, <a href="https://…">links</a>). Takes no source.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text.text</code></td>
+<td>string</td>
+<td><code>""</code></td>
+<td>The text, in Markdown.</td>
+</tr>
+<tr>
+<td><code>text.align</code></td>
+<td><code>left</code> / <code>center</code> / <code>right</code></td>
+<td><code>"left"</code></td>
+<td>Alignment.</td>
+</tr>
+<tr>
+<td><code>text.size</code></td>
+<td><code>small</code> / <code>normal</code> / <code>large</code></td>
+<td><code>"normal"</code></td>
+<td>Text size.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-toggle">Widget <code>toggle</code><a class="headerlink" href="#widget-toggle" title="Permanent link">&para;</a></h2>
+<p><em>Switch.</em> Toggles a control between two values.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>toggle.label</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Label (defaults to the control's).</td>
+</tr>
+<tr>
+<td><code>toggle.on</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>"On" value (default: the control's maximum).</td>
+</tr>
+<tr>
+<td><code>toggle.off</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>"Off" value (default: the control's minimum).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-top">Widget <code>top</code><a class="headerlink" href="#widget-top" title="Permanent link">&para;</a></h2>
+<p><em>Task top.</em> Calls, mean, minimum and maximum durations, share of time of each task.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>top.mode</code></td>
+<td><code>compact</code> / <code>detail</code></td>
+<td>the widget's own</td>
+<td>Initial display (otherwise the user's last choice).</td>
+</tr>
+<tr>
+<td><code>top.aggregate</code></td>
+<td><code>sum</code> / <code>mean</code></td>
+<td>the widget's own</td>
+<td>Group durations: sum or mean.</td>
+</tr>
+<tr>
+<td><code>top.columns</code></td>
+<td>array</td>
+<td><code>["id", "module", "name", "n_calls", "calls_per_sec", "avg_duration", "min_duration", "max_duration", "share"]</code></td>
+<td>Columns of the table (a right click on a header also chooses them). Names that do not fit end with "…".</td>
+</tr>
+<tr>
+<td><code>top.widths</code></td>
+<td>object</td>
+<td><code>{}</code></td>
+<td>Width in pixels of each column, { "name": 220 }; drag the edge of a header to set it.</td>
+</tr>
+<tr>
+<td><code>top.hiddenTasks</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Also list the tasks the graph does not draw (the tasks of the taps, the Switcher and Iterator of loops and conditions). Off, the table only has the visible tasks, so the shares may not add up to 100 %.</td>
+</tr>
+<tr>
+<td><code>top.summary</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Show the summary tiles above the table (otherwise, use the sequence-summary widget).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-trend">Widget <code>trend</code><a class="headerlink" href="#widget-trend" title="Permanent link">&para;</a></h2>
+<p><em>Trend.</em> A quantity over the last seconds or minutes as a curve, with optional warning and alarm lines.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trend.window</code></td>
+<td>number</td>
+<td><code>60</code></td>
+<td>Seconds shown.</td>
+</tr>
+<tr>
+<td><code>trend.ymin</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Lower bound of the axis (absent: automatic).</td>
+</tr>
+<tr>
+<td><code>trend.ymax</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>Upper bound of the axis (absent: automatic).</td>
+</tr>
+<tr>
+<td><code>trend.log</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Logarithmic axis (values of zero or less are not drawn): for an error rate.</td>
+</tr>
+<tr>
+<td><code>trend.warn</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>A dashed orange line at this value.</td>
+</tr>
+<tr>
+<td><code>trend.alarm</code></td>
+<td>number</td>
+<td>the widget's own</td>
+<td>A dashed red line at this value.</td>
+</tr>
+<tr>
+<td><code>trend.label</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Label (defaults to the source's).</td>
+</tr>
+<tr>
+<td><code>trend.unit</code></td>
+<td>string</td>
+<td>the widget's own</td>
+<td>Unit (defaults to the source's).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="widget-waterfall">Widget <code>waterfall</code><a class="headerlink" href="#widget-waterfall" title="Permanent link">&para;</a></h2>
+<p><em>Waterfall.</em> Spectrogram: one spectrum per frame, from the most recent (top) to the oldest.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>waterfall.nfft</code></td>
+<td><code>64</code> / <code>128</code> / <code>256</code> / <code>512</code> / <code>1024</code> / <code>2048</code> / <code>4096</code> / <code>8192</code></td>
+<td><code>1024</code></td>
+<td>FFT points (power of 2).</td>
+</tr>
+<tr>
+<td><code>waterfall.window</code></td>
+<td><code>rect</code> / <code>hann</code> / <code>hamming</code> / <code>blackman</code></td>
+<td><code>"hann"</code></td>
+<td>Weighting window.</td>
+</tr>
+<tr>
+<td><code>waterfall.fs</code></td>
+<td>number</td>
+<td><code>1</code></td>
+<td>Sampling frequency (1: normalized frequencies).</td>
+</tr>
+<tr>
+<td><code>waterfall.unit</code></td>
+<td>string</td>
+<td><code>"Hz"</code></td>
+<td>Frequency unit.</td>
+</tr>
+<tr>
+<td><code>waterfall.ymin</code></td>
+<td>number</td>
+<td><code>-100</code></td>
+<td>Minimum power displayed, in dB.</td>
+</tr>
+<tr>
+<td><code>waterfall.ymax</code></td>
+<td>number</td>
+<td><code>10</code></td>
+<td>Maximum power displayed, in dB.</td>
+</tr>
+<tr>
+<td><code>waterfall.refresh</code></td>
+<td>integer</td>
+<td>the widget's own</td>
+<td>Refresh period in ms: at most one redraw per period (0: on every received frame). Left out, the widget follows page.refresh. The server does not send more often.</td>
+</tr>
+<tr>
+<td><code>waterfall.history</code></td>
+<td>integer</td>
+<td><code>200</code></td>
+<td>Rows kept.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../remote-access/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Remote access">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Remote access
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../layout/" class="md-footer__link md-footer__link--next" aria-label="Next: Layout format">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Layout format
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Romain Tajan · MIT License
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

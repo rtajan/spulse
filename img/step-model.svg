@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14">
+  <rect width="900" height="250" fill="#ffffff"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+  <text x="20" y="28" font-weight="700" fill="#0f172a">One frame = the tasks of the sequence, one after the other</text>
+  <g stroke="#64748b" fill="#fff">
+    <rect x="20" y="60" width="150" height="60" rx="8"/><rect x="215" y="60" width="150" height="60" rx="8"/>
+    <rect x="410" y="60" width="150" height="60" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <rect x="605" y="60" width="150" height="60" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2" stroke-dasharray="6 4"/>
+    <rect x="800" y="60" width="80" height="60" rx="8"/>
+  </g>
+  <g fill="#0f172a" text-anchor="middle">
+    <text x="95" y="96">Source</text><text x="290" y="96">add</text><text x="485" y="96">sub</text><text x="680" y="96">mul</text><text x="840" y="96">Sink</text>
+  </g>
+  <g stroke="#475569" stroke-width="2" marker-end="url(#a)"><line x1="170" y1="90" x2="213" y2="90"/><line x1="365" y1="90" x2="408" y2="90"/><line x1="560" y1="90" x2="603" y2="90"/><line x1="755" y1="90" x2="798" y2="90"/></g>
+  <text x="485" y="52" text-anchor="middle" fill="#15803d" font-weight="700" font-size="13">ran</text>
+  <text x="680" y="52" text-anchor="middle" fill="#1d4ed8" font-weight="700" font-size="13">next</text>
+  <circle cx="755" cy="60" r="7" fill="#dc2626"/><text x="755" y="42" text-anchor="middle" fill="#b91c1c" font-size="12">breakpoint (after mul)</text>
+  <g fill="#334155">
+    <text x="20" y="170" font-weight="700" fill="#0f172a">Buttons</text>
+    <text x="20" y="195">Next task (→): runs one task, here "mul"</text>
+    <text x="20" y="217">Rest of the frame (Shift+→): runs up to the Sink</text>
+    <text x="470" y="195">×N: finishes the frame, runs N frames at full speed, pauses</text>
+    <text x="470" y="217">▶ / Space: runs until a breakpoint or a pause</text>
+  </g>
+</svg>
