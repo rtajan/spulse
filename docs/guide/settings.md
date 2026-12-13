@@ -247,7 +247,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 
 ## Widget `map`
 
-*Map.* The rows of a table (spulse.Table) that have a latitude and a longitude, as points with their recent track and a label, on a local map in km around a center (the receiver, or the first positions). Range rings around the receiver. Wheel to zoom, drag to pan.
+*Map.* The rows of a table (spulse.Table) that have a latitude and a longitude, as points with their recent track and a label, on a local map in km around a center (the receiver, or the first positions). Range rings around the receiver. Optional background map from a tile server (e.g. OpenStreetMap). Wheel to zoom, drag to pan.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -259,6 +259,9 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `map.rings` | number | `50` | Distance between range rings, in km (0: none). |
 | `map.range` | number | `0` | Half-width shown, in km (0: fit the positions). |
 | `map.track` | integer | `60` | Positions kept per object for its track (0: none). |
+| `map.tiles` | string | `""` | Address of the tiles of a background map, with {z}, {x}, {y} (and {s}: a, b or c), e.g. https://tile.openstreetmap.org/{z}/{x}/{y}.png. Empty: no background, nothing is fetched. |
+| `map.attribution` | string | `"\u00a9 OpenStreetMap contributors"` | Credit written at the bottom right of the background map (the tile servers require it). |
+| `map.opacity` | number | `0.85` | Opacity of the background map. |
 
 ## Widget `object-table`
 

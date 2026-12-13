@@ -841,6 +841,26 @@
       "description": "Positions kept per object for its track (0: none).",
       "scope": "widget map"
     },
+    "map.tiles": {
+      "type": "string",
+      "default": "",
+      "description": "Address of the tiles of a background map, with {z}, {x}, {y} (and {s}: a, b or c), e.g. https://tile.openstreetmap.org/{z}/{x}/{y}.png. Empty: no background, nothing is fetched.",
+      "scope": "widget map"
+    },
+    "map.attribution": {
+      "type": "string",
+      "default": "© OpenStreetMap contributors",
+      "description": "Credit written at the bottom right of the background map (the tile servers require it).",
+      "scope": "widget map"
+    },
+    "map.opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.85,
+      "description": "Opacity of the background map.",
+      "scope": "widget map"
+    },
     "object-table.sort": {
       "type": "string",
       "default": "age",

@@ -130,7 +130,7 @@ A widget you write benefits from it without code: its manifest only needs to des
 | `recorder` | `source`: vector or complex_vector (a tap) | `seconds` (5), `format` (`sigmf` or `raw`), `fs` (0), `history` (5) | writes N seconds of the tap, every frame whole, to a file beside the script; see [Recording a tap](#recording-a-tap) |
 | `bit-viewer` | `source`: vector | `threshold` (0.5), `invert` (false), `bitsPerRow` (64), `group` (8), `offset` (0), `length` (0: to the end), `hex` (true), `fields`, `refresh` | the bits of a frame in rows, with named fields colored and decoded; see [Bits of a frame](#bits-of-a-frame) |
 | `object-table` | `source`: records (a `spulse.Table`) | `sort` (`age`), `descending` (false), `digits` (6), `stale` (30 s), `count` (true), `maxRows` (200) | one row per object of the table, sortable by a click on a column; see [Objects updated by key](#objects-updated-by-key-table-and-map) |
-| `map` | `source`: records (a `spulse.Table`) | `lat` (`lat`), `lon` (`lon`), `label`, `heading`, `receiver`, `rings` (50 km), `range` (0: fit), `track` (60) | the objects that have a position, with their track, on a local map in km; see [Objects updated by key](#objects-updated-by-key-table-and-map) |
+| `map` | `source`: records (a `spulse.Table`) | `lat` (`lat`), `lon` (`lon`), `label`, `heading`, `receiver`, `rings` (50 km), `range` (0: fit), `track` (60), `tiles` (none), `attribution`, `opacity` (0.85) | the objects that have a position, with their track, on a local map in km, over a web map if `tiles` is given; see [Objects updated by key](#objects-updated-by-key-table-and-map) |
 | `flow-trend` | `stats`: task_stats (default `task_stats`), `graph`: graph (default `graph`, optional) | `show` (`buffers`, `stopped` or `ratio`), `window` (60 s), `log` (false) | the fill of each buffer of a pipeline, or the frames each task stops, over time; see [Flow of a pipeline](#flow-of-a-pipeline) |
 
 Each of these widgets has a small script of its own in [examples/widgets](https://github.com/rtajan/spulse/tree/main/examples/widgets) (a source, one layout written inline, a few lines of SPUlse): `python examples/widgets/eye.py`, `diff.py`, `trend.py`, `ber_curve.py`, `alerts_log.py`, `text_led.py`, `peaks.py`, `tracks.py`, `bits.py`, `flow.py`.
@@ -324,8 +324,12 @@ table is published at most once a sampling period, and only when it changed.
 - **`map`**: the rows whose `lat` and `lon` fields are numbers (other names with the `lat` and `lon` properties), as
   points, or arrows when `heading` names a field (degrees, 0 is north), with the key and the `label` field beside them,
   and the last `track` positions as a line. The map is local, in km east and north of a center: the `receiver`
-  (`[lat, lon]`, drawn as a square with a ring every `rings` km), else the first positions received. It has **no
-  background map**: no tile is fetched, nothing leaves the machine. The wheel zooms, a drag pans, a double click fits.
+  (`[lat, lon]`, drawn as a square with a ring every `rings` km), else the first positions received. By default it has
+  **no background map**: no tile is fetched, nothing leaves the machine. `tiles` gives the address of the tiles of a
+  web map, such as `https://tile.openstreetmap.org/{z}/{x}/{y}.png`: the page then fetches them (it needs the
+  internet), at the zoom level of the view, draws them under the objects at `opacity`, darkened in a dark theme, and
+  writes `attribution` (OpenStreetMap's by default) at the bottom right, as the tile servers require. The wheel
+  zooms, a drag pans, a double click fits.
 
 ![Six objects in a table, five of them on the map with their tracks and headings](img/widgets-tracks.png)
 

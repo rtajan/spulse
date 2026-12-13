@@ -1,5 +1,5 @@
 // Run with JavaScriptCore (jsc -m) by tests/test_js.py.
-import { tableColumns, sortRows, cellText, ageText, positions, toLocalKm, updateTracks } from "../../spulse/static/sdk/table-logic.js";
+import { tableColumns, sortRows, cellText, ageText, positions, toLocalKm, updateTracks, fromLocalKm, tileZoom, tileCorner, tilesCovering, tileUrl } from "../../spulse/static/sdk/table-logic.js";
 
 let failed = 0;
 function check(name, cond) { print((cond ? "ok   " : "FAIL ") + name); if (!cond) failed++; }
@@ -32,5 +32,17 @@ updateTracks(tr, [{ key: "a", lat: 1, lon: 2 }, { key: "b", lat: 0, lon: 0 }], 2
 updateTracks(tr, [{ key: "a", lat: 1.1, lon: 2 }, { key: "a2", lat: 5, lon: 5 }], 2);
 updateTracks(tr, [{ key: "a", lat: 1.2, lon: 2 }, { key: "a2", lat: 5, lon: 5 }], 2);
 check("tracks: a point only when it moves, the last ones kept, keys gone dropped", tr.get("a").length === 2 && tr.get("a")[1][0] === 1.2 && tr.get("a")[0][0] === 1.1 && !tr.has("b") && tr.get("a2").length === 1);
+
+const [la, lo] = fromLocalKm(...toLocalKm(48.9, 2.6, 48.8, 2.3), 48.8, 2.3);
+check("from local km: back to the same latitude and longitude", Math.abs(la - 48.9) < 1e-9 && Math.abs(lo - 2.6) < 1e-9);
+check("tile zoom: 0 for the whole earth on 256 px, 19 at most, one more per halving", tileZoom(40075 / 256, 0) === 0 && tileZoom(1e-6, 45) === 19 && tileZoom(0.1, 48) === tileZoom(0.2, 48) + 1);
+let [cl, co] = tileCorner(0, 0, 0);
+check("tile corner: the world tile starts at 85.05° N, 180° W", Math.abs(cl - 85.0511) < 1e-3 && co === -180);
+[cl, co] = tileCorner(1, 1, 1);
+check("tile corner: the center of the world at zoom 1", Math.abs(cl) < 1e-9 && co === 0);
+const ts = tilesCovering(48.8, 2.3, 48.9, 2.4, 10);
+check("tiles covering a box around Paris at zoom 10", ts.length === 1 && ts[0].x === 518 && ts[0].y === 352);
+check("tiles covering: none past the maximum", tilesCovering(-80, -170, 80, 170, 10, 64).length === 0);
+check("tile url", tileUrl("https://{s}.tile.example/{z}/{x}/{y}.png", { x: 1, y: 2, z: 3 }) === "https://a.tile.example/3/1/2.png");
 
 print(failed ? `${failed} failed` : "all passed");
