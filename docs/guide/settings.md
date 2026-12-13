@@ -274,6 +274,7 @@ With `$schema` an editor completes the keys and checks the values. The server an
 | `object-table.digits` | integer | `6` | Significant digits of the numbers. |
 | `object-table.stale` | number | `30` | Seconds without update after which a row is dimmed (0: never). |
 | `object-table.count` | boolean | `true` | Show the number of updates of each row. |
+| `object-table.highlight` | boolean | `true` | Highlight the rows just updated. |
 | `object-table.maxRows` | integer | `200` | Rows displayed at most. |
 
 ## Widget `periodogram`
