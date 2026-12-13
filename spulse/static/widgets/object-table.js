@@ -25,6 +25,7 @@ export class ObjectTable extends Widget {
       digits: { type: "integer", minimum: 1, maximum: 9, default: 6, description: "Significant digits of the numbers." },
       stale: { type: "number", minimum: 0, default: 30, description: "Seconds without update after which a row is dimmed (0: never)." },
       count: { type: "boolean", default: true, description: "Show the number of updates of each row." },
+      highlight: { type: "boolean", default: true, description: "Highlight the rows just updated." },
       maxRows: { type: "integer", minimum: 1, maximum: 1000, default: 200, description: "Rows displayed at most." } } },
     size: { w: 6, h: 6, minW: 3, minH: 3 },
   };
@@ -68,7 +69,7 @@ export class ObjectTable extends Widget {
                   ...(p.count !== false ? [["n", "updates"]] : [])];
     let html = "<thead><tr>" + head.map(([k, l]) => `<th data-col="${esc(k)}" class="${k === this.sortKey ? "on" : ""}">${esc(l)}${k === this.sortKey ? (this.desc ? " ▾" : " ▴") : ""}</th>`).join("") + "</tr></thead><tbody>";
     for (const r of shown) {
-      const fresh = this.seen.has(r.key) && this.seen.get(r.key) !== r.t, stale = p.stale && now - r.t > p.stale;
+      const fresh = p.highlight !== false && this.seen.has(r.key) && this.seen.get(r.key) !== r.t, stale = p.stale && now - r.t > p.stale;
       this.seen.set(r.key, r.t);
       html += `<tr class="${fresh ? "fresh" : ""}${stale ? " stale" : ""}"><td>${esc(r.key)}</td>` +
         cols.map(c => `<td>${esc(cellText(r.fields[c.name], p.digits ?? 6))}</td>`).join("") +

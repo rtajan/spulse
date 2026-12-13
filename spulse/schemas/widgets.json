@@ -1056,6 +1056,11 @@
           "default": true,
           "description": "Show the number of updates of each row."
         },
+        "highlight": {
+          "type": "boolean",
+          "default": true,
+          "description": "Highlight the rows just updated."
+        },
         "maxRows": {
           "type": "integer",
           "minimum": 1,

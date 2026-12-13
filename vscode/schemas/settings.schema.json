@@ -894,6 +894,12 @@
       "description": "Show the number of updates of each row.",
       "scope": "widget object-table"
     },
+    "object-table.highlight": {
+      "type": "boolean",
+      "default": true,
+      "description": "Highlight the rows just updated.",
+      "scope": "widget object-table"
+    },
     "object-table.maxRows": {
       "type": "integer",
       "minimum": 1,
