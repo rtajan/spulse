@@ -3025,7 +3025,7 @@
 </tbody>
 </table>
 <h2 id="widget-map">Widget <code>map</code><a class="headerlink" href="#widget-map" title="Permanent link">&para;</a></h2>
-<p><em>Map.</em> The rows of a table (spulse.Table) that have a latitude and a longitude, as points with their recent track and a label, on a local map in km around a center (the receiver, or the first positions). Range rings around the receiver. Wheel to zoom, drag to pan.</p>
+<p><em>Map.</em> The rows of a table (spulse.Table) that have a latitude and a longitude, as points with their recent track and a label, on a local map in km around a center (the receiver, or the first positions). Range rings around the receiver. Optional background map from a tile server (e.g. OpenStreetMap). Wheel to zoom, drag to pan.</p>
 <table>
 <thead>
 <tr>
@@ -3083,6 +3083,24 @@
 <td>integer</td>
 <td><code>60</code></td>
 <td>Positions kept per object for its track (0: none).</td>
+</tr>
+<tr>
+<td><code>map.tiles</code></td>
+<td>string</td>
+<td><code>""</code></td>
+<td>Address of the tiles of a background map, with {z}, {x}, {y} (and {s}: a, b or c), e.g. https://tile.openstreetmap.org/{z}/{x}/{y}.png. Empty: no background, nothing is fetched.</td>
+</tr>
+<tr>
+<td><code>map.attribution</code></td>
+<td>string</td>
+<td><code>"\u00a9 OpenStreetMap contributors"</code></td>
+<td>Credit written at the bottom right of the background map (the tile servers require it).</td>
+</tr>
+<tr>
+<td><code>map.opacity</code></td>
+<td>number</td>
+<td><code>0.85</code></td>
+<td>Opacity of the background map.</td>
 </tr>
 </tbody>
 </table>

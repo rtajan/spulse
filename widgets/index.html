@@ -2024,8 +2024,8 @@ Complete, real example: <a href="https://github.com/rtajan/spulse/blob/main/spul
 <tr>
 <td><code>map</code></td>
 <td><code>source</code>: records (a <code>spulse.Table</code>)</td>
-<td><code>lat</code> (<code>lat</code>), <code>lon</code> (<code>lon</code>), <code>label</code>, <code>heading</code>, <code>receiver</code>, <code>rings</code> (50 km), <code>range</code> (0: fit), <code>track</code> (60)</td>
-<td>the objects that have a position, with their track, on a local map in km; see <a href="#objects-updated-by-key-table-and-map">Objects updated by key</a></td>
+<td><code>lat</code> (<code>lat</code>), <code>lon</code> (<code>lon</code>), <code>label</code>, <code>heading</code>, <code>receiver</code>, <code>rings</code> (50 km), <code>range</code> (0: fit), <code>track</code> (60), <code>tiles</code> (none), <code>attribution</code>, <code>opacity</code> (0.85)</td>
+<td>the objects that have a position, with their track, on a local map in km, over a web map if <code>tiles</code> is given; see <a href="#objects-updated-by-key-table-and-map">Objects updated by key</a></td>
 </tr>
 <tr>
 <td><code>flow-trend</code></td>
@@ -2260,8 +2260,12 @@ table is published at most once a sampling period, and only when it changed.</p>
 <li><strong><code>map</code></strong>: the rows whose <code>lat</code> and <code>lon</code> fields are numbers (other names with the <code>lat</code> and <code>lon</code> properties), as
   points, or arrows when <code>heading</code> names a field (degrees, 0 is north), with the key and the <code>label</code> field beside them,
   and the last <code>track</code> positions as a line. The map is local, in km east and north of a center: the <code>receiver</code>
-  (<code>[lat, lon]</code>, drawn as a square with a ring every <code>rings</code> km), else the first positions received. It has <strong>no
-  background map</strong>: no tile is fetched, nothing leaves the machine. The wheel zooms, a drag pans, a double click fits.</li>
+  (<code>[lat, lon]</code>, drawn as a square with a ring every <code>rings</code> km), else the first positions received. By default it has
+  <strong>no background map</strong>: no tile is fetched, nothing leaves the machine. <code>tiles</code> gives the address of the tiles of a
+  web map, such as <code>https://tile.openstreetmap.org/{z}/{x}/{y}.png</code>: the page then fetches them (it needs the
+  internet), at the zoom level of the view, draws them under the objects at <code>opacity</code>, darkened in a dark theme, and
+  writes <code>attribution</code> (OpenStreetMap's by default) at the bottom right, as the tile servers require. The wheel
+  zooms, a drag pans, a double click fits.</li>
 </ul>
 <p><img alt="Six objects in a table, five of them on the map with their tracks and headings" src="../img/widgets-tracks.png" /></p>
 <p><code>examples/widgets/tracks.py</code> flies six objects around a base; the last one has no position, so it is only in the table.</p>
