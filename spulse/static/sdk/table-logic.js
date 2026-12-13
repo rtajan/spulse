@@ -69,3 +69,40 @@ export function updateTracks(tracks, pts, max = 50) {
   }
   return tracks;
 }
+
+/** The inverse of ``toLocalKm``: the latitude and longitude of a point ``x`` km east and ``y`` km north of the center. */
+export function fromLocalKm(x, y, lat0, lon0) {
+  const k = Math.PI / 180 * EARTH_KM;
+  let lon = lon0 + x / (k * Math.cos(lat0 * Math.PI / 180));
+  if (lon > 180) lon -= 360; else if (lon < -180) lon += 360;
+  return [lat0 + y / k, lon];
+}
+
+/** The zoom level of web map tiles (256 px, Web Mercator) whose pixels are closest to ``kmPerPx`` at latitude ``lat``. */
+export function tileZoom(kmPerPx, lat, max = 19) {
+  const z = Math.round(Math.log2(2 * Math.PI * EARTH_KM * Math.cos(lat * Math.PI / 180) / (256 * kmPerPx)));
+  return Math.min(max, Math.max(0, Number.isFinite(z) ? z : 0));
+}
+
+/** The latitude and longitude of the north-west corner of the tile ``(x, y)`` at zoom ``z`` (``x + 1``, ``y + 1``: south-east). */
+export function tileCorner(x, y, z) {
+  const n = 2 ** z;
+  return [Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, x / n * 360 - 180];
+}
+
+/** The tiles ``{x, y, z}`` at zoom ``z`` that cover the box from ``[latS, lonW]`` to ``[latN, lonE]``, at most ``max`` (none past it). */
+export function tilesCovering(latS, lonW, latN, lonE, z, max = 64) {
+  const n = 2 ** z, clampLat = v => Math.max(-85.0511, Math.min(85.0511, v));
+  const tx = lon => Math.floor((lon + 180) / 360 * n);
+  const ty = lat => { const r = clampLat(lat) * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+  const x0 = tx(lonW), x1 = tx(lonE) < x0 ? tx(lonE) + n : tx(lonE), y0 = Math.max(0, ty(latN)), y1 = Math.min(n - 1, ty(latS));
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > max) return [];
+  const out = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push({ x: ((x % n) + n) % n, y, z, xs: x });
+  return out;
+}
+
+/** The address of a tile from a template such as ``https://tile.openstreetmap.org/{z}/{x}/{y}.png`` (``{s}``: a, b or c). */
+export function tileUrl(template, t) {
+  return template.replace("{z}", t.z).replace("{x}", t.x).replace("{y}", t.y).replace("{s}", "abc"[(t.x + t.y) % 3]);
+}

@@ -936,7 +936,7 @@
     {
       "type": "map",
       "label": "Map",
-      "description": "The rows of a table (spulse.Table) that have a latitude and a longitude, as points with their recent track and a label, on a local map in km around a center (the receiver, or the first positions). Range rings around the receiver. Wheel to zoom, drag to pan.",
+      "description": "The rows of a table (spulse.Table) that have a latitude and a longitude, as points with their recent track and a label, on a local map in km around a center (the receiver, or the first positions). Range rings around the receiver. Optional background map from a tile server (e.g. OpenStreetMap). Wheel to zoom, drag to pan.",
       "accepts": [
         "records"
       ],
@@ -994,6 +994,23 @@
           "maximum": 1000,
           "default": 60,
           "description": "Positions kept per object for its track (0: none)."
+        },
+        "tiles": {
+          "type": "string",
+          "default": "",
+          "description": "Address of the tiles of a background map, with {z}, {x}, {y} (and {s}: a, b or c), e.g. https://tile.openstreetmap.org/{z}/{x}/{y}.png. Empty: no background, nothing is fetched."
+        },
+        "attribution": {
+          "type": "string",
+          "default": "© OpenStreetMap contributors",
+          "description": "Credit written at the bottom right of the background map (the tile servers require it)."
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.85,
+          "description": "Opacity of the background map."
         }
       }
     },
